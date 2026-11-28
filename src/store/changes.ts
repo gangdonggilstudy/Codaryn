@@ -15,7 +15,7 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -415,10 +415,21 @@ async function loadSnapshots(dir: string): Promise<Snapshots> {
   }
 }
 
-/** SHA-256 of the file, `null` when it does not exist, `undefined` when it cannot be read. */
-async function hashOf(file: string): Promise<ContentHash | null | undefined> {
+interface FileIdentity {
+  readonly dev: bigint;
+  readonly ino: bigint;
+}
+
+/** Hash and identity from one open handle; null when missing, undefined when unreadable. */
+async function fileStateOf(file: string): Promise<{ readonly hash: ContentHash; readonly identity: FileIdentity } | null | undefined> {
   try {
-    return sha256(await readFile(file));
+    const handle = await open(file, "r");
+    try {
+      const info = await handle.stat({ bigint: true });
+      return { hash: sha256(await handle.readFile()), identity: { dev: info.dev, ino: info.ino } };
+    } finally {
+      await handle.close();
+    }
   } catch (error) {
     const code = errorCode(error);
     return code === "ENOENT" || code === "ENOTDIR" ? null : undefined;
@@ -460,7 +471,7 @@ async function originalOf(
 
 /** What a revert does with one file, decided without changing anything. */
 type FilePlan =
-  | { readonly action: RevertAction; readonly target: ResolvedPath; readonly text: RawText | null }
+  | { readonly action: RevertAction; readonly target: ResolvedPath; readonly text: RawText | null; readonly identity: FileIdentity }
   | { readonly reason: RevertSkipReason };
 
 /**
@@ -479,22 +490,41 @@ async function planFile(change: ChangedPath, snapshots: Snapshots, workspace: Wo
   // A link created after the run could lead the path to another file.
   if (resolved.path.relative !== change.path) return { reason: "changed_since_run" };
 
-  const current = await hashOf(resolved.path.absolute);
+  const current = await fileStateOf(resolved.path.absolute);
   if (current === undefined) return { reason: "io_error" };
-  if (current !== change.after) {
+  const currentHash = current === null ? null : current.hash;
+  if (current === null || currentHash !== change.after) {
     // N-22: the file is as it was before the run (a created file is gone): nothing is left to do.
-    return { reason: current === change.before ? "already_reverted" : "changed_since_run" };
+    return { reason: currentHash === change.before ? "already_reverted" : "changed_since_run" };
   }
-  return { action: original.text === null ? "deleted" : "restored", target: resolved.path, text: original.text };
+  return { action: original.text === null ? "deleted" : "restored", target: resolved.path, text: original.text, identity: current.identity };
 }
 
-/** Carries out a plan. The hash is checked again right before the change. */
-async function applyPlan(change: ChangedPath, plan: FilePlan, workspace: Workspace | null): Promise<FileOutcome> {
+/**
+ * Restores use the workspace's hash recheck and temporary-file rename, not a pinned file object.
+ * Deletes re-resolve the path and check a regular entry, the planned dev/ino, the opened handle's
+ * identity and its content hash. The final check and path-based rm still have a race window;
+ * parent-path replacement and concurrent writes are not fully prevented.
+ */
+export async function applyPlan(change: ChangedPath, plan: FilePlan, workspace: Workspace | null): Promise<FileOutcome> {
   if ("reason" in plan) return plan;
   if (workspace === null) return { reason: "io_error" };
   if (plan.text === null) {
     try {
-      await rm(plan.target.absolute);
+      const resolved = await workspace.resolve(change.path, "write");
+      if (!resolved.ok) return { reason: resolved.code === "invalid_path" ? "io_error" : "changed_since_run" };
+      if (resolved.path.relative !== change.path) return { reason: "changed_since_run" };
+      const entry = await lstat(resolved.path.absolute, { bigint: true });
+      if (!entry.isFile() || entry.dev !== plan.identity.dev || entry.ino !== plan.identity.ino) return { reason: "changed_since_run" };
+      const handle = await open(resolved.path.absolute, "r");
+      try {
+        const info = await handle.stat({ bigint: true });
+        if (!info.isFile() || info.dev !== entry.dev || info.ino !== entry.ino) return { reason: "changed_since_run" };
+        if (sha256(await handle.readFile()) !== change.after) return { reason: "changed_since_run" };
+      } finally {
+        await handle.close();
+      }
+      await rm(resolved.path.absolute);
     } catch (error) {
       return { reason: errorCode(error) === "ENOENT" ? "changed_since_run" : "io_error" };
     }
@@ -509,14 +539,19 @@ async function applyPlan(change: ChangedPath, plan: FilePlan, workspace: Workspa
  * Puts back the originals of one run. See `RevertRun` in src/contracts/changes.ts.
  * Rejects with RevertRunError, before changing anything, when the journal is missing or invalid
  * (a cut-off last line excepted, T-10). Index paths without a record are `missing_record`.
- * Restores go through the workspace (links resolved, root and state directory enforced, atomic
- * replace that checks the hash again right before it). A deletion checks the hash right before it.
+ * Restores go through the workspace (links resolved, root and state directory enforced, hash
+ * recheck and temporary-file rename, not file-object pinning). A deletion re-resolves and checks
+ * a regular entry against its planned dev/ino, then the open handle's identity and content hash.
+ * The last check and path-based rm are not atomic; parent swaps and concurrent writes can race.
  *
  * `dryRun` (N-7): every file is decided the same way and nothing is changed: no file is written,
  * deleted or created, and the state directory is not touched. A real revert decides every file
  * again, so files changed in between are skipped then.
  */
-export const revertRun: RevertRun = async (request) => {
+export const revertRun: RevertRun = (request) => revertRunWith(request);
+
+/** Store-internal execution choice; the public entry always uses applyPlan. */
+export async function revertRunWith(request: Parameters<RevertRun>[0], applyFile: typeof applyPlan = applyPlan): ReturnType<RevertRun> {
   const { workspaceRoot, runId } = request;
   const dryRun = request.dryRun === true;
   assertRunId(runId);
@@ -567,7 +602,7 @@ export const revertRun: RevertRun = async (request) => {
       let outcome: FileOutcome;
       try {
         const plan = await planFile(change, snapshots, workspace);
-        outcome = dryRun ? ("reason" in plan ? plan : { action: plan.action }) : await applyPlan(change, plan, workspace);
+        outcome = dryRun ? ("reason" in plan ? plan : { action: plan.action }) : await applyFile(change, plan, workspace);
       } catch {
         outcome = { reason: "io_error" };
       }
@@ -589,7 +624,7 @@ export const revertRun: RevertRun = async (request) => {
     }
   }
   return { reverted, skipped };
-};
+}
 
 /** DR-14, DR-29: the types moved to the contract (src/contracts/changes.ts); exported here as before. */
 export type { OriginalUnavailable, RunOriginal } from "../contracts/index.js";

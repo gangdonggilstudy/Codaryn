@@ -1,6 +1,6 @@
 # PM 상태
 
-현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. PM 감시기는 독립 검토를 거쳐 알림이 켜져 있다(CP-89). 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
+현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. PM 감시기는 독립 검토를 거쳐 알림이 켜져 있고 실제 알림 접수도 확인했다(CP-89·CP-90). 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,15 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-90, 2026-11-29) — IR-2 정적 검토와 PM 결정, 실행체 이전 준비 점검 설계 채택
+
+- **첫 실제 알림:** 감시기 v4가 worker-2의 READY를 관측해 PM 창에 알렸다. outbox에 같은 키의 claim과 ACCEPTED가 있고, PM은 알림을 받은 뒤 1분 안에 ACK했다. 이로써 Claude PM 창으로의 알림 접수를 실제로 확인했다.
+- **IR-2 정적 검토:** worker-2의 보고 `e2893e89…f7ee8a`를 전체 읽고 ACK했다. IR2-1(중간): 되돌리기에서 실행이 만든 파일을 지울 때 계획 단계의 경로 기반 해시 확인 뒤 다시 확인하지 않고 이름으로 `rm`한다. `src/store/changes.ts`의 주석은 삭제 직전 재확인을 적지만 코드는 그렇지 않다. 복원은 내용 해시 일치와 임시 파일·이름 교체이며 파일 객체 고정은 아니다. 잠금은 Codaryn 작업끼리만 막는다. 데이터 손실은 관측하지 않았다. 같은 경쟁은 2026-11-12 F6 검토 6절(낮음)에도 있었다.
+- **PM 결정 IR2-D1(질문 Q1):** 이번에는 삭제 직전 재검증 보강만 한다. workspace 재해석, 일반 파일, 계획 때 기록한 파일 식별값과 같음, 연 핸들의 식별값과 내용 해시를 확인하고 하나라도 다르면 기존 `changed_since_run`으로 건너뛴다. 공개 계약·출력·JSON·종료 코드는 유지한다. 원자적 객체 결속은 약속하지 않으며 마지막 확인과 이름 기반 삭제 사이의 틈, 해석 뒤 상위 경로 교체는 한계로 기록한다. 구현 `ir2-revert-delete-fix-codex3-01`을 worker-3에 배정했다(`claude-adapter`, branch `fix/ir2-revert-delete`, 기준 `3a000262`, 회귀 시험 먼저). 병합 전 다른 세션의 교차 검토를 거친다.
+- **준비 점검 설계 채택:** 이전 PM codex-worker의 작업자 첫 배정으로 [실행체 이전 준비 점검 설계](design/readiness-check.md)를 받았다. 보고 `5744d244…be937d`와 문서 `21eaa366…db7501e`(115줄)를 전체 읽었다. 인용한 `package.json`·`doctor`·`doctor-checks`·꾸러미 `plan.mjs`·`tsconfig`·u324 시험·CLI 계약의 줄과 상대 링크 4개를 PM이 대조했다. 설계 제안으로 채택해 branch `c8cf0e7d`를 main `f6f93664`에 합쳤다(review-branch PASS, 패치 일치, 별도 비밀 검사, 깨진 링크 49 유지). 7절의 결정(사전 점검기 최소 Node, `doctor`와의 공용 판정·호환 export, 의존성 근거 범위, 판본 결속·동봉판, 공개 출력)은 구현 전에 PM이 정한다.
+- **세션 ID 변화:** `w3:pJ` Codex의 이름이 다시 비고 세션 ID가 바뀌어 canonical ACK가 `ACK_NOT_READY`로 거절됐다. 절차대로 `.codaryn/pm-tools/receipts/readiness-check-design-codex1-01-manual-ack.json`에 수동 수신을 남겼다. 감시기 작업 메타데이터는 `continuous-20261127/closed-manual-ack/`로 옮겨 반복 알림을 멈췄다. canonical ACK 파일은 만들지 않았다. 등록 전에는 이름을 `codex-worker`로 되돌렸다(미해결 전송 없음).
+- 제품 빌드·시험·실제 API는 실행하지 않았다. 다음은 IR2-1 구현 READY 회수 → 다른 세션의 교차 검토 → PM 보드 → 병합이다.
 
 ## 진행 요약 (CP-89, 2026-11-29) — Claude PM 감시기 독립 검토와 알림 활성화
 

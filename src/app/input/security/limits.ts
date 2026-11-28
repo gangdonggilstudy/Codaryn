@@ -76,6 +76,26 @@ function checked(value: unknown, field: LimitField, source: Source): number | nu
   return value;
 }
 
+/** IR9-D1: a missing read-command limit must not hide a later supplied value's error. */
+export function checkProvidedReadOnlyLimits(
+  provider: ModelProviderName,
+  config: Partial<Limits> | undefined,
+): { readonly ok: true } | { readonly ok: false; readonly code: "invalid_config"; readonly message: string } {
+  try {
+    for (const field of [...BUDGET_FIELDS, ...REPAIR_FIELDS]) {
+      if (!present(config, field)) continue;
+      const value = checked(config?.[field], field, "config");
+      if (field === "maxTotalTokens" && value === null && provider !== "scripted") {
+        return { ok: false, code: "invalid_config", message: `limits.maxTotalTokens must be a number for the ${provider} provider; null is not allowed` };
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof LimitError)) throw error;
+    return { ok: false, code: "invalid_config", message: error.message };
+  }
+  return { ok: true };
+}
+
 /** S-7: merges task and config limits under the config bounds and the absolute caps. */
 export function resolveBoundedLimits(input: BoundedLimitsInput): BoundedLimitsOutcome {
   const missingCode = input.form === "task" ? "invalid_task" : "invalid_config";

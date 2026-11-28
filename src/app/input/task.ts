@@ -47,6 +47,7 @@ import type {
 } from "../../contracts/index.js";
 import "../../policy/index.js"; // Preserve module evaluation order.
 import { resolveBoundedLimits, validateSecretEnvNames } from "./security/index.js";
+import { checkProvidedReadOnlyLimits } from "./security/limits.js";
 import { InputError, fail, isApiProviderName, localPathText, optionalOutputTokens, parsePathList, positionFromMessage, quotedChoices, record, resolveLocal, strings, text } from "./task-core.js";
 import type { ParseTaskOutcome, PolicySource, TaskErrorCode } from "./task-core.js";
 import { boundedLimits, parsePartialLimits } from "./task-limits.js";
@@ -340,6 +341,8 @@ export const READ_ONLY_LIMITS: ResolvedTaskSpec["limits"] = { maxModelTurns: 1, 
 
 /** U-17: as boundedLimits, but a limit that is not set (the config's, or a workflow's partial ones) is no error. */
 function readOnlyLimits(provider: ModelProviderName, config: Partial<Limits> | undefined): ResolvedTaskSpec["limits"] {
+  const supplied = checkProvidedReadOnlyLimits(provider, config);
+  if (!supplied.ok) return fail(supplied.message, supplied.code);
   const outcome = resolveBoundedLimits({ form: "quick", provider, task: undefined, config });
   if (outcome.ok) return outcome.limits;
   return outcome.message.includes("is not set") ? READ_ONLY_LIMITS : fail(outcome.message, outcome.code);

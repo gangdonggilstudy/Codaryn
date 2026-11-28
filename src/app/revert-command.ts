@@ -17,6 +17,7 @@ import { JOURNAL_FILE_NAME, REVERT_ERROR_CODES, REVERT_EXIT_CODES, RESULT_SCHEMA
 import type { PlanApplyState, RunId, RunListEntry, RunReason } from "../contracts/index.js";
 import { RevertRunError, STATE_DIR_NOT_PLAIN_MESSAGE, acquireLock, hasRecordsChangedMark, listRuns as storeListRuns, releaseLock } from "../store/index.js";
 import type { RunInspection } from "../store/index.js";
+import { readRevertResultPaths } from "../store/runs.js";
 import { createWorkspace } from "../workspace/index.js";
 import type {
   ApprovalChannel,
@@ -282,10 +283,24 @@ export function createRevertCommand(revertRun: RevertRun, options: RevertCommand
       }
     };
 
+    // IR18-D1/D2: preserve existing decisions/order and account for missing stored paths.
+    // Exact text only: neither restore tokens nor match them to raw snapshot-index names.
+    const accountResultPaths = async (outcome: RevertOutcome): Promise<RevertOutcome> => {
+      const paths = await readRevertResultPaths(workspaceRoot, runId);
+      const accounted = new Set([...outcome.reverted, ...outcome.skipped].map((file) => file.path));
+      const skipped = [...outcome.skipped];
+      for (const storedPath of paths) {
+        if (accounted.has(storedPath)) continue;
+        skipped.push({ path: storedPath, reason: "missing_record" });
+        accounted.add(storedPath);
+      }
+      return skipped.length === outcome.skipped.length ? outcome : { ...outcome, skipped };
+    };
+
     if (dryRun && options.dryRun !== undefined) {
       // N-7: no lock, no record, nothing written.
       try {
-        const outcome = await options.dryRun({ workspaceRoot, runId, dryRun: true });
+        const outcome = await accountResultPaths(await options.dryRun({ workspaceRoot, runId, dryRun: true }));
         return { ok: true, outcome, runId, revertedBefore, ...marked, ...(await appliedPlanOf(outcome)) };
       } catch (error) {
         return failed(error);
@@ -298,11 +313,11 @@ export function createRevertCommand(revertRun: RevertRun, options: RevertCommand
     /** The revert itself, under the lock. */
     const underLock = async (): Promise<RevertCommandOutcome> => {
     try {
-      const outcome = await revertRun({
+      const outcome = await accountResultPaths(await revertRun({
         workspaceRoot,
         runId,
         ...(consent === null ? {} : { unsafeMoveConsent: { channel: consent.channel, runId } }),
-      });
+      }));
       // U-16 (UXM-5): nothing of an applied plan run was reverted, so no record says it was.
       const appliedPlan = await appliedPlanOf(outcome);
       if (appliedPlan.planApply !== undefined) return { ok: true, outcome, runId, revertedBefore, ...marked, ...appliedPlan };

@@ -253,8 +253,8 @@ async function resultOf(
   file: string,
   runId: string,
   first: FirstRecord,
-): Promise<{ status: TerminalRunStatus | null; reason: RunReason | null; changes: number | null }> {
-  if ((await checkedFile(file, MAX_REPORT_FILE_BYTES)) === "missing") return { status: null, reason: null, changes: null };
+): Promise<{ status: TerminalRunStatus | null; reason: RunReason | null; changes: number | null; paths: readonly string[] | null }> {
+  if ((await checkedFile(file, MAX_REPORT_FILE_BYTES)) === "missing") return { status: null, reason: null, changes: null, paths: null };
   const result = parseObject(await readText(file, MAX_REPORT_FILE_BYTES));
   if (result["schemaVersion"] !== 1 || result["kind"] !== first.kind || result["runId"] !== runId) unreadable();
   if (result["taskId"] !== first.taskId) unreadable();
@@ -271,7 +271,7 @@ async function resultOf(
     if (result["planRunId"] !== first.planRunId || result["digest"] !== first.digest) unreadable();
     const applied = result["applied"];
     if (!Array.isArray(applied) || !applied.every(isAppliedRecord)) unreadable();
-    return { status: status as TerminalRunStatus, reason: reason as RunReason, changes: applied.length };
+    return { status: status as TerminalRunStatus, reason: reason as RunReason, changes: applied.length, paths: null };
   }
   if (typeof result["provider"] !== "string" || !PROVIDERS.includes(result["provider"])) unreadable();
   // U-181 (EngineResult.planRunId, planDigest): present together exactly in a run whose
@@ -284,8 +284,26 @@ async function resultOf(
   const changes = result["changes"];
   if (!Array.isArray(changes) || !changes.every(isChangeRecord)) unreadable();
   // N-D 5: files, not change records, as the end-of-run summary counts them (N-23 d).
-  const paths = new Set((changes as Obj[]).map((change) => change["path"]));
-  return { status: status as TerminalRunStatus, reason: reason as RunReason, changes: paths.size };
+  const paths = new Set((changes as Obj[]).map((change) => change["path"] as string));
+  return { status: status as TerminalRunStatus, reason: reason as RunReason, changes: paths.size, paths: reason === "plan_pending" ? null : [...paths] };
+}
+
+/**
+ * IR18-D1/D2: stored paths for the app's normal-run revert accounting, tokens unchanged.
+ * Reuse the run list's result checks. Missing/unusable results add no new decision; N-26
+ * remains the caller's existing preflight. Apply and plan runs keep their own branches.
+ * Store-internal helper: not an additional public store/CLI contract.
+ */
+export async function readRevertResultPaths(workspaceRoot: string, runId: string): Promise<readonly string[]> {
+  try {
+    if (!(await isOwnRunDir(workspaceRoot, runId))) return [];
+    const dir = runDir(workspaceRoot, runId);
+    const first = await firstRecord(join(dir, JOURNAL_FILE_NAME), runId);
+    if (first.kind !== "run") return [];
+    return (await resultOf(join(dir, RESULT_FILE_NAME), runId, first)).paths ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** A FileChangeRecord as result.json holds it (report.ts checks the same fields). */

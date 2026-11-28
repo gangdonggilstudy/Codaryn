@@ -186,9 +186,9 @@ export interface RevertedFile {
 
 export interface SkippedFile {
   /**
-   * As for RevertedFile, except `missing_record`: there is no journal record, so the path comes
-   * from the snapshot index. That is the path as the workspace resolved it, not masked; a file
-   * name that holds a registered secret would show it.
+   * As for RevertedFile, except `missing_record`: an index-only path comes from the snapshot
+   * index as resolved, not masked; a name holding a registered secret would show it. The app
+   * also accounts for result-only paths in their stored form, which can contain privacy tokens.
    */
   readonly path: string;
   readonly reason: RevertSkipReason;

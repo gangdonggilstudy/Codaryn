@@ -1,6 +1,6 @@
 # PM 상태
 
-사용자 지시 D01로 Claude Code `cdr-claude05`(`w3:pP`)에 2026-11-28 권한을 이전한다. canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`가 기준이다. 인수 상태와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)를 따른다. 11월 27일의 Codex PM 위임은 이력이다.
+현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,14 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-88, 2026-11-28) — D01 인수, 감시기 전환, 작업자 공지
+
+- **인수:** 원격 main에 반영되기 전의 전환 커밋 `38c7ed98`을 새 PM이 확인했다. 작성자·committer가 지정 작성자이고 trailer가 없으며, 공백 오류가 없고, 범위 비밀 검사가 깨끗하고, 깨진 링크 49개가 그대로였다. 확인 뒤 원격 main에 올렸다. canonical 권한 파일과 실제 Herdr 신원(Claude·`cdr-claude05`·`w3:pP`·같은 terminal·w3·canonical cwd)을 대조하고 `ORCHESTRATOR_ACCEPTED`를 기록했다(`.codaryn/pm-tools/claude-handoff-20261128/accepted.json`).
+- **역할:** 이전 PM codex-worker(`w3:pJ`)는 PM 권한 없는 일반 작업자(검토·구현)이며 작업 공간은 `.worktrees/claude-general`이다. 권한 파일의 `former_pm_role`과 `implementation_workers`에 적었다. 위임 범위·회수·제외 항목은 바꾸지 않았다.
+- **감시기:** 이전 감시기 PID 46456은 권한 변경을 관측해 스스로 `REVOKED`로 끝났다. 실행 폴더와 이전 소스는 보존했다. 새판은 Claude PM 신원 고정, Claude 빈 입력 상자 판정, 인수 기록이 있을 때만 알림, 이전 PM의 worker 등록을 더했다. 같은 경로에서 자기 시험 31/31(실패·취소·건너뜀·TODO 0)이고, PID 27544로 관측 모드(notify=false)에서 `WAITING_FOR_WORK`와 worker 넷의 신원 일치를 기록했다. worker 전송 helper `native-dispatch-20261128.mjs`와 `pm-run.mjs`의 위임 고정도 새 위임으로 바꿨다. 독립 검토 `pm-watch-claude-review-codex4-01`(worker-4)을 배정했고, 통과 전에는 알림을 켜지 않는다. 실제 Claude 창 알림 접수와 장기 운영은 아직 확인하지 않았다.
+- **공지:** codex-worker·worker-2·worker-3에게 새 오케스트레이터와 역할을 공지했고, worker-4에게는 같은 내용을 담은 검토 지시를 보냈다(전달 접수까지만 확인). Herdr가 `w3:pJ`의 Codex 세션 ID를 새 값으로 보고한다(이름 없음은 이전과 같다).
+- 제품 파일·작업자 worktree는 바꾸지 않았고 제품 빌드·시험·실제 API는 실행하지 않았다. 다음은 검토 READY 회수 → 알림 활성화 → CP-86에 남은 후속 후보(실행체 이전 준비 점검, IR-2 삭제 대상 결속) 중 다음 오프라인 단위 선정이다.
 
 ## 진행 요약 (CP-87, 2026-11-28) — D01 권한 이전
 

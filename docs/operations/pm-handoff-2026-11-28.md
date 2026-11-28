@@ -1,6 +1,6 @@
 # Codaryn 오케스트레이터 D01 인계
 
-- STATE: HANDOFF_REVIEW_READY
+- STATE: HANDOFF_REVIEW_READY → TRANSFER_EFFECTIVE(`38c7ed98`) → **ORCHESTRATOR_ACCEPTED**(2026-11-28 23:38, 아래 [인수 기록](#인수-기록))
 - FROM: `cdr-orch-01` · Codex `w3:pJ` · 위임명 `codex-worker`
 - TO: Claude Code `cdr-claude05` · `w3:pP` · `term_66156e920381d39` · `D:/project/Codaryn`
 - USER_INSTRUCTION: `D:/project/Maestryn/directives/D01-2026-11-28-claude-orchestrators.md`의 사용자 원문과 이 세션에 전달된 D01
@@ -56,3 +56,14 @@
 3. 기존 PM은 독립 판정과 감시 전환 준비의 증거를 확인한 뒤 D01 전환 단위로 권한 파일과 최신 인계 링크를 변경하고 `TRANSFER_EFFECTIVE`를 기록한다. 새 PM은 canonical main의 변경과 자신 신원을 다시 확인하고 `ORCHESTRATOR_ACCEPTED`를 선언한다. 그 뒤 새 PM만 새 배정·통합·푸시를 수행한다. 협의한 감시 전환을 완료하고 새 PM이 작업자에게 공지한다. 사용자 지시 경계를 넘는 결정은 계속 대기한다.
 
 사용자 결정 대기는 위 NOT RUN 목록과 검토되지 않은 새 배포·과금 범위다. 교차 모델 재확인이 필요한 미해결 판정은 현재 열린 배정에서 발견하지 않았다. 기존 PM의 후속 역할은 인수자가 정한다.
+
+## 인수 기록
+
+`cdr-claude05`(Claude Code, `w3:pP`, `term_66156e920381d39`)가 2026-11-28 23:38 KST에 `ORCHESTRATOR_ACCEPTED`를 선언했다. 이 절은 새 PM의 기록이다.
+
+- 순서: 인수자 독립 검토 `READY_TO_TRANSFER`(`review.md` SHA256 `5cc89878…911fd63`) → 기존 PM이 `38c7ed98`로 권한 파일을 바꾸고 `TRANSFER_EFFECTIVE` 기록 → 새 PM이 canonical main의 권한 파일과 실제 Herdr 신원(Claude·`cdr-claude05`·`w3:pP`·같은 terminal·w3·canonical cwd)을 다시 확인하고 인수 기록을 남겼다. 새 PM이 전환 커밋의 작성자·trailer 없음·공백·별도 비밀 검사·깨진 링크 49 유지를 확인한 뒤 원격 main에 올렸다.
+- 증거: `.codaryn/pm-tools/claude-handoff-20261128/`의 `offer.json`, `review.md`, `transfer-effective.json`, `accepted.json`(Git 추적 밖).
+- 기존 감시기: 권한 파일이 바뀌자 PID 46456이 스스로 `REVOKED`를 쓰고 끝났다. `finished.json`의 owner token·소스 SHA `ac4c8dde…`가 owner와 같고 프로세스가 없음을 확인했다. 실행 폴더는 `watch-codex-pm-20261127/`, 이전 소스·시험·설정·`pm-run.mjs`는 `archive-codex-pm-20261127/`에 보존했다. outbox는 옮기지 않았다.
+- 새 감시기: 같은 경로의 `pm-watch-20261127.mjs`(SHA256 `a8b9eca2…`)를 PID 27544로 관측 모드(`notify=false`)로 띄웠다. 자세한 내용은 [감시 절차](pm-monitor-2026-11-27.md)의 D01 절에 있다. 알림은 독립 검토 `pm-watch-claude-review-codex4-01`의 READY를 읽고 ACK한 뒤 켠다.
+- 기존 PM의 새 역할(PM의 결정): codex-worker(`w3:pJ`)는 일반 작업자(검토·구현)다. 2026-11-22 교육을 통과한 작업자였으므로 새 교육 대신 역할 전환 공지를 보냈다. PM 권한은 없고 작업 공간은 기존 `.worktrees/claude-general`이다. 공통 규정 08의 이전 오케스트레이터 대기 원칙은 D01이 새 오케스트레이터에게 역할 결정을 맡겨 대체한다.
+- 작업자: Codex 넷(codex-worker `w3:pJ`, codex-worker-2 `w3:pK`, codex-worker-3 `w3:pM`, codex-worker-4 `w3:pN`)이다. 앞의 셋에게는 새 오케스트레이터 공지를, worker-4에게는 전환 사실을 담은 감시기 검토 지시를 보냈다(전달 접수만 확인). 교차 모델 재확인이 필요한 열린 판정은 인계서대로 없다.

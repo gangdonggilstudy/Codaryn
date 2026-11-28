@@ -12,8 +12,8 @@
   "former_pm": "codex-temporary-pm",
   "former_pm_pane": "w3:pJ",
   "former_delegation_id": "pm-20261127-codex-01",
-  "former_pm_role": "pending-incoming-pm-decision",
-  "implementation_workers": "Existing onboarded workers: codex-worker-2 (w3:pK), codex-worker-3 (w3:pM), codex-worker-4 (w3:pN). The incoming PM decides any changes under D01 and project onboarding rules.",
+  "former_pm_role": "worker: codex-worker (w3:pJ) reviews and implements in .worktrees/claude-general without PM rights (decided by the incoming PM under D01)",
+  "implementation_workers": "codex: codex-worker (w3:pJ), codex-worker-2 (w3:pK), codex-worker-3 (w3:pM), codex-worker-4 (w3:pN); new workers require PM onboarding ACK before work",
   "no_git_trailers": true,
   "excluded": "Real API/key reads/model runs, GU9/DR67 installers/signing/publishing/costs remain unapproved or unexecuted; no new worktrees or history rewriting."
 }

@@ -2,7 +2,17 @@
 
 ## 2026-11-28 D01 운영자 전환
 
-현재 권한은 관리용 main `docs/pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`와 [D01 인계](../operations/pm-handoff-2026-11-28.md)를 따른다. 기존 등록·회수·ACK 파일 계약을 유지하며, PM용 native 전송과 자체 감시기의 신원 고정은 인수 뒤 검증해 전환한다. 아래 과거 작업자 표는 해당 시점의 기록이다.
+현재 권한은 관리용 main `docs/pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`와 [D01 인계](../operations/pm-handoff-2026-11-28.md)를 따른다. 2026-11-28 `ORCHESTRATOR_ACCEPTED` 뒤의 배치는 다음과 같다.
+
+| 현재 역할 | 이름 | pane | agent 종류 | 도구 작업 공간 |
+| --- | --- | --- | --- | --- |
+| PM | cdr-claude05 | w3:pP | claude | 관리 main |
+| worker(이전 PM) | codex-worker | w3:pJ | codex | claude-general |
+| worker | codex-worker-2 | w3:pK | codex | codex-verify |
+| worker | codex-worker-3 | w3:pM | codex | claude-adapter |
+| worker | codex-worker-4 | w3:pN | codex | claude-store |
+
+기존 등록·회수·ACK 파일 계약과 닫힌 기록은 그대로다. 통신 스크립트의 자동 보조 전송 gate(codex-review/`w3:p3`)도 바꾸지 않았다. PM은 file-only `register`·`dispatch`·`poll`·`ack`를 쓰고, worker 전달은 PM 도구 `.codaryn/pm-tools/native-dispatch-20261128.mjs`로 한 번만 한다. 이 helper는 새 위임, worker의 이름·pane·terminal·Codex 종류·cwd, idle/done과 정상 `› Ask Codex` 입력 화면을 확인하며 이전 claim을 재전송하지 않는다. Herdr가 `w3:pJ` Codex의 이름을 비울 수 있어 그 pane·terminal에서만 이름 없는 codex-worker를 받는다. `register`가 이름을 요구하면 PM이 그 pane의 이름을 `codex-worker`로 되돌린 뒤 등록한다. 아래 과거 작업자 표는 해당 시점의 기록이다.
 
 ## 2026-11-27 운영과 Codex 작업자 3·4 추가 (이력)
 

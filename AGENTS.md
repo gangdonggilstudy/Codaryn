@@ -2,7 +2,7 @@
 
 ## 의사결정과 작업 분담
 
-- 2026-11-28 사용자 지시 D01로 Claude Code `cdr-claude05`(`w3:pP`)에 오케스트레이터를 이관한다. 관리용 main의 `docs/pm-control.json`에서 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`를 확인한다. [D01 인계](docs/operations/pm-handoff-2026-11-28.md)의 권한 이전·인수 절차를 따르며 새 PM만 배정·통합·커밋·푸시를 수행한다. 아래 이전 PM과 에이전트 배정 제한은 당시 이력이다. 새 PM은 기존 교육·검토·Git·승인 범위 안에서 작업자 역할을 결정한다.
+- 2026-11-28 사용자 지시 D01로 Claude Code `cdr-claude05`(`w3:pP`)에 오케스트레이터를 이관한다. 관리용 main의 `docs/pm-control.json`에서 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`를 확인한다. [D01 인계](docs/operations/pm-handoff-2026-11-28.md)의 권한 이전·인수 절차를 따르며 새 PM만 배정·통합·커밋·푸시를 수행한다. 아래 이전 PM과 에이전트 배정 제한은 당시 이력이다. 새 PM은 기존 교육·검토·Git·승인 범위 안에서 작업자 역할을 결정한다. 2026-11-28 인수한 PM의 결정으로 작업자는 Codex 넷이다: 이전 PM codex-worker(`w3:pJ`, PM 권한 없음, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`)·codex-worker-3(`w3:pM`)·codex-worker-4(`w3:pN`).
 
 - 임시 위임 예외: 관리용 main의 docs/pm-control.json이 active이면 docs/pm-handoff.md에 지정된 Claude가 그 범위의 PM 판단·배분·검증·통합·커밋·푸시를 맡는다. Codex는 회수 권한을 유지한다. 아래 Codex 전용 관리 규칙은 이 기간에 해당 임시 PM에게도 적용된다.
 

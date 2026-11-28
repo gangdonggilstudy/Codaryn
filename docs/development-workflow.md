@@ -1,6 +1,6 @@
 # 개발 절차
 
-Codex 관리자와 배정된 작업자가 함께 작업할 때의 배분, 격리, 인수인계, 검토, 통합 절차다. 관리 권한은 관리용 main `docs/pm-control.json`의 active 위임 PM에게 있으며, 지금은 Claude `w3:pG`(`pm-20261115-claude-01`)가 PM·통합·커밋·푸시를 맡는다. 작업자는 codex-worker(`w3:pJ`)와 claude-worker(`w3:pH`)다(2026-11-22 사용자 결정). 2026-11-14 codex-review의 회수와 Codex 세션만 쓰던 배치는 이력이다. 아래 과거 위임·배치 기록은 현재 배정 권한이 아니다. 현재 상태는 pm-status의 최신 체크포인트를 따른다.
+Codex 관리자와 배정된 작업자가 함께 작업할 때의 배분, 격리, 인수인계, 검토, 통합 절차다. 관리 권한은 관리용 main `docs/pm-control.json`의 active 위임 PM에게 있으며, 2026-11-28 사용자 지시 D01 이후에는 Claude Code `cdr-claude05`(`w3:pP`, `pm-20261128-claude-01`)가 PM·통합·커밋·푸시를 맡고, 작업자는 Codex 넷(codex-worker `w3:pJ`, codex-worker-2·3·4)이다. 이 문장 앞의 Claude `w3:pG`(`pm-20261115-claude-01`)·claude-worker 배치, 2026-11-14 codex-review의 회수와 Codex 세션만 쓰던 배치, 2026-11-27 Codex PM 위임은 이력이다. 아래 과거 위임·배치 기록은 현재 배정 권한이 아니다. 현재 상태는 pm-status의 최신 체크포인트를 따른다.
 - 2026-11-12에 단계 1a, 1b(모의 API까지), 2, 3의 오프라인 구현이 main에 병합됐다. 그 뒤의 상태(단계 4·5, 2026-11-13 main `3aca6b5`)는 [단계별 계획](roadmap.md)에 있다.
 - 실제 API 호출과 실제 모델의 자기 개발은 사용자의 실제 호출 점검 뒤로 미뤘다.
 - 역할 정의는 [전문 페르소나](personas.md)를 따른다.

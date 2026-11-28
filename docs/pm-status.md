@@ -1,6 +1,6 @@
 # PM 상태
 
-현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
+현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. PM 감시기는 독립 검토를 거쳐 알림이 켜져 있다(CP-89). 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,14 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-89, 2026-11-29) — Claude PM 감시기 독립 검토와 알림 활성화
+
+- **검토와 보완:** codex-worker-4의 독립 검토 넷을 모두 본문 전체·SHA 확인 뒤 ACK했다. 첫 검토 `3e3c02a0…`의 PWC-1(중간, 입력 상자 아래 알 수 없는 줄 허용), 재검토 `33111c4f…`의 PWC-1-R1(중간, 업데이트 줄 문자 범위가 넓음), 재검토 `30733e77…`의 PWC-2(중간, 알 수 없거나 불완전한 SGR 무시)·PWC-3(중간, 흐린 메뉴 항목 허용)·PWC-E1(정보, 배치판의 실제 양성 기록 없음)에 모두 동의했다. 지적마다 재현 입력으로 실패하는 회귀 시험을 먼저 더한 뒤 고쳤다. 세 번째 재검토 `2b4647ab…`가 모두 닫힘·새 발견 0건으로 활성화를 권고했다.
+- **실제 화면:** PM 창을 직접 읽어 보니 v2는 정상 대기 화면(흐린 다음 입력 제안, 백그라운드 셸 상태 구간)을 받지 못했다. 보류라 안전했지만 알림이 오지 않으므로 v3에서 ANSI 판정을 더했다. 배치된 v4 소스로 다시 읽은 판정은 사용 한도 안내가 있는 화면에서 보류, 정상 대기 화면에서 입력 가능이었다.
+- **현재:** 감시기 v4(`bc976f38…`, PID 32224)는 자기 시험 43/43, 검토자 재현 13/13이다. `config.json`의 `notify`만 true로 바꿨고 다음 관측에서 `WAITING_FOR_WORK`로 정상이었다. 실제 알림 접수와 장기 운영은 아직 확인하지 않았다. 과정에서 PM이 Git Bash의 `node -e`로 쓴 작업 메타데이터 하나의 Windows 경로 역슬래시가 사라져 감시기가 몇 회 관측 오류로 보류했다. 원본은 `.malformed-20261128`로 보존하고 슬래시 경로로 다시 썼다(전송 없음).
+- **연락:** 총괄 지휘관 협의 C02에 답했다. 변경 알림 파일은 `.codaryn/pm-tools/maestryn-events.log`(Git 제외), Maestryn git 점검은 계속 끔, 자동 입력은 watcher·manual만 받는다. codex-worker(`w3:pJ`) 역할은 `dev`다.
+- 제품 파일·작업자 worktree는 바꾸지 않았고 제품 빌드·시험·실제 API는 실행하지 않았다. 다음은 CP-86의 후속 후보(실행체 이전 준비 점검, IR-2 삭제 대상 결속) 중 다음 오프라인 단위 선정이다.
 
 ## 진행 요약 (CP-88, 2026-11-28) — D01 인수, 감시기 전환, 작업자 공지
 

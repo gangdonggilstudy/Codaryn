@@ -1,6 +1,6 @@
 # PM 상태
 
-현재 운영자는 2026-11-27 사용자 임시 위임(CP-73)의 codex-worker(w3:pJ)다. canonical main pm-control.json의 pm-20261127-codex-01·active·owner_pane=w3:pJ를 기준으로 한다. 현재 작업자는 Codex인 codex-worker-2(w3:pK), codex-worker-3(w3:pM), codex-worker-4(w3:pN)다. 현재 운영은 [2026-11-27 인계](operations/pm-handoff-2026-11-27.md)와 CP-81의 작업자 추가 기록을 따른다.
+사용자 지시 D01로 Claude Code `cdr-claude05`(`w3:pP`)에 2026-11-28 권한을 이전한다. canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`가 기준이다. 인수 상태와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)를 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,11 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-87, 2026-11-28) — D01 권한 이전
+
+- 인수자의 `READY_TO_TRANSFER` 독립 검토와 교육 확인을 받았다. 검토 증거는 `.codaryn/pm-tools/claude-handoff-20261128/review.md`에 있으며 SHA256은 `5cc8987891d71baf670b4f6e3a8676fd668418ee3c1876fd95f448bad911fd63`이다. 기준 `20485a84`는 실제 원격 main과 같았고 진행 중인 배정·미인수 보고·미해결 outbox는 0건이었다.
+- 이 커밋은 `TRANSFER_EFFECTIVE`를 기록한다. 인수 선언·감시기 관측과 활성화는 새 PM이 진행한다. 제품 파일과 작업자 worktree는 보존했고 제품·빌드·시험을 실행하지 않았다.
 
 ## 진행 요약 (CP-86, 2026-11-28) — CLI 빠른 시작 안내
 

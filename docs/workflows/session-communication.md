@@ -1,6 +1,10 @@
 # Codaryn 세션 통신
 
-## 2026-11-27 현재 운영과 Codex 작업자 3·4 추가
+## 2026-11-28 D01 운영자 전환
+
+현재 권한은 관리용 main `docs/pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`와 [D01 인계](../operations/pm-handoff-2026-11-28.md)를 따른다. 기존 등록·회수·ACK 파일 계약을 유지하며, PM용 native 전송과 자체 감시기의 신원 고정은 인수 뒤 검증해 전환한다. 아래 과거 작업자 표는 해당 시점의 기록이다.
+
+## 2026-11-27 운영과 Codex 작업자 3·4 추가 (이력)
 
 현재 PM은 main `docs/pm-control.json`의 `pm-20261127-codex-01`이 active인 동안 codex-worker(`w3:pJ`)다. 최신 인계는 [2026-11-27 인계](../operations/pm-handoff-2026-11-27.md)를 따른다. 새 작업은 Codex에만 배정하며 claude-worker에게 새 일을 주지 않는다.
 

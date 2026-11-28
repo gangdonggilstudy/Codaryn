@@ -1,8 +1,10 @@
 # 현재 오케스트레이터 인수인계
 
-**2026-11-27 임시 이관(현재):** 사용자가 직접 지시했다: "codex 중 하나에 오케스트레이터 임시로 이관하고 작업도 codex들만 하도록 이관".
+**2026-11-28 D01 권한 이전.** 관리용 main의 `docs/pm-control.json`이 `pm-20261128-claude-01`·`active`·`w3:pP`이면 Claude Code `cdr-claude05`가 새 PM이다. 현재 기준·인수 확인·감시 전환은 [D01 인계서](operations/pm-handoff-2026-11-28.md)를 따른다. 이전 PM의 새 배정과 운영은 종료하며 이후 역할은 새 PM이 정한다.
 
-- 현재 위임은 **pm-20261127-codex-01**이고, 담당은 **codex-worker (w3:pJ)**다. 작업자는 Codex(codex-worker-2, w3:pK)만이다.
+**2026-11-27 임시 이관(이력):** 사용자가 직접 지시했다: "codex 중 하나에 오케스트레이터 임시로 이관하고 작업도 codex들만 하도록 이관".
+
+- 당시 위임은 **pm-20261127-codex-01**이고, 담당은 **codex-worker (w3:pJ)**였다. 작업자는 Codex(codex-worker-2, w3:pK)만이었다.
 - 같은 날 추가 사용자 지시: Codex `codex-worker-3(w3:pM)`·`codex-worker-4(w3:pN)`를 사전 교육 후 투입한다. 현재 배정과 주기 감시 상태는 [PM 상태](pm-status.md)의 최신 체크포인트가 우선한다. Claude에는 새 일을 배정하지 않는다.
 - 이전 위임 pm-20261115-claude-01(Claude w3:pG)은 끝났다.
 - 상태와 진행 중 단위, 작업 방식, 첫 순서는 [2026-11-27 이관 문서](operations/pm-handoff-2026-11-27.md)에 있다.

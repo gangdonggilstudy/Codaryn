@@ -170,7 +170,7 @@ Revert: codaryn revert --workspace <workspace> --run 20261113T021512Z-b4fd29f4
 - 끝 요약의 `Files changed`는 바뀐 파일 수다. `summary.md`를 두 번 썼어도 파일은 하나다.
 - `The agent's last message (…)` 아래의 `|` 줄은 모델이 마지막에 한 답이다(대본의 마지막 단계). 에이전트의 말이며 검증된 사실이 아니다. 무엇이 확인됐는지는 위의 `Checks passed`가 말한다(8절 "에이전트의 마지막 답").
 - 이 기록의 stdout JSON은 `status` `done`, `reason` `verified`, `exitCode` 0이었다. `changes`에는 `summary.md`의 생성과 변경 두 건, `usage.repairAttempts`는 1이었다. JSON의 한글은 `\uXXXX`로 나오며 파싱하면 원래 문자열이다. 새 실행에서는 위 블록의 `$demoRun`과 그 실행 ID를 읽는다.
-- `init`으로 기본 설정을 만든 뒤라면(4절) 두 줄이 더 나온다: 진행 줄 `codaryn: using the config file in the default location: %APPDATA%\Codaryn\config.json`과 요약 줄 `Used the config file in the default location: %APPDATA%\Codaryn\config.json`. `init`의 기본 한도는 이 예시의 한도보다 크므로 실행 결과는 같다.
+- 기존 체험처럼 `--config` 없이 실행할 때, `init`으로 기본 설정을 만든 뒤라면(4절) 두 줄이 더 나온다: 진행 줄 `codaryn: using the config file in the default location: %APPDATA%\Codaryn\config.json`과 요약 줄 `Used the config file in the default location: %APPDATA%\Codaryn\config.json`. `init`의 기본 한도는 이 예시의 한도보다 크므로 실행 결과는 같다. 위 블록처럼 `--config`를 명시하면 기본 설정을 쓰지 않으므로 이 두 줄은 나오지 않는다.
 
 **runs:** 작업 공간의 실행 목록이다(10절). 실제 출력:
 

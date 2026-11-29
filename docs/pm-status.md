@@ -1,6 +1,6 @@
 # PM 상태
 
-현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. **2026-11-29 사용자 지시 D02로 일시정지(CP-94): 새 배정·통합·push를 멈췄고 감시기 알림은 꺼져 있다. 재개 절차는 CP-94에 있다.** 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
+현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. 2026-11-29 사용자 지시 D02로 일시정지했다가(CP-94) 같은 날 15:27 사용자 재개 지시로 재개했다(CP-95). Codex 주간 사용량이 낮아 새 배정은 진행 중 단위 마무리와 필요한 검토로 제한한다. 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,16 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-95, 2026-11-29) — D02 재개, IR4-2·IR18-2 채택, 되돌리기 보충 문서 병합
+
+- **재개:** 15:27 사용자 재개 지시(지휘관 전달)로 CP-94 절차대로 재개했다. `pm-control.json` 확인, 감시기 PID 32224(v4) `notify` true, READY 회수, 작업자 재개 공지(`.codaryn/pm-tools/d02-resume-notice-20261129.mjs`, 기록 `claude-handoff-20261128/notices-d02-resume/`), `maestryn-events.log`에 `CDR RESUME`. Codex 주간 사용량이 낮아(10시대 9% 경고) 새 배정은 진행 중 단위 마무리와 필요한 검토로 제한한다.
+- **되돌리기 보충 문서(`cbaaa413`):** codex-worker의 보고 `32de68d9…222d9e05`(Herdr 세션 변화로 수동 수신)를 PM이 검토했다. 사용 안내 11절과 계약 문서에 IR18-D2의 `missing_record` 보충을 적었다(`f5f1c886`). 보드 `696c52e6…`에서 unit·integration 실패 0이었다.
+- **IR4-2 채택(`6c761702`):** worker-4의 보고 `63780f57…c4c9e1a`(D02 재로그인 뒤 세션 ID 변화로 수동 수신), 후보 `36acdd60`. 잠금 소유자 생존 조회는 확정 부재(`ESRCH`)만 죽음으로 보고 다른 조회 실패는 보존한다(IR4-D1). worker-3의 교차 검토 `85629f4c…04c7e03`는 결함 0건, 독립 실행에서 고치기 전 17건 중 11 실패·고친 뒤 39/39 통과, Linux·POSIX 경로 영향 없음이다. 보충 제안(PID 조회의 불명 오류도 잠금이 남는 원인)은 다음 문서 단위에 넣는다.
+- **IR18-2 채택(`cb2cbe77`):** worker-2의 첫 보고 `30ef2bd6…79db9ed`는 소유 밖 기존 시험의 충돌에서 지시대로 멈췄다. PM 결정 IR18-2-D2: 기존 시험 `tests/unit/app/ir18-revert-accounting.test.ts`의 적용 실행 fixture를 `applied: []`로 바꾸고 그 시험의 원래 목적(일반 실행 보충을 적용 실행에 쓰지 않음)은 지킨다. 이어진 보고 `db8dbfaa…5344f878`, 후보 `4cdfe9b8`. 적용 실행의 되돌리기는 결과의 각 `applied` 항목이 아무것도 바꾸기 전에 저널의 같은 `(index, kind, sha256)` 완료 기록이나 유효한 시작 기록과 결속되어야 하고, 아니면 기존 `invalid_run_record`로 거부한다(IR18-2-D1). worker-4의 교차 검토 `c47cfcdd…696e2bf`는 결함 0건, 정상 경로의 거짓 거부 없음(시작 기록만 남은 경우·`applied: []`·이동과 폐기 섞임의 추가 재현 6건), 표시 경로의 원문 복원 없음이다.
+- **보드:** `ir4-2-and-ir18-2-20261129`(main `cbaaa413`+IR4-2+IR18-2, 트리 `bd784226`): 타입 검사·루트 빌드 통과, unit 4,799건(4,787 통과·11 건너뜀·1 TODO·실패 0), integration 692건(690 통과·1 건너뜀·1 TODO·실패 0), GUI 781건(779 통과·2 건너뜀), Electron 연기 227/227. IR4-2를 먼저 합친 뒤 IR18-2 병합 트리가 보드 트리 `bd784226`과 같다.
+- **IR4-1 결정 IR4-D2:** worker-3의 설계 보고 `39d4cc0a…54bca1`를 전체 읽고 ACK했다. 방향은 선택지 가(Windows에서 자기 프로세스의 OS 생성 시각을 다른 PID와 같은 방법으로 조회해 별도 필드에 기록, 옛 형식 잠금은 PID 생존만으로 판단)로 정하고 구현은 보류한다. 실제 거짓 회수가 관측되지 않았고(11-12 측정 차이 −14.6ms), 잠금 형식과 관측 값이 바뀌며, Codex 사용량이 낮기 때문이다.
+- **다음:** 문서 단위 하나 — 사용 안내 11절·계약 문서의 "IR18-2 검토 중" 문장을 결과로 갱신, IR5-1(적용 취소의 경계는 계획 claim), IR5-3(stdout 쓰기 실패의 종료 규칙), IR4-2 보충. 사용자 결정 대기 목록은 CP-94와 같다. 실제 API는 실행하지 않았다.
 
 ## 진행 요약 (CP-94, 2026-11-29) — **PAUSED(D02)**: Codex 재로그인을 위한 전체 일시정지
 

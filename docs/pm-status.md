@@ -40,6 +40,12 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-96, 2026-11-29) — IR18-2·IR4-2 결과와 IR5-1·IR5-3 문서 반영
+
+- **문서(`74361350`):** codex-worker의 보고 `cdf2cb00…22b0dc4`를 전체 읽고 ACK했다. 사용 안내와 계약 문서에 네 가지를 넣었다. IR18-2(적용 실행의 되돌리기·미리보기는 유효한 결과의 `applied` 항목을 변경 전에 저널과 대조하고 어긋나면 `invalid_run_record`), IR5-1(적용 순서에 계획의 적용 표시를 넣고, 표시 뒤의 취소는 옮긴 파일이 0개여도 계획을 소비해 재적용이 `plan_already_applied`), IR5-3(stdout 쓰기의 `EPIPE`는 결과와 종료 코드 유지, 다른 쓰기 실패는 고정 stderr 한 줄 `stdout_write_failed`와 종료 1이며 실행 실패를 뜻하지 않음), IR4-2(생존 조회는 `ESRCH`만 종료로 보고 다른 오류는 잠금 보존). PM이 각 문장을 코드(`src/store/apply-revert.ts`, `src/store/runs.ts`, `src/engine/apply.ts`, `src/cli/main.ts`, `src/store/lock.ts`)와 대조했다. 3절과 `### 체험의 실제 되돌리기`는 바뀌지 않았고 깨진 링크 수는 49 그대로다. 후보 `1d23e670`(patch가 보고와 같음).
+- **보드:** `docs-ir18-2-ir5-ir4-20261129`(main `43aef947`+후보, 트리 `e38c20ae`): 타입 검사 통과, unit 4,799건(4,787 통과·11 건너뜀·1 TODO·실패 0), integration 692건(690 통과·1 건너뜀·1 TODO·실패 0). 문서만 바뀌어 GUI는 돌리지 않았다. 병합 트리가 보드 트리와 같다.
+- **다음:** 진행 중 단위가 없다. Codex 주간 사용량이 낮아 새 Codex 배정은 사용자 결정이나 사용량 회복 뒤로 미룬다. 사용자 결정 대기: IR21-1·2, IR5-2(둘 다 고정 사람 출력), 실제 API 3.1, 키 없는 Windows 수동 12항목, M-3.19, GUI-D9, E-5·E-6, O-2 지원 OS. 보류 후보: IR4-1 구현(IR4-D2 방향 가), 실행체 이전 준비 점검 설계 7절 결정, IR-11~15, IR-19, 전원 장애 내구성 설계. 실제 API는 실행하지 않았다.
+
 ## 진행 요약 (CP-95, 2026-11-29) — D02 재개, IR4-2·IR18-2 채택, 되돌리기 보충 문서 병합
 
 - **재개:** 15:27 사용자 재개 지시(지휘관 전달)로 CP-94 절차대로 재개했다. `pm-control.json` 확인, 감시기 PID 32224(v4) `notify` true, READY 회수, 작업자 재개 공지(`.codaryn/pm-tools/d02-resume-notice-20261129.mjs`, 기록 `claude-handoff-20261128/notices-d02-resume/`), `maestryn-events.log`에 `CDR RESUME`. Codex 주간 사용량이 낮아(10시대 9% 경고) 새 배정은 진행 중 단위 마무리와 필요한 검토로 제한한다.

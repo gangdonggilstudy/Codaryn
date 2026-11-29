@@ -1,6 +1,6 @@
 # PM 상태
 
-현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. PM 감시기는 독립 검토를 거쳐 알림이 켜져 있고 실제 알림 접수도 확인했다(CP-89·CP-90). 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
+현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. **2026-11-29 사용자 지시 D02로 일시정지(CP-94): 새 배정·통합·push를 멈췄고 감시기 알림은 꺼져 있다. 재개 절차는 CP-94에 있다.** 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,19 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-94, 2026-11-29) — **PAUSED(D02)**: Codex 재로그인을 위한 전체 일시정지
+
+- **정지:** 사용자 지시 D02("codex 다시 로그인하게 작업 전체 일시정지 시켜줄래", 원문 `D:/project/Maestryn/directives/D02-2026-11-29-pause-for-codex-login.md`)에 따라 새 배정·통합·push를 멈췄다. 이 기록이 정지 전 마지막 push다. 정지 시점 main = origin/main = `e624cada`(이 기록 커밋 전), 진행 중 통합 없음, PM 보드(`claude-gui`)는 깨끗하다. 진행 중이던 Codex 턴은 끊지 않았다. 각 작업자가 입력 가능해지면 "새 일을 스스로 시작하지 말고 재개 공지를 기다리라"는 공지를 한 번 보낸다(`.codaryn/pm-tools/d02-pause-notice-20261129.mjs`, 기록 `claude-handoff-20261128/notices-d02/`).
+- **감시기:** PID 32224(v4)는 계속 돌며 heartbeat를 남기고, `config.json`의 `notify`만 false로 바꿔 PM 알림을 멈췄다(바꾸기 전 설정은 `claude-handoff-20261128/config.before-d02-pause.json`). **재개 때 `notify`를 true로 되돌린다.**
+- **정지 시점의 단위:**
+  - `revert-accounting-docs-codex1-01`(codex-worker, `claude-general` `docs/revert-accounting`, 기준 `e624cada`): READY가 나와 있으나 아직 읽지 않았다. 재개 뒤 보고 전체 읽기·ACK → PM 검토 → 보드 → 병합.
+  - `ir18-2-apply-binding-fix-codex2-01`(worker-2, `codex-verify` `fix/ir18-2-apply-binding`, 기준 `e624cada`): 정지 시점 작업 중. PM 결정 IR18-2-D1: 적용 실행 되돌리기는 결과의 `applied` 항목이 저널과 `(index, kind, sha256)`로 결속되지 않으면 아무것도 바꾸기 전에 기존 `invalid_run_record`로 거부한다(시작 기록 복구는 유지, 결과가 없거나 쓸 수 없으면 기존 처리). 근거는 worker-2의 검토·합성 재현 `4820e5a7…238daca`(유효 결과 2건·`apply_started`만 남은 저널에서 실제·미리보기 모두 빈 `complete`·0, 옮긴 파일 남음). 재개 뒤 READY 읽기 → 다른 세션 교차 검토 → 보드 → 병합.
+  - `ir4-2-liveness-fix-codex4-01`(worker-4, `claude-store` `fix/ir4-2-liveness`, 기준 `e624cada`): 정지 시점 작업 중. PM 결정 IR4-D1: 잠금 소유자 생존 조회는 확정 부재(`ESRCH`)만 죽음으로 보고 다른 조회 실패는 보존한다. 근거는 worker-4의 검토 `4c4bf401…e5cd96`의 IR4-2(낮음). 재개 뒤 READY 읽기 → 교차 검토 → 보드 → 병합.
+  - `ir4-1-start-time-design-codex3-01`(worker-3, 보고서만): 정지 시점 작업 중. IR4-1(중간, 정적 후보): Windows 잠금은 자기 시작 시각으로 Node `timeOrigin`을 기록하고 다른 PID는 OS 생성 시각을 조회해 비교하므로, 차이가 5초를 넘으면 살아 있는 잠금을 회수할 수 있다. 잠금 파일 호환성 결정이 먼저라 설계안을 받은 뒤 PM이 정한다.
+- **같은 날 정지 전 기록:** IR-7·IR-27 자식 프로세스 환경 표를 `docs/privacy.md` 11절에 넣어 main `e624cada`에 합쳤다(보드 `3050a6b6…` unit·integration 실패 0). worker-3의 IR-5·6 검토 `4bb35a72…5bf5016`에 대한 PM 결정 IR5-D1: IR5-1(적용 취소의 경계는 첫 파일 이동이 아니라 계획 claim이며 claim 뒤 취소는 이동 0건이어도 재적용이 `plan_already_applied`)과 IR5-3(stdout 쓰기 실패의 종료 규칙)은 문서로 고친다(`usage.md` 소유가 비면 배정). IR5-2(변경 뒤 내부 오류에서 사람용 안내가 같은 명령 재실행을 권함)는 고정 사람 출력 변경이라 **사용자 결정 대기**로 둔다.
+- **사용자 결정 대기:** IR21-1·2(입력 오류 사람용 안내), IR5-2(내부 오류 뒤 재실행 안내) — 둘 다 고정 사람 출력 변경. 기존: 실제 API 3.1, 키 없는 Windows 수동 12항목, M-3.19, GUI-D9, E-5·E-6, O-2 지원 OS.
+- **재개 지점:** 사용자 재개 지시(지휘관 전달) 뒤 ① `docs/pm-control.json` 확인 ② 감시기 `notify`를 true로 ③ `node scripts/pm-session-comms.mjs poll --pm D:/project/Codaryn`과 감시기 상태로 READY를 회수해 위 단위를 순서대로 처리 ④ 작업자에게 재개 공지. 재개 메모는 `.codaryn/pm-tools/claude-handoff-20261128/resume-next.md`에도 있다.
 
 ## 진행 요약 (CP-93, 2026-11-29) — IR18-1·IR9-6 채택, 한계·계약 문서 정리
 

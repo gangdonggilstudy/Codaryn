@@ -158,6 +158,8 @@ node dist/src/cli/main.js --help | help <명령> | <명령> --help | --version
 
 stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`run`은 `CliOutput`, `revert`는 `RevertOutput` 또는 `CliErrorOutput`). `report`와 `doctor`는 기본이 사람이 읽는 글이고, `--json`이면 `ReportOutput`·`DoctorOutput` JSON 한 줄이다. 어느 명령이든 오류는 `CliErrorOutput` JSON 한 줄이다(이 JSON들을 합쳐 `CommandOutput`). `--help`와 `--version`은 글이다. `run`의 진행 표시는 stderr다(15절 U-8).
 
+- stdout 쓰기의 `EPIPE`는 저장된 결과와 종료 코드를 유지한다. 받는 쪽의 JSON 줄은 없거나 잘릴 수 있다. 다른 쓰기 실패는 stderr의 고정 한 줄 `codaryn: stdout_write_failed: the output could not be written to standard output`과 종료 1로 알린다. `kind:"error"`나 `internal_error`(70)로 바꾸지 않는다. 종료 1은 출력 실패를 뜻하며, 실행 결과는 `report`로 확인한다.
+
 - N-19: stdout의 JSON 한 줄(모든 명령의 JSON 출력과 `--json`)은 U+007F보다 큰 문자를 모두 `\uXXXX`로 쓴다(BMP 밖 문자는 서로게이트 쌍). JSON으로 읽으면 값은 같다. Windows PowerShell 5.1의 기본 코드 페이지에서도 깨지지 않게 하기 위해서다. `report`·`doctor`·`models`의 기본 글 출력은 그대로다.
 
 - 명령별 stdout(17절, 18절까지 반영)
@@ -717,6 +719,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - 옮긴 파일은 제자리로(`moved_back`), 폐기한 파일은 폐기 보관함에서(`restored_from_discard`) 되돌린다.
   - 원래 자리에 무언가 있으면 `original_path_taken`이다.
   - 시작 기록만 있는 동작(R-9 I-4, `plan_item_started`)도 같은 순서로 다룬다.
+  - IR18-2는 되돌리기와 미리보기에서 유효한 `result.json`의 `applied` 항목을 변경 전에 확인한다. 각 항목은 저널에서 같은 `(index, kind, sha256)`의 완료 기록 또는 유효한 시작 기록과 일치해야 한다. 근거 누락, 순번·종류·해시 등 불일치, 결과 중복, 결과에 없는 완료 기록은 `invalid_run_record`(종료 2)로 거부하고 파일은 그대로 둔다. 결과가 없거나 사용할 수 없으면 기존 손상 점검을 거쳐 저널로 처리한다.
 - 계획 실행이나 그 `plan.json`이 사라진 적용 실행의 되돌리기는 `plan_run_missing`(종료 2)이고 아무것도 바꾸지 않는다. 적용한 파일의 실경로는 그 계획에만 있기 때문이다(R-9c C-1, DR-24 f).
 - 하드 링크 없는 볼륨의 되돌리기(DR-24 (b), DR-25)
   - 기본은 `unsafe_move`로 건너뛴다.

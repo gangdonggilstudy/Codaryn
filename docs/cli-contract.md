@@ -182,6 +182,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
     - `from`: 옮겨진 자리. 적용 실행만 있다.
     - `unsafe: true`: 동의를 받아 안전 보장 없이 옮긴 경우(DR-25)
   - `skipped`의 `reason`(`REVERT_SKIP_REASONS`): `changed_since_run`, `missing_snapshot`, `io_error`, `missing_record`, `already_reverted`(N-22, `partial`로 세지 않음), `original_path_taken`(G-A), `unsafe_move`(DR-24 b)
+    - `missing_record`는 저널에 변경 기록이 없어 스냅샷 색인으로 확인한 경로(T-10)나 일반 실행의 `result.json`에는 있지만 처리 목록에 없는 경로에 붙으며 `partial`(종료 3)로 센다. 경로의 출처와 보충 조건은 14절에 있다.
   - 선택 필드
     - `dryRun: true`(N-7)
     - `moveSafetyUnchecked: true`: 드라이 런이 옮길 파일을 나열할 때(DR-25)
@@ -709,7 +710,9 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - 그 이름 그대로인 실행 디렉터리가 없으면 `run_not_found`다. 대소문자만 다른 id도 여기에 걸린다.
   - 실행 목록이 손상으로 보는 실행은 id로 불러도 `invalid_run_record`로 거부한다.
 - `already_reverted`(N-22): 이미 원래대로인 파일은 건너뛰되 `partial`로 세지 않는다.
-- `missing_record`(T-10): 원문은 있는데 기록이 없는 파일은 건드리지 않는다.
+- `missing_record`(T-10): 스냅샷 색인에는 경로가 있지만 저널에 그 변경 기록이 없으면 파일을 건드리지 않는다. `skipped[].path`에는 색인의 원문 경로를 싣는다.
+  - IR18-D1·D2는 일반 실행의 되돌리기와 미리보기에서 검사를 통과한 `result.json`의 `changes[].path`를 대조한다. `reverted`와 `skipped`에 같은 문자열이 없는 경로만 `missing_record`로 한 번씩 덧붙인다. 경로와 가림 토큰은 저장된 그대로 쓰고 색인의 원문 경로와 대조해 복원하지 않는다. 사람용 요약은 `missing_record`의 경로를 `?`로 표시한다.
+  - 파일 정리 적용 실행과 계획 실행에는 위 보충을 하지 않는다. 기존 손상 점검은 그대로다. 점검 뒤 결과를 읽을 수 없거나 사용할 수 없으면 보충이 생략돼 `complete`가 나올 수 있다. `complete`의 범위는 남아 있는 기록에 따른 처리까지다. 장애 뒤 기록 전체의 보존은 보장하지 않는다(사용 안내 16절, 민감정보 처리 8절).
 - 적용 실행(첫 기록 `apply_started`, G-A·DR-24)
   - 옮긴 파일은 제자리로(`moved_back`), 폐기한 파일은 폐기 보관함에서(`restored_from_discard`) 되돌린다.
   - 원래 자리에 무언가 있으면 `original_path_taken`이다.

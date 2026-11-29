@@ -305,8 +305,8 @@ function isProcessAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // EPERM: the process exists but belongs to someone else.
-    return errorCode(error) === "EPERM";
+    // Only ESRCH establishes absence; permission and unknown query failures preserve the lock.
+    return errorCode(error) !== "ESRCH";
   }
 }
 

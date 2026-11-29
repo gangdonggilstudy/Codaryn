@@ -39,6 +39,7 @@ import {
   toRunId,
 } from "../contracts/index.js";
 import type {
+  AppliedActionRecord,
   ListRuns,
   RevertRecord,
   RunListEntry,
@@ -238,7 +239,7 @@ async function firstRecord(file: string, runId: string): Promise<FirstRecord> {
 }
 
 /** An AppliedActionRecord as an ApplyResult holds it. */
-function isAppliedRecord(value: unknown): boolean {
+function isAppliedRecord(value: unknown): value is AppliedActionRecord {
   if (!isObj(value)) return false;
   const { index, action, stored } = value;
   if (typeof index !== "number" || !Number.isSafeInteger(index) || index < 0 || !isObj(action)) return false;
@@ -253,7 +254,7 @@ async function resultOf(
   file: string,
   runId: string,
   first: FirstRecord,
-): Promise<{ status: TerminalRunStatus | null; reason: RunReason | null; changes: number | null; paths: readonly string[] | null }> {
+): Promise<{ status: TerminalRunStatus | null; reason: RunReason | null; changes: number | null; paths: readonly string[] | null; applied?: readonly AppliedActionRecord[] }> {
   if ((await checkedFile(file, MAX_REPORT_FILE_BYTES)) === "missing") return { status: null, reason: null, changes: null, paths: null };
   const result = parseObject(await readText(file, MAX_REPORT_FILE_BYTES));
   if (result["schemaVersion"] !== 1 || result["kind"] !== first.kind || result["runId"] !== runId) unreadable();
@@ -271,7 +272,7 @@ async function resultOf(
     if (result["planRunId"] !== first.planRunId || result["digest"] !== first.digest) unreadable();
     const applied = result["applied"];
     if (!Array.isArray(applied) || !applied.every(isAppliedRecord)) unreadable();
-    return { status: status as TerminalRunStatus, reason: reason as RunReason, changes: applied.length, paths: null };
+    return { status: status as TerminalRunStatus, reason: reason as RunReason, changes: applied.length, paths: null, applied };
   }
   if (typeof result["provider"] !== "string" || !PROVIDERS.includes(result["provider"])) unreadable();
   // U-181 (EngineResult.planRunId, planDigest): present together exactly in a run whose
@@ -286,6 +287,28 @@ async function resultOf(
   // N-D 5: files, not change records, as the end-of-run summary counts them (N-23 d).
   const paths = new Set((changes as Obj[]).map((change) => change["path"] as string));
   return { status: status as TerminalRunStatus, reason: reason as RunReason, changes: paths.size, paths: reason === "plan_pending" ? null : [...paths] };
+}
+
+/**
+ * IR18-2-D1: a usable apply result for the store's revert binding check. Reuse the run list's
+ * result validation; absence or damage keeps the old journal-only fallback. No public contract.
+ */
+export async function readRevertApplyResult(workspaceRoot: string, runId: string): Promise<{
+  readonly taskId: string;
+  readonly planRunId: string;
+  readonly digest: string;
+  readonly applied: readonly AppliedActionRecord[];
+} | null> {
+  try {
+    if (!(await isOwnRunDir(workspaceRoot, runId))) return null;
+    const dir = runDir(workspaceRoot, runId);
+    const first = await firstRecord(join(dir, JOURNAL_FILE_NAME), runId);
+    if (first.kind !== "apply") return null;
+    const result = await resultOf(join(dir, RESULT_FILE_NAME), runId, first);
+    return result.applied === undefined ? null : { taskId: first.taskId, planRunId: first.planRunId, digest: first.digest, applied: result.applied };
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -53,9 +53,7 @@ async function fixture(options: FixtureOptions = {}) {
     exitCode: kind === "plan" ? 3 : 0, provider: "scripted", changes: paths.map(change),
     verifiers: [], usage: { modelTurns: 1, toolCalls: paths.length, inputTokens: null, outputTokens: null, durationMs: 1 },
     journalPath: `.codaryn/runs/${RUN_ID}/journal.jsonl`, notices: [],
-    ...(kind === "apply" ? { planRunId: PLAN_ID, digest: sha("plan"), applied: [
-      { index: 0, action: { kind: "move", from: "lost.txt", to: "sorted/lost.txt", sha256: sha(AFTER) }, stored: null },
-    ] } : {}),
+    ...(kind === "apply" ? { planRunId: PLAN_ID, digest: sha("plan"), applied: [] } : {}),
   };
   await writeFile(path.join(dir, "result.json"), JSON.stringify(result));
   for (const storedPath of paths) {

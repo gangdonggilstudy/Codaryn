@@ -162,7 +162,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 
 - 명령별 stdout(17절, 18절까지 반영)
   - JSON 한 줄만: `run`(`CliOutput`), `revert`(`RevertOutput`), `apply`(`ApplyResult`, run 계획이면 그 계획을 수행한 실행의 `CliOutput`, 18.4)
-  - 기본은 글이고 `--json`이면 JSON 한 줄: `report`(`AnyReportOutput`: 실행은 `RunReportOutput`, 적용 실행은 `ApplyReportOutput`), `doctor`(`DoctorOutput`), `models`(`ModelsOutput`), `init`(`InitOutput`), `runs`(`RunsOutput`), `plan`(`PlanOutput`, run 계획이면 `ChangesPlanOutput`, 18.3), `review`(`ReviewOutput`), `changes`(`ChangesOutput`)
+  - 기본은 글이고 `--json`이면 JSON 한 줄: `report`(`AnyReportOutput`: 실행은 `RunReportOutput`, 적용 실행은 `ApplyReportOutput`), `doctor`(`DoctorOutput`), `models`(`ModelsOutput`), `init`(`InitOutput`), `runs`(`RunsOutput`), `plan`(`PlanOutput`, run 계획이면 `ChangesPlanOutput`, 18.3), `review`(`ReviewOutput`), `changes`(`ChangesOutput`), `cleanup`(`CleanupOutput`, `kind: "cleanup"`, 18.13)
   - 사람용 글(오류 설명, 진행 줄, 끝 요약, 터미널 질문)은 stderr다(17.4). `run`, `revert`, `apply`는 `--quiet`로 끈다.
 
 - 명령 밖으로 새어 나온 예외는 최상위(`src/cli/guard.ts`의 `runGuarded`)에서 잡아 `internal_error`(종료 70) 한 줄로 바꾼다. 예외 문구와 스택은 경로·파일 내용·비밀 값을 담을 수 있으므로 stdout과 stderr 어디에도 출력하지 않는다(S-6).
@@ -191,7 +191,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 - 되돌리기 종료 코드(`REVERT_EXIT_CODES`): `complete` 0, `partial` 3.
 - 실행 전 오류(`CLI_ERROR_EXIT_CODES`): `invalid_arguments`·`invalid_task`·`invalid_config`·`key_in_file`·`invalid_script`·`secret_env_missing`·`workspace_not_found`·`run_not_found`·`invalid_run_record` 2, `workspace_locked` 6, `provider_not_configured`·`provider_not_implemented` 7, `internal_error` 70. 단계 3에서 `workspace_is_install_dir` 2가 더해졌다(15절). 모델 목록(16절)에서 `model_list_failed` 8, `config_write_failed` 2가 더해졌다. `init`(17절)에서 `config_exists` 2가 더해졌다. 범용 작업 명령(18절)에서 `run_not_plan`, `plan_not_approved`, `plan_already_applied`, `run_not_awaiting_review`, `plan_secrets_differ`(DR-28), `plan_run_missing`(R-9c C-1)(모두 2)가 더해졌다. 그 뒤 `run_in_progress` 6(U-22, DR-48, 17.3의 `--run latest`), `plan_records_changed` 2(U-1, 18.4의 `apply`), `cleanup_plan_changed` 2(U-22, DR-48, 18.13)가 더해졌다(main `1e54ca9`의 실제 CLI로 세 종료 코드를 확인했다). 개선 검토 E 뒤 `state_dir_not_plain` 2(IR-E1)가 더해졌다. 이 문장은 코드가 생긴 내력이고, 지금의 코드 전체와 부류·다시 시도 여부·힌트는 8.3의 표다.
 - 모델 오류(`MODEL_ERROR_KINDS`)는 취소 때문이 아니면 실행을 `failed`/`model_error`로 끝내며 기록의 `model_error.kind`에 남는다. 1b에서 `auth_failed`, `rate_limited`, `overloaded`, `timeout`, `api_error`가 추가되었다.
-- 상태 전이는 `RUN_TRANSITIONS`, 이유는 `RunReasonByStatus`를 따른다. 상태별 이유 목록은 `RUN_REASONS_BY_STATUS` 하나이고(`isReasonOfStatus`, DR-16), 읽는 쪽이 자기 목록을 두지 않는다(18.7). G-A가 `failed`에 `plan_stale`·`apply_incomplete`를, `needs-input`에 `plan_pending`·`awaiting_review`·`consent_required`를 더했다. 적용 실행은 그 부분집합 `APPLY_REASONS_BY_STATUS`를 쓴다. 모델의 완료 선언만으로 `done`이 되지 않는다. 검증기가 없으면 `needs-input`/`no_verifier`다. 재수정은 `verifying → running`이다. `failed`의 이유에 `repeated_failure`가 더해졌다(12절).
+- 상태 전이는 `RUN_TRANSITIONS`, 이유는 `RunReasonByStatus`를 따른다. 상태별 이유 목록은 `RUN_REASONS_BY_STATUS` 하나이고(`isReasonOfStatus`, DR-16), 읽는 쪽이 자기 목록을 두지 않는다(18.7). G-A가 `failed`에 `plan_stale`·`apply_incomplete`를, `needs-input`에 `plan_pending`·`awaiting_review`·`consent_required`를 더했다. 적용 실행은 그 부분집합 `APPLY_REASONS_BY_STATUS`를 쓴다. 모델의 완료 선언만으로 `done`이 되지 않는다. 검증 단계에 도달했을 때 유효 검증기가 0개면 종료 상태는 `needs-input`(3)이다. 완료 방식이 `human_review`면 이유가 `awaiting_review`, 그 밖에는 `no_verifier`다. 계획 실행의 종료는 18절을 따른다. 재수정은 `verifying → running`이다. `failed`의 이유에 `repeated_failure`가 더해졌다(12절).
 - 상태 디렉터리는 `<workspaceRoot>/.codaryn/`이다. 도구는 이 안을 읽기, 목록, 쓰기, 실행 위치로 쓸 수 없다(`state_dir`).
   - `runs/<runId>/journal.jsonl`: 한 줄에 `JournalRecord` 하나(`seq`, `at`, `runId`와 이벤트). 가림본만 담는다. `runs/<runId>/result.json`은 stdout과 같은 객체다.
   - `runs/<runId>/snapshots/`(`SNAPSHOTS_DIR_NAME`): 실행이 바꾼 파일의 변경 전 원문(14절). 원문이므로 가림본이 아니다.
@@ -426,7 +426,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
   - 끝의 `/`는 뗀다.
 - `maxRetries`는 0~10 정수다. `requestTimeoutMs`는 1~2,147,483,647ms다(S-7). 다른 수는 양의 정수다.
 - `limits`는 상한이다(아래 "한도"). 일부 필드만 적어도 되고, 재수정 한도 두 필드도 적을 수 있다.
-- `policy`와 `verifiers`는 간편 형식에만 쓴다. task 파일은 자기 값을 적는다. 간편 형식에서 `policy`가 없으면 `DENY_ALL_POLICY`(명령 없음)를 쓰고, `verifiers`가 없으면 `needs-input`/`no_verifier`로 끝난다.
+- `policy`와 `verifiers`는 간편 형식에만 쓴다. task 파일은 자기 값을 적는다. 간편 형식에서 적용할 `policy`가 없으면 `DENY_ALL_POLICY`(명령 없음)를 쓴다. 검증기는 프로필 또는 설정의 목록에 작업 종류 정의의 목록을 합친다(18.1절). 유효 검증기가 0개일 때의 종료 상태는 위 실행 결과 규칙을 따른다.
 - `secretEnv`는 두 형식 모두에서 task의 `privacy.secretEnv`에 더한다. 이름 규칙은 `^[A-Za-z_][A-Za-z0-9_]*$`다(S-3). 미설정 메시지는 `secretEnv[i]`나 `privacy.secretEnv[i]`처럼 그 이름이 나온 파일의 위치만 적는다.
 
 ### 파일 위치 규칙 (S-1, S-5)
@@ -1174,7 +1174,7 @@ N-B·N-C 보고의 계약 보완이다. 이 계약 커밋 시점에는 계약만
   - task 파일이 비운 칸을 채우고, 설정 파일의 값보다 크면 그 값까지만 쓴다.
   - 상한은 설정 파일만 정한다(S-7). 정의 값이 상한이 되지는 않는다.
   - 간편 형식에서는 설정 파일의 한도가 그 실행의 한도이고, 정의 값은 설정에 없는 칸만 채운다.
-- 간편 형식의 `plan`·`apply`·`review`도 실행 설정(한도 포함)을 설정 파일에서 읽는다. 빠지면 `invalid_config`이고, 계획 실행의 task를 `--task`로 주라고 안내한다(검토 R-11 L-2).
+- 간편 형식의 `plan`·`apply`·`review`도 설정 파일에서 실행 설정을 읽는다. `plan`·`review`의 한도는 생략할 수 있다(18.14절). `apply`는 필수 한도를 요구한다. 해석한 한도에 필수 항목이 빠지면 `invalid_config`이고, 계획 실행의 task를 `--task`로 주라고 안내한다(검토 R-11 L-2).
 - task 필드 `tools`, `completion`, `humanReview`, `policy.planActions`는 해석된 작업 종류의 상한 안에서만 받는다. 상한을 넘으면 `invalid_task`이고, 진단은 필드 위치를 가리킨다.
 - 검증기 종류 `data_checks`(표 참조, 행 수, 값 규칙)를 task와 설정에서 받는다(`src/contracts/verify.ts`).
 - `prepareTask`(1~7단계: 설정, 변수 파일, 프로필, 키 거부, 위치 규칙, 작업 종류, 가릴 값 등록)는 `run`, `plan`, `apply`, `review`, `changes`가 함께 쓴다(DR-17). 이행 C-5(U-287)부터 `src/app/prepare.ts`에 있고, 그 전에는 `src/cli/run.ts`에 있었다.
@@ -1478,7 +1478,7 @@ codaryn revert --workspace <dir> --run <runId|latest> [--dry-run | --allow-unsaf
     - 다른 필드와 그 순서는 그대로 둔다. 없는 `providers`나 항목은 끝에 더한다.
     - 설정 파일이 없으면 `schemaVersion`과 그 자리의 모델만으로 만든다. `provider`는 쓰지 않는다. 간편 형식의 제공자를 바꾸는 것은 사람이 정한다.
   - `ModelsOutput.provider`: anthropic이 아닌 제공자를 보일 때 싣는다. anthropic에도 싣는 것은 SP-0 고정 값(P-8 `models --json`) 변경이라 PM 승인 뒤에 한다.
-- `init`: 지금처럼 anthropic 설정을 쓴다. 키 안내 글은 `{keyEnv}`를 받는다.
+- `init`: 대화형에서는 고른 제공자의 설정을 쓰고 해당 `{keyEnv}`를 안내한다. 비대화형 실행과 `--json`은 기본값 anthropic을 쓴다.
 
 ### 18.11 되돌리기가 제자리에 놓지 못한 파일 (R-16 L-1, DR-37 (c))
 

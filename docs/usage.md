@@ -315,7 +315,7 @@ Next: codaryn doctor
 
 ### 키
 
-- 키는 제공자마다 정해진 환경 변수로만 받는다: Anthropic은 `ANTHROPIC_API_KEY`, OpenAI는 `OPENAI_API_KEY`(아래 "두 번째 제공자: OpenAI"). 한 제공자의 키는 그 제공자의 주소로만 간다. Windows 사용자 환경 변수에 등록하는 것이 기본이다: `rundll32 sysdm.cpl,EditEnvironmentVariables`로 창을 열어 사용자 변수 `ANTHROPIC_API_KEY`를 더하고 새 터미널을 연다(`init`이 같은 안내를 한다. `init`은 Anthropic 키만 안내한다). 키 파일을 자동으로 읽는 기능은 없다.
+- 키는 제공자마다 정해진 환경 변수로만 받는다: Anthropic은 `ANTHROPIC_API_KEY`, OpenAI는 `OPENAI_API_KEY`(아래 "두 번째 제공자: OpenAI"). 한 제공자의 키는 그 제공자의 주소로만 간다. Windows에서는 `rundll32 sysdm.cpl,EditEnvironmentVariables`로 창을 열어 해당 사용자 변수를 더하고 새 터미널을 연다. 대화형 `init`은 고른 제공자의 키를 안내한다. 키 파일을 자동으로 읽는 기능은 없다.
 - 작업 공간 밖의 변수 파일에 적고 `--vars-file <경로>`로 읽을 수도 있다. 변수 파일은 이 옵션을 줄 때만 읽고 자동으로 찾지 않으며, 이미 설정된 환경 변수가 파일 값보다 우선한다.
 - **`--env-file`은 쓰지 않는다.** Node 26이 그 이름을 스스로 먼저 읽는다. 파일이 없으면 CLI가 시작되기 전에 Node 오류(종료 코드 9)로 끝나고, 있으면 Node가 읽은 뒤 CLI가 `invalid_arguments`로 거부한다.
 - 변수 파일 만들기: `New-Item -ItemType Directory -Force D:\codaryn-settings`와 `Copy-Item .env.example D:\codaryn-settings\.env`로 만들고 편집기에서 값을 채운다. BOM 없는 UTF-8로 저장한다(BOM이 있으면 `invalid_config`). 메모장의 "UTF-8"은 BOM이 없고, PowerShell 5.1의 `Set-Content -Encoding utf8`은 BOM을 붙인다.
@@ -389,7 +389,7 @@ node dist/src/cli/main.js models --use 2
 
 **확인 범위:** 실제 OpenAI API로는 점검하지 않았다. OpenAI의 공식 문서로 확인한 사실([사실 확인](design/second-provider-facts.md))과 로컬 가짜 서버로만 확인했다. 아래 출력은 main `3e36b1b`의 실제 CLI를 가짜 키와 루프백 가짜 서버로 실행한 것이다. 14절의 실제 호출 점검은 OpenAI용도 있지만(U-101) 한 번도 실행하지 않았다.
 
-**고르기:** 간편 형식과 한 줄 실행은 설정 파일의 `provider`를 쓰고, 없으면 anthropic이다. task 파일은 `model.provider`로 고른다. 제공자를 고르는 환경 변수는 없다.
+**고르기:** 간편 형식과 한 줄 실행은 프로필 `provider` → 설정 파일 `provider` → anthropic 순으로 고른다. task 파일 실행은 task의 `model.provider`만 쓴다. 제공자를 고르는 환경 변수는 없다.
 
 **설정:** OpenAI의 설정은 설정 파일의 `providers.openai` 아래에 둔다(`model`, `maxOutputTokens`, 필요하면 `apiBaseUrl`, `requestTimeoutMs`, `maxRetries`). 최상위의 `model`·`maxOutputTokens`·`apiBaseUrl`은 Anthropic 몫이다. 그래서 `init`이 만든 파일에 `"provider": "openai"`만 더하면 출력 상한이 없어 실행이 멈춘다:
 
@@ -398,7 +398,7 @@ node dist/src/cli/main.js models --use 2
 ```
 
 - 이때 `doctor`의 모델 항목도 `maxOutputTokens is not set (task model.maxOutputTokens or config providers.openai.maxOutputTokens)`로 채울 곳을 알린다(main `23daf6b`). 모델이 없으면 `no model is set (task model.model, CODARYN_OPENAI_MODEL or config providers.openai.model); codaryn models lists the models`다.
-- `init`은 지금처럼 Anthropic 설정만 만들고 Anthropic 키만 안내한다. OpenAI 설정은 직접 더한다.
+- 대화형 `init`에서 OpenAI를 고르면 OpenAI 설정을 만들고 `OPENAI_API_KEY`를 안내한다(4절). 비대화형 실행과 `--json`은 기본값 anthropic을 쓴다.
 
 **모델:** 코드에 기본 모델이 없다. 현행 Codex 계열 모델 id는 API에 없으므로(결정 DR-31) 특정 모델을 전제로 하지 않는다. `models --provider openai`로 키가 쓸 수 있는 목록을 보고 고른다.
 
@@ -500,7 +500,7 @@ run id (UTC)               started (local)      changes  result
 | `secretEnv` | 가릴 값으로 등록할 환경 변수 이름. task의 것에 더해진다 |
 | `integrity.paths` | 작업 공간 밖 검증 자료(기준 테스트 등)의 절대 경로. 실행 중 바뀌면 `needs-input`/`protected_changed`([계약 15절](cli-contract.md#15-단계-3-계약-u-1u-3-u-5-u-6)) |
 | `language` | 사람용 글의 언어 `"ko"` 또는 `"en"`(8절) |
-| `profiles` | 이름 → `policy`·`verifiers`·`limits`·`workflowRef` 묶음. `--profile <이름>`으로 고른다(아래) |
+| `profiles` | 이름 → `provider`·`policy`·`verifiers`·`limits`·`workflowRef` 묶음. `--profile <이름>`으로 고른다(아래) |
 | `workflows` | 사용자 정의 작업 종류. id → 정의(18.1절) |
 
 **프로필(`profiles`):**
@@ -515,7 +515,7 @@ run id (UTC)               started (local)      changes  result
 ```
 
 - `--profile <이름>`은 `run`(모든 형식)과 `doctor`가 받는다. 이름은 영문·숫자·`.`·`_`·`-` 1~64자이며, 형식이 틀리면 `invalid_arguments`다.
-- 간편 형식과 한 줄 실행에서는 프로필의 `policy`·`verifiers`가 설정의 것을 대신하고, `limits`는 설정 `limits` 위에 필드별로 덮인다. task 파일 실행에서는 프로필의 한도만 상한으로 쓴다(그리고 프로필의 `policy.writablePaths`가 task 파일 실행에도 걸린다, 13절). 프로필의 명령 규칙에도 `confirm: true`를 둘 수 있다(13절).
+- 간편 형식과 한 줄 실행에서는 프로필의 `provider`·`policy`·`verifiers`가 설정의 것을 대신하고, `limits`는 설정 `limits` 위에 필드별로 덮인다. task 파일 실행에서는 프로필의 한도만 상한으로 쓴다(그리고 프로필의 `policy.writablePaths`가 task 파일 실행에도 걸린다, 13절). 프로필의 명령 규칙에도 `confirm: true`를 둘 수 있다(13절).
 - 프로필의 한도는 설정 최상위 `limits`보다 클 수 없다. 파일을 읽을 때 모든 프로필을 검사하므로, 고르지 않은 프로필 하나가 넘어도 `invalid_config`다. 오류는 이름 대신 순번으로 위치를 말한다(`profiles[1].limits.maxModelTurns`).
 - 프로필을 쓴 실행은 끝 요약에 `A profile was applied (--profile).`가 붙는다. 이름은 나오지 않는다.
 - 그 이름의 프로필이 없으면 `run`은 `invalid_config`다. 프로필은 사용자 설정 파일에만 있고 task 파일은 프로필을 가질 수 없다.
@@ -909,7 +909,7 @@ node dist/src/cli/main.js report --workspace D:\work\notes --run 20261112T031500
 
 | 종료 코드 | 뜻 |
 | --- | --- |
-| 0 | `done`: 모든 검증기 통과. 되돌리기 `complete`, 보고서 `complete`, 점검 `ok`, 모델 목록 `listed`·`selected`, `init` `created`, `runs` `listed`, `plan` 보기, `review` 판정 |
+| 0 | `done`: 모든 검증기 통과. 되돌리기 `complete`, 보고서 `complete`, 점검 `ok`, 모델 목록 `listed`·`selected`, `init` `created`, `runs` `listed`, `plan` 보기, `review` 판정, 정리(`cleanup`) `preview`·`removed` |
 | 1 | `failed`: `verifier_failed`, `repeated_failure`, `model_error`, `state_changed`(16절 "실행 기록 변조"), 적용의 `plan_stale`·`apply_incomplete`(18.3절). 점검 `fail`. 정리의 `partly_failed`(지우기가 일부 실패해 남긴 것이 있음, 18.8절) |
 | 2 | 입력 오류: `invalid_arguments`, `invalid_task`, `invalid_config`, `invalid_script`, `key_in_file`, `secret_env_missing`, `workspace_not_found`, `workspace_is_install_dir`, `run_not_found`, `invalid_run_record`, `state_dir_not_plain`, `config_write_failed`, `config_exists`, `run_not_plan`, `plan_not_approved`, `plan_already_applied`, `plan_secrets_differ`, `plan_records_changed`, `plan_run_missing`, `run_not_awaiting_review`, `cleanup_plan_changed`(정리의 다이제스트가 지금의 미리보기와 다름, 18.8절) |
 | 3 | `needs-input`: `no_verifier`, `verifier_inconclusive`, `unknown_tool_outcome`, `protected_changed`, `plan_pending`, `awaiting_review`, `consent_required`(18절). 되돌리기 `partial`, 보고서 `incomplete`, 점검 `warn`, `init` `declined`, 정리의 `nothing_removed`(확인했지만 지운 것이 없음, 18.8절) |

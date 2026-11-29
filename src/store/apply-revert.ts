@@ -55,6 +55,7 @@ import {
   toRunId,
 } from "../contracts/index.js";
 import type {
+  AppliedActionRecord,
   ContentHash,
   ListParkedFiles,
   ParkedFile,
@@ -71,6 +72,7 @@ import { errorCode, hasExactRunEntry, isLinkUnsupported, isPlainDirectory, runDi
 import { discardedRootPath } from "./discarded.js";
 import { readBounded } from "./read-bounded.js";
 import { canonicalActions } from "./plan.js";
+import { readRevertApplyResult } from "./runs.js";
 
 const CONTENT_HASH = new RegExp(CONTENT_HASH_PATTERN_SOURCE);
 const STORED_NAME = new RegExp(DISCARDED_STORED_NAME_PATTERN_SOURCE);
@@ -167,7 +169,7 @@ function journalRecords(journal: string): Obj[] {
 }
 
 /** The plan run, the approved digest and the actions to look at, in journal order. */
-function applyRecords(journal: string, runId: string): { readonly planRunId: string; readonly digest: ContentHash; readonly items: Item[] } {
+function applyRecords(journal: string, runId: string): { readonly taskId: unknown; readonly planRunId: string; readonly digest: ContentHash; readonly items: Item[]; readonly completed: Item[] } {
   const records = journalRecords(journal);
   const first = records[0];
   if (first === undefined || first["type"] !== "apply_started") bad();
@@ -183,6 +185,8 @@ function applyRecords(journal: string, runId: string): { readonly planRunId: str
   };
 
   const done = new Map<number, Item>();
+  // Keep every completion: the map alone could hide a contradictory earlier duplicate.
+  const completed: Item[] = [];
   const started = new Map<number, Item>();
   const failed = new Set<number>();
   const order: number[] = [];
@@ -195,6 +199,7 @@ function applyRecords(journal: string, runId: string): { readonly planRunId: str
       case "file_moved": {
         const at = index(record["index"]);
         done.set(at, { index: at, kind: "move", sha256: hash(record["sha256"]), shown: text(record["from"]), shownTo: text(record["to"]), recorded: true });
+        completed.push(done.get(at)!);
         see(at);
         break;
       }
@@ -202,6 +207,7 @@ function applyRecords(journal: string, runId: string): { readonly planRunId: str
         const at = index(record["index"]);
         stored(record["stored"], at);
         done.set(at, { index: at, kind: "discard", sha256: hash(record["sha256"]), shown: text(record["path"]), shownTo: null, recorded: true });
+        completed.push(done.get(at)!);
         see(at);
         break;
       }
@@ -231,7 +237,35 @@ function applyRecords(journal: string, runId: string): { readonly planRunId: str
     const item = done.get(at) ?? (failed.has(at) ? undefined : started.get(at));
     if (item !== undefined) items.push(item);
   }
-  return { planRunId: planRunId as string, digest, items };
+  return { taskId: first["taskId"], planRunId: planRunId as string, digest, items, completed };
+}
+
+/** Exact stored display strings only. Real paths come exclusively from the trusted plan. */
+function matchesResult(item: Item, result: AppliedActionRecord): boolean {
+  const action = result.action;
+  if (item.index !== result.index || item.kind !== action.kind || item.sha256 !== action.sha256) return false;
+  return action.kind === "move"
+    ? item.shown === action.from && item.shownTo === action.to && result.stored === null
+    : item.shown === action.path && result.stored === discardedStoredName(item.index);
+}
+
+/** IR18-2-D1: check all items before reverting even one file (or returning an empty success). */
+function checkResultBinding(applied: readonly AppliedActionRecord[], items: readonly Item[], completed: readonly Item[], plan: readonly ResolvedPlanAction[]): void {
+  const evidence = new Map(items.map((item) => [item.index, item]));
+  const results = new Map<number, AppliedActionRecord>();
+  for (const result of applied) {
+    if (results.has(result.index)) bad();
+    const planned = plan[result.index];
+    const item = evidence.get(result.index);
+    if (planned === undefined || planned.kind !== result.action.kind || planned.sha256 !== result.action.sha256 || item === undefined || !matchesResult(item, result)) bad();
+    results.set(result.index, result);
+  }
+  const seen = new Set<number>();
+  for (const item of completed) {
+    const result = results.get(item.index);
+    if (seen.has(item.index) || result === undefined || !matchesResult(item, result)) bad();
+    seen.add(item.index);
+  }
 }
 
 /**
@@ -525,12 +559,15 @@ async function revertItem(
  */
 export async function revertApplyRun(workspaceRoot: string, runId: string, journal: string, dryRun: boolean, consent = false): Promise<RevertOutcome> {
   const mode = { dryRun, consent: consent && !dryRun };
-  const { planRunId, digest, items } = applyRecords(journal, runId);
+  const { taskId, planRunId, digest, items, completed } = applyRecords(journal, runId);
+  const result = await readRevertApplyResult(workspaceRoot, runId);
+  if (result !== null && (result.taskId !== taskId || result.planRunId !== planRunId || result.digest !== digest)) bad();
   const reverted: RevertedFile[] = [];
   const skipped: SkippedFile[] = [];
-  if (items.length === 0) return { reverted, skipped };
+  if (items.length === 0 && (result === null || result.applied.length === 0)) return { reverted, skipped };
 
   const plan = await trustedPlan(workspaceRoot, planRunId, digest);
+  if (result !== null) checkResultBinding(result.applied, items, completed, plan);
   for (const item of items) {
     const planned = plan[item.index];
     if (planned === undefined || planned.kind !== item.kind || planned.sha256 !== item.sha256) bad();

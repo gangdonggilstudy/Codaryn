@@ -38,6 +38,19 @@ Codaryn CLI를 실제 작업에 쓰는 방법이다. 설명은 현재 코드 동
 - `node_modules` 디렉터리나 예전 빌드 파일의 존재만으로 준비 완료라 하지 않는다. 파일 존재와 `--version` 실행 성공도 그 파일이 현재 소스 판과 같거나 모든 환경에서 호환된다는 증명은 아니다. 위 준비 블록은 같은 소스 위치에서 빌드한 뒤 실행 여부를 확인한다.
 - `doctor`는 빌드된 CLI 안의 점검이다. CLI 진입 파일이 없으면 먼저 소스 준비/빌드를 확인한다. 실행 가능한 뒤에 설정·작업 공간·정책을 점검한다(7절). 명령 목록은 `node dist/src/cli/main.js --help`로 본다.
 
+### 소스 준비 점검 v1
+
+- 저장소 루트에서 `node scripts/check-readiness.mjs --purpose build` 또는 `node scripts/check-readiness.mjs --purpose run`을 실행한다. `build`는 런타임과 빌드 의존성을 확인하고 진입 파일 상태도 보여 준다. `run`은 실행 전 세 항목을 보고, 선언된 런타임 의존성이 없으면 `node_modules`를 읽지 않는다.
+- 점검은 설치, 빌드, CLI 기동, 네트워크 접속, 사용자 홈·설정·키 조회 없이 진행한다. 파일이 있어도 판본 결속을 확인할 수 없으므로 `executableBinding`은 `unknown`이다. `launch`는 `not_checked`이며 사용자가 위 블록의 `--version`으로 기동을 확인한다.
+- 점검기는 소스 전용이다. npm 배포의 `files`에는 `scripts/`가 없다. 점검기 자체의 최소 Node는 정해지지 않았다. Node가 없거나 점검기를 띄울 수 없으면 위 수동 절차에서 런타임부터 확인한다. 빌드 뒤 설정·작업 공간 점검은 `doctor`를 쓴다.
+- 사람용 출력은 기본 영어이며 `--lang ko`로 한국어를 고른다. `--json`은 `kind:"readiness"`, `schemaVersion:1`의 한 줄이다. 종료는 0 `ready`, 1 `blocked`, 2 `invalid_arguments`, 3 `unknown`이다. 출력 수신 쪽이 파이프를 먼저 닫으면 계산한 종료 코드를 유지하고, 다른 stdout 쓰기 실패는 stderr의 고정 한 줄과 종료 1로 알린다. [출력 계약](cli-contract.md#준비-점검-v1-소스-전용)
+
+빌드 뒤 `--purpose run --json` 측정 기록(구현판 `613c9c2d`, Windows x64, Node 26.13.1, 종료 0).
+
+```json
+{"schemaVersion":1,"kind":"readiness","distribution":"source","purpose":"run","status":"ready","exitCode":0,"checks":[{"id":"runtime","status":"confirmed","reason":"node_supported","observed":"26.13.1","required":">=26.0.0"},{"id":"dependencies","status":"not_applicable","reason":"no_runtime_dependencies"},{"id":"executable","status":"confirmed","reason":"entry_present"}],"executableBinding":"unknown","launch":"not_checked","nextAction":"verify_launch"}
+```
+
 **`codaryn` 명령으로 쓰기(`npm link`, 선택):**
 
 ```powershell
@@ -2030,7 +2043,7 @@ Nothing was removed. To remove all of the above but what is kept, run the same c
   - 실행 기록만 고른 경우(`--discarded-older-than` 없음)와 기록을 확인할 수 없는 적용 실행도 같은 이유로 남는다. 적용을 먼저 되돌리면(`complete`) 그 실행의 폐기 보관함 폴더는 비고, `--older-than 0`의 확인으로 두 실행의 기록이 지워진다. 빈 폴더는 남는다.
 - **지우지 않는 것**: `.codaryn\parked\`(되돌리기가 제자리에 두지 못한 파일), 잠금, `.gitignore`, 돌고 있는 실행(`lock_held`, 적용 중이면 `workspace_locked`), 결과가 없는 실행(`no_result`), 고르지 않은 적용이 쓰는 계획 실행. 상태 디렉터리 안의 링크를 따라 밖을 지우지 않는다.
 - **상태 폴더가 링크일 때**(IR-E1): `.codaryn`이나 그 안의 `runs`가 링크·junction이거나 일반 폴더가 아니면 요약·미리보기·`--confirm` 모두 `state_dir_not_plain`(종료 2)으로 멈추고 아무것도 만들거나 지우지 않는다. `.codaryn`이 없으면 전처럼 빈 상태다.
-- **다 지우지 못한 경우**: 권한이나 다른 프로그램 때문에 지우기가 중간에 실패하면 그 항목은 `partly_removed`로 남고 정리는 `partly_failed`(종료 1)다. 남은 것은 `.codaryn\cleanup-<16자리 16진수>\`에 정리의 표지와 함께 남고, 다음 미리보기의 `Removed with --confirm alone` 묶음에 `- leftover cleanup-<16자리 16진수>: …` 항목으로 나와 `--confirm`으로 지운다(고르는 옵션이 없어도 나온다). 표지가 없는 같은 이름 꼴의 폴더는 정리의 것이 아니므로 지우지 않고, 요약에 한 줄로만 보인다: `Unknown folders (.codaryn/cleanup-…, named like a cleanup's leftover but without its mark; never removed): 1 (2 bytes)`(한국어 `알 수 없는 폴더(…, 지우지 않음)`). 이전 판(main `6f85b65`~`5396225`)의 정리가 남긴 폴더도 표지가 달라 이렇게 보이고, 지금은 정리로 지울 수 없다(검토 R-40 낮음, store 담당 다음 단위).
+- **다 지우지 못한 경우**: 권한이나 다른 프로그램 때문에 지우기가 중간에 실패하면 그 항목은 `partly_removed`로 남고 정리는 `partly_failed`(종료 1)다. 남은 것은 `.codaryn\cleanup-<16자리 16진수>\`에 정리의 표지와 함께 남고, 다음 미리보기의 `Removed with --confirm alone` 묶음에 `- leftover cleanup-<16자리 16진수>: …` 항목으로 나와 `--confirm`으로 지운다(고르는 옵션이 없어도 나온다). 유효한 옛 표지(`.codaryn-cleanup`)가 있는 폴더도 같은 절차로 정리할 수 있다(R-40). 유효한 표지가 없는 같은 이름 꼴의 폴더는 지우지 않고, 요약에 한 줄로만 보인다: `Unknown folders (.codaryn/cleanup-…, named like a cleanup's leftover but without its mark; never removed): 1 (2 bytes)`(한국어 `알 수 없는 폴더(…, 지우지 않음)`).
 - **기록을 확인할 수 없는 실행**(결과 기록이 깨진 실행 등)은 항목 아래에 `records cannot be checked: whether it changed files or was reverted is not known, and removing them may remove the last copies of those files` 줄이 붙고, `--include-not-reverted`도 주어야 지우는 묶음에 든다.
 - 지운 것은 `.codaryn\cleanup.jsonl`에 개수와 바이트만 남는다(이름과 경로는 없다).
 - `--json`이면 `kind:"cleanup"` JSON 한 줄이고, `status`가 한 일을 말한다(DR-48): `preview`(종료 0), `removed`(하나라도 지움, 0), `nothing_removed`(지운 것이 없음, 3), `partly_failed`(지우기가 일부 실패, 1). `outcome.ok`는 `removed`일 때만 `true`다. 다이제스트가 다르면 정리 JSON이 아니라 오류 JSON(`kind:"error"`, `cleanup_plan_changed`, 종료 2)이다. 터미널 질문은 없다. 지우는 길은 다이제스트 확인뿐이다.

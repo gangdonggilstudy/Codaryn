@@ -126,10 +126,30 @@ function observe(purpose) {
   return { ...input, lock, packages, files };
 }
 
+function writeResult(text, exitCode) {
+  process.exitCode = exitCode;
+  let reported = false;
+  function stdoutFailure(error) {
+    if (error?.code === "EPIPE" || reported) return;
+    reported = true;
+    process.exitCode = 1;
+    // A diagnostic is best effort if stderr is itself unavailable.
+    process.stderr.once("error", () => {});
+    try {
+      process.stderr.write("check-readiness: stdout_write_failed: the output could not be written to standard output\n");
+    } catch { /* Keep the fixed exit code without writing the underlying error. */ }
+  }
+  process.stdout.on("error", stdoutFailure);
+  try {
+    process.stdout.write(text);
+  } catch (error) {
+    stdoutFailure(error);
+  }
+}
+
 const argv = process.argv.slice(2);
 const purpose = parsePurpose(argv);
 const result = purpose === null ? invalidArguments() : evaluateReadiness(observe(purpose));
 const langIndex = argv.indexOf("--lang");
 const explicitKorean = langIndex >= 0 && argv.lastIndexOf("--lang") === langIndex && argv[langIndex + 1] === "ko";
-process.stdout.write(readinessText(result, argv.includes("--json"), explicitKorean ? "ko" : "en"));
-process.exitCode = result.exitCode;
+writeResult(readinessText(result, argv.includes("--json"), explicitKorean ? "ko" : "en"), result.exitCode);

@@ -14,6 +14,7 @@
   "former_delegation_id": "pm-20261127-codex-01",
   "former_pm_role": "worker: codex-worker (w3:pJ) reviews and implements in .worktrees/claude-general without PM rights (decided by the incoming PM under D01)",
   "implementation_workers": "codex: codex-worker (w3:pJ), codex-worker-2 (w3:pK), codex-worker-3 (w3:pM), codex-worker-4 (w3:pN); new workers require PM onboarding ACK before work",
+  "operating_directive": "D04 (2026-12-02): the Claude PM only assigns, judges, integrates (merge, push), records and onboards; implementation, review, verification and document drafts go to the Codex workers; no Claude subagents, extra Claude sessions or PM-written code or product docs. D04 exceptions: docs/pm-status.md CP-97",
   "no_git_trailers": true,
   "excluded": "Real API/key reads/model runs, GU9/DR67 installers/signing/publishing/costs remain unapproved or unexecuted; no new worktrees or history rewriting."
 }

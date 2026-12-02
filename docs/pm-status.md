@@ -1,6 +1,6 @@
 # PM 상태
 
-현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. 2026-11-29 사용자 지시 D02로 일시정지했다가(CP-94) 같은 날 15:27 사용자 재개 지시로 재개했다(CP-95). Codex 주간 사용량이 낮아 새 배정은 진행 중 단위 마무리와 필요한 검토로 제한한다. 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
+현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. 2026-11-30 PC 재부팅 뒤 D03으로 정지를 유지했고, 2026-12-02 사용자 지시 D04("claude는 오케스트레이터만 활용하고 작업은 codex 만으로 재개해줘")로 재개했다(CP-97). **D04: PM은 배정·판정·통합·기록·교육만 하고 구현·검토·검증·문서 초안은 Codex 작업자에게 배정한다.** 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,15 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-97, 2026-12-02) — D03 재부팅 복구, D04 재개(Claude는 오케스트레이터만), 감시기 재결속
+
+- **D03(2026-11-30):** 10:31 PC 재부팅으로 Herdr terminal ID가 모두 바뀌었다. 총괄 지휘관이 Codex 세션을 원래 thread로 복구했고(대응표 `D:/project/Maestryn/directives/D03-2026-11-30-restore-sessions-keep-paused.md`) 작업은 정지를 유지했다. 재부팅 때 Codaryn에서 돌던 단위·보드는 없었다(CP-96 이후 진행 중 단위 없음, 보드 worktree 깨끗).
+- **D04(2026-12-02 13:5x, 원문·해석 `D:/project/Maestryn/directives/D04-2026-12-02-codex-only-work.md`):** "claude는 오케스트레이터만 활용하고 작업은 codex 만으로 재개해줘". PM(`cdr-claude05`)은 배정·판정·통합(merge·push)·기록·세션 교육만 한다. 구현·검토·검증(게이트 분석·QA)·문서 초안은 Codex 작업자 넷에게 배정한다. Claude 하위 에이전트, 별도 Claude 세션, PM의 직접 구현·문서 작성은 하지 않는다. CP-96의 Codex 새 배정 보류는 D04로 풀렸다. 한도 화면이 나오면 멈추고 알린다.
+- **교차 검토:** Codaryn 규칙에는 Claude↔Codex 교차 모델 규칙이 없고 "구현자와 검토자는 서로 다른 세션"이다(AGENTS.md). 검토는 작성자가 아닌 다른 Codex 세션이 하고, PM은 그 보고를 판정한다.
+- **D04 예외(프로젝트 규칙과 다르게 운영하는 것):** ① AGENTS.md의 "PM 자신의 구현은 다른 세션이 검토한다"는 PM이 구현하지 않으므로 해당이 없다. 다만 지휘관이 지시한 운영 조치(아래 감시기 terminal ID 재결속처럼 논리를 바꾸지 않는 설정)는 PM이 하고 자체 시험과 전후 해시로 확인한다. 감시기·통신 도구의 논리 변경은 Codex에 배정하고 다른 Codex 세션이 검토한다. ② PM 기록(`docs/pm-status.md`, `docs/pm-control.json`, 작업 지시서, 재개 메모, 함대 알림 줄)은 PM이 직접 쓴다. 제품 문서(사용 안내, 계약, 설계 등)의 초안은 Codex가 쓴다. ③ 병합 전 사실 대조와 보드 판독은 PM 판정으로 한다.
+- **감시기 재결속:** 옛 감시기(v4)는 재부팅으로 죽었다. 마지막 상태 기록은 11-30 10:14이고, 옛 PID 32224는 재부팅 뒤 다른 프로세스(Codex를 이어 띄운 `cmd.exe`)가 받았다(PID만으로 판정하지 않음). 감시기 스크립트·시험·`config.json`·인수 기록 `accepted.json`의 terminal ID 다섯 개(PM `w3:pP` → `term_6617461dbfb3d4`, 작업자 `w3:pJ`·`pK`·`pM`·`pN`)만 새 값으로 바꿨다(논리 변경 없음, 스크립트 SHA `bc976f38…` → `40252b81…`, 전후 사본과 해시는 `.codaryn/pm-tools/claude-handoff-20261128/d03-rebind/`). 자체 시험은 Herdr 실제 신원 대조를 포함해 43/43 통과다. 옛 `watch/`를 `watch-v4-dead-d03-reboot/`로 보관하고 다시 띄웠다(PID 19412, 명령줄이 감시기 스크립트, `WAITING_FOR_WORK`, `notify` true). 이름이 빠진 `w3:pJ`·`w3:pN`은 `codex-worker`·`codex-worker-4`로 되돌렸다. `maestryn-events.log`에 `CDR WATCHER_START`와 `CDR RESUME`을 남겼다.
+- **다음:** Codex 배정을 재개한다. 사용자 결정 대기 목록은 CP-96과 같다.
 
 ## 진행 요약 (CP-96, 2026-11-29) — IR18-2·IR4-2 결과와 IR5-1·IR5-3 문서 반영
 

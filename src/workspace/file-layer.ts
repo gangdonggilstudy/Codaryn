@@ -113,13 +113,13 @@ export const nodeFileLayer: FileLayer = {
     try {
       await handle.writeFile(bytes);
       await handle.sync();
+      await handle.close();
     } catch (error) {
       await handle.close().catch(() => undefined);
       // This call created the file, so removing it cannot touch anyone else's data.
       await fs.unlink(path).catch(() => undefined);
       throw error;
     }
-    await handle.close();
   },
   link: (existing, to) => fs.link(existing, to),
   rename: (from, to) => fs.rename(from, to),

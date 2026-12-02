@@ -795,6 +795,28 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 - 종료(`DOCTOR_EXIT_CODES`): 가장 나쁜 항목에 따라 `ok` 0, `warn` 3, `fail` 1이다(`skipped`는 `ok`로 센다). 인자 오류는 `invalid_arguments`(`CliErrorOutput`)다.
 - 메시지는 고정 문구, 필드 위치(`policy.commands[2]` 등), 개수로만 만든다. 파일이나 환경에서 읽은 값은 내지 않으며, 키는 있음·없음만 적는다.
 
+### 준비 점검 v1 (소스 전용)
+
+- `node scripts/check-readiness.mjs --purpose build|run [--json] [--lang en|ko]`. 사람용 stdout은 기본 영어이며 `--lang ko`만 한국어를 선택한다. `--json`은 터미널과 파이프에서 모두 U+007F 초과 문자를 `\uXXXX`로 쓰는 JSON 한 줄이다. 기존 `CommandOutput`과 `DoctorOutput`은 별도 계약이다.
+- JSON 필드는 순서대로 `schemaVersion:1`, `kind:"readiness"`, `distribution:"source"`, `purpose`, `status`, `exitCode`, `checks`, `executableBinding`, `launch`, `nextAction`이다. `purpose`는 `build`·`run`·`null`이다. 정상 인자에서 `checks`는 `runtime`, `dependencies`, `executable` 순서이며 항목마다 `id`, `status`, `reason`이 있다. 항목 상태는 `confirmed`·`not_ready`·`unknown`·`not_applicable`이다. `runtime`의 선택 필드 `observed`(`x.y.z`)와 `required`(`>=N.0.0`)는 형식을 확인한 값만 싣는다. 경로, 읽은 원문, OS 오류 문구와 스택은 싣지 않는다.
+- `executableBinding`은 선언한 진입 파일이 읽을 수 있는 일반 파일이거나 접근·안전 검사로 확인할 수 없으면 `unknown`이다. 유효한 진입 선언이 없거나 파일이 없거나 일반 파일이 아니면 `not_applicable`이다. `launch`는 항상 `not_checked`다. 점검은 선언한 진입 파일의 종류와 읽기 접근만 확인한다.
+
+| 종료 | `status` | 기준 |
+| --- | --- | --- |
+| 0 | `ready` | 목적에 필요한 항목이 확인됐거나 해당 없음 |
+| 1 | `blocked` | 필요한 항목 중 `not_ready`가 있음 |
+| 2 | `invalid_arguments` | `purpose:null`, `checks:[]`, `executableBinding:"not_applicable"`, `nextAction:"fix_arguments"` |
+| 3 | `unknown` | 필요한 항목에 `unknown`이 있고 `not_ready`가 없음 |
+
+| 항목 | `reason` v1 | 보완이 필요할 때의 `nextAction` |
+| --- | --- | --- |
+| `runtime` | `node_supported`, `node_below_requirement`, `node_prerelease`, `node_requirement_unknown`, `node_version_unknown` | `use_supported_node`, `check_runtime_metadata` |
+| `dependencies` | `required_files_match`, `required_file_missing`, `dependency_version_mismatch`, `dependency_evidence_unknown`, `no_runtime_dependencies` | `install_build_dependencies`, `check_dependency_metadata` |
+| `executable` | `entry_present`, `entry_missing`, `entry_wrong_type`, `entry_unconfirmed` | `build_source`, `check_entry_access` |
+
+- `build`의 집계에는 런타임과 빌드 의존성이 필요하다. `run`은 세 항목을 모두 사용한다. `nextAction`은 전체 상태와 따로, 필요한 항목 중 처음 `not_ready` 또는 `unknown`인 항목을 고른다. 모두 충족하면 `build_source`(`build`) 또는 `verify_launch`(`run`)다.
+- stdout 쓰기에서 수신 쪽이 닫혀 `EPIPE`가 나면 계산한 종료 코드를 유지한다. 다른 동기·비동기 쓰기 실패는 새 JSON을 내지 않고 stderr에 `check-readiness: stdout_write_failed: the output could not be written to standard output` 한 줄 쓰기를 한 번 시도하고 종료 1로 끝난다.
+
 ### 실행본 자기 보호의 세부 (U-3)
 
 - 설치 위치는 진입 파일(`dist/src/cli/main.js`)에서 위로 올라가며 처음 만나는, `name`이 `codaryn`인 `package.json`의 디렉터리다. `npm link`와 전역 설치 모두 이 배치를 유지한다. 찾지 못하면 확인할 수 없으므로 모든 실행을 `workspace_is_install_dir`로 거부한다(fail closed).
@@ -1515,12 +1537,12 @@ codaryn revert --workspace <dir> --run <runId|latest> [--dry-run | --allow-unsaf
 
 ### 18.13 상태 디렉터리 정리 `codaryn cleanup` (DR-39)
 
-- 모양: `codaryn cleanup --workspace <dir> [--older-than <days>] [--run <id>[,<id>...]] [--reverted] [--discarded-older-than <days>] [--discarded-run <id>[,<id>...]] [--confirm <digest 12자 이상> [--delete-discarded]] [--json]`
+- 모양: `codaryn cleanup --workspace <dir> [--older-than <days>] [--run <id>[,<id>...]] [--reverted] [--discarded-older-than <days>] [--discarded-run <id>[,<id>...]] [--confirm <digest 12자 이상> [--delete-discarded] [--include-not-reverted]] [--json]`
 - 기본은 미리보기다. `summarizeState`의 요약과 `planCleanup`의 계획(항목·경고·막힌 것·합계·`parked`·다이제스트)을 보이고 아무것도 지우지 않는다.
-- 확인은 둘이다(DR-39 P-4).
+- 확인 옵션은 `--confirm`, `--delete-discarded`, `--include-not-reverted` 세 가지다(DR-39 P-4, DR-44 (가)).
   - `--confirm <digest>`: 지금 만든 계획의 다이제스트와 앞부분이 같아야 한다. 다르면 아무것도 지우지 않고 `cleanup_plan_changed`(종료 2)다. store가 잠금 아래에서 계획을 다시 만들어 다이제스트가 같을 때만 지운다.
   - `--delete-discarded`: `--confirm`과 함께일 때만. 사람의 파일인 폐기 보관함 폴더는 이것이 있을 때만 지운다. 없으면 `not_confirmed`로 남는다.
-  - `--include-not-reverted`(DR-44 (가)): `--confirm`과 함께일 때만. 되돌리지 않은 실행과 일부만 되돌린 실행(`not_reverted`)의 기록은 이것이 있어야 지운다. 막지는 않는다. 미리보기의 확인 머리줄에 그런 실행의 수를 적는다. 이것 없이 확인하면 store가 그 기록을 `not_reverted_not_confirmed`로, 남는 적용이 쓰는 계획 실행을 `used_by_kept_apply`로 남기고 나머지를 지운다(사람의 선택이라 종료 0). 남은 `cleanup-…` 폴더(DR-44 (라))는 모든 계획에 `leftover` 항목으로 들어가 요약·미리보기·완료 줄에 보이고, 확인하면 지운다. 옮긴 뒤 다 지우지 못하면 `partly_removed`(종료 1)이고 지웠다고 보고·기록하지 않는다.
+  - `--include-not-reverted`(DR-44 (가)): `--confirm`과 함께일 때만. 되돌리지 않은 실행과 일부만 되돌린 실행(`not_reverted`)의 기록은 이것이 있어야 지운다. 미리보기의 확인 머리줄에 그런 실행의 수를 적는다. 이 옵션을 빼면 해당 기록은 `not_reverted_not_confirmed`, 남는 적용이 쓰는 계획 실행은 `used_by_kept_apply`로 남긴다. 다른 항목을 지우고 문제로 남긴 항목이 없으면 `removed`(종료 0)다. 지운 항목과 문제로 남긴 항목이 모두 없으면 `nothing_removed`(종료 3)다. 남은 `cleanup-…` 폴더(DR-44 (라))는 모든 계획에 `leftover` 항목으로 들어가 요약·미리보기·완료 줄에 보이고, 확인하면 지운다. 옮긴 뒤 다 지우지 못하면 그 항목은 `partly_removed`로 남고, 정리는 `partly_failed`(종료 1)다. 그 항목을 지웠다고 보고·기록하지 않는다.
   - 끝 줄(U-86, R-34 I-3을 대신함)은 붙여 쓸 명령을 둘까지 말한다. 둘 다 "아무것도 지우지 않았다"로 시작하고, 옵션은 같은 줄 끝에 한 칸 띄어 붙는다.
     - `cleanup.command.confirm`: `--confirm`만으로 지우는 묶음에 항목이 있을 때. `--confirm <digest 앞 12자>`.
     - `cleanup.command.all`: 다른 옵션이 필요한 항목이 있을 때. `--confirm <digest 앞 12자>`와, 어떤 항목이 필요로 하는 옵션을 모두 `CLEANUP_CONFIRM_FLAGS` 순서(`--include-not-reverted`, `--delete-discarded`)로.

@@ -185,8 +185,8 @@ function isEarlierMark(value: unknown): boolean {
 /** The mark files of a leftover: removed after everything else in it. */
 const MARK_FILE_NAMES: readonly string[] = [CLEANUP_LEFTOVER_MARK_FILE_NAME, EARLIER_MARK_FILE_NAME];
 
-/** U-13: whether a discarded-files folder holds at least one file (an empty one holds nothing to lose). */
-const holdsFiles = (tree: Tree | null): boolean => tree !== null && tree.size.files > 0;
+/** U-13 / IR19-D1a: only a fully inspected empty folder is known to hold nothing to lose. */
+const holdsFiles = (tree: Tree | null): boolean => tree !== null && (!tree.complete || tree.size.files > 0);
 
 /** The apply run a plan run's PLAN_APPLIED_FILE_NAME names, or null when there is no such readable record. */
 async function appliedBy(planRunDir: string, planRunId: string): Promise<string | null> {
@@ -494,7 +494,7 @@ async function makePlan(workspaceRoot: string, selection: CleanupSelection, nowT
       kind: run.summary.kind,
       changes: run.changes,
       lastRevert: run.lastRevert,
-      // U-13: a folder that holds at least one file; an empty one holds nothing to lose.
+      // U-13 / IR19-D1a: a file or unreadable contents; only a fully inspected empty folder is empty.
       hasDiscarded: holdsFiles(run.discardedTree),
       recordsChanged: run.summary.recordsChanged,
     });
@@ -757,7 +757,7 @@ export async function applyCleanupWith(request: Parameters<ApplyCleanup>[0], ope
         return errorCode(error) !== "ENOENT";
       }
       const tree = await measure(dir, operations);
-      return tree === null || !tree.complete || tree.size.files > 0;
+      return tree === null || holdsFiles(tree);
     };
 
     for (const { item, index } of order) {

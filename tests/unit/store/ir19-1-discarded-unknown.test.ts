@@ -5,7 +5,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { RUN_EXIT_CODES } from "../../../src/contracts/index.js";
+import { CLEANUP_ITEM_FATES, RUN_EXIT_CODES } from "../../../src/contracts/index.js";
 import type { ContentHash, MaskedText } from "../../../src/contracts/index.js";
 import { applyCleanupWith, planCleanupWith } from "../../../src/store/cleanup.js";
 import type { CleanupOperations } from "../../../src/store/cleanup.js";
@@ -94,6 +94,12 @@ for (const status of ["cancelled", "failed"] as const) {
       assert.ok(injected.hits() > 0, "the OS boundary actually failed");
       assert.deepEqual(await recordBytes(f.records), before);
       assert.equal(await readFile(f.file, "utf8"), BYTES);
+      assert.deepEqual(shown.items.map((item) => item.warnings), [["not_reverted", "discarded_left"], []]);
+      assert.deepEqual(shown[CLEANUP_ITEM_FATES], shown.items.map((item) => {
+        const kept = out.kept.find((entry) => entry.target === "run" && item.target === "run" && entry.runId === item.runId);
+        assert.ok(kept);
+        return { keptFor: kept.reason };
+      }), "preview predicts the same kept reason as applying the same digest and I/O observations");
     });
   }
 
@@ -102,6 +108,10 @@ for (const status of ["cancelled", "failed"] as const) {
       const f = await fixture(status);
       if (empty) await rm(f.file);
       const shown = await planCleanup(request(f.root));
+      assert.deepEqual(shown.items.map((item) => item.warnings), [empty ? ["not_reverted"] : ["not_reverted", "discarded_left"], []]);
+      assert.deepEqual(shown[CLEANUP_ITEM_FATES], empty
+        ? [{ removedWith: ["include_not_reverted"] }, { removedWith: ["include_not_reverted"] }]
+        : [{ keptFor: "discarded_left" }, { keptFor: "used_by_kept_apply" }]);
       const out = await applyCleanupWith({ ...request(f.root), confirmation: confirmation(shown.digest) });
       assert.ok(out.ok);
       if (empty) {
@@ -117,16 +127,35 @@ for (const status of ["cancelled", "failed"] as const) {
     });
   }
 
+  test(`IR19-1: ${status}, selecting and confirming discarded files still removes folder and both records`, async () => {
+    const f = await fixture(status);
+    const req = { ...request(f.root), selection: { ...selection, discarded: { runIds: [APPLY] } } };
+    const shown = await planCleanup(req);
+    assert.deepEqual(shown[CLEANUP_ITEM_FATES], [
+      { removedWith: ["include_not_reverted", "delete_discarded"] },
+      { removedWith: ["include_not_reverted", "delete_discarded"] },
+      { removedWith: ["delete_discarded"] },
+    ]);
+    const out = await applyCleanupWith({ ...req, confirmation: { ...confirmation(shown.digest), discarded: true } });
+    assert.ok(out.ok);
+    assert.deepEqual(out.kept, []);
+    assert.equal(out.removed.length, 3);
+    assert.deepEqual(await readdir(f.records), []);
+    await assert.rejects(lstat(f.discarded), { code: "ENOENT" });
+  });
+
   for (const failure of ["directory", "child"] as const) {
     test(`IR19-1: ${status}, ${failure} fails only at preview: existing digest guard refuses changed plan`, async () => {
       const f = await fixture(status);
       const injected = failures(f, failure);
       const before = await recordBytes(f.records);
-      const shown = await planCleanupWith(request(f.root), injected.operations);
-      const current = await planCleanup(request(f.root));
+      // Select the discarded tree too: its size/fingerprint participates in the confirmed digest.
+      const req = { ...request(f.root), selection: { ...selection, discarded: { runIds: [APPLY] } } };
+      const shown = await planCleanupWith(req, injected.operations);
+      const current = await planCleanup(req);
       assert.ok(injected.hits() > 0);
       assert.notEqual(shown.digest, current.digest);
-      const out = await applyCleanupWith({ ...request(f.root), confirmation: confirmation(shown.digest) });
+      const out = await applyCleanupWith({ ...req, confirmation: confirmation(shown.digest) });
       assert.deepEqual(out, { ok: false, code: "plan_changed" });
       assert.deepEqual(await recordBytes(f.records), before);
       assert.equal(await readFile(f.file, "utf8"), BYTES);

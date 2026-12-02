@@ -207,25 +207,31 @@ async function appliedBy(planRunDir: string, planRunId: string): Promise<string 
 interface Tree {
   readonly size: StateSize;
   readonly print: string;
+  /** False if any directory or child could not be inspected; size/print keep their existing meaning. */
+  readonly complete: boolean;
 }
 
 /** Walks `dir` without following links; null when `dir` is not a plain directory. */
-async function measure(dir: string): Promise<Tree | null> {
+async function measure(dir: string, operations: CleanupOperations = {}): Promise<Tree | null> {
+  const statEntry = operations.statEntry ?? ((file: string) => lstat(file, { bigint: true }));
+  const readDirectory = operations.readDirectory ?? readdir;
   let top: BigIntStats;
   try {
-    top = await lstat(dir, { bigint: true });
+    top = await statEntry(dir);
   } catch {
     return null;
   }
   if (!top.isDirectory() || !(await isPlainDirectory(dir))) return null;
   let files = 0;
   let bytes = 0;
+  let complete = true;
   const lines: string[] = [`.\td\t${top.ino}`];
   const visit = async (absolute: string, path: string): Promise<void> => {
     let names: string[];
     try {
-      names = (await readdir(absolute)).sort();
+      names = (await readDirectory(absolute)).sort();
     } catch {
+      complete = false;
       lines.push(`${path}\te`);
       return;
     }
@@ -233,8 +239,9 @@ async function measure(dir: string): Promise<Tree | null> {
       const child = path === "" ? name : `${path}/${name}`;
       let info: BigIntStats;
       try {
-        info = await lstat(join(absolute, name), { bigint: true });
+        info = await statEntry(join(absolute, name));
       } catch {
+        complete = false;
         lines.push(`${child}\te`);
         continue;
       }
@@ -252,7 +259,7 @@ async function measure(dir: string): Promise<Tree | null> {
     }
   };
   await visit(dir, "");
-  return { size: { files, bytes }, print: sha256Hex(lines.join("\n")) };
+  return { size: { files, bytes }, print: sha256Hex(lines.join("\n")), complete };
 }
 
 const ZERO: StateSize = { files: 0, bytes: 0 };
@@ -285,7 +292,7 @@ function startOf(runId: string, startedAt: string | null): number | null {
   return runIdSecond(runId);
 }
 
-async function scan(workspaceRoot: string): Promise<Scan> {
+async function scan(workspaceRoot: string, operations: CleanupOperations = {}): Promise<Scan> {
   // IR-E1: a linked `.codaryn` or `runs` is refused, not shown as an empty state (nothing is made here).
   if (!(await isStateDirPlainIfPresent(workspaceRoot))) throw new StateDirNotPlainError();
   const stateDir = join(workspaceRoot, STATE_DIR_NAME);
@@ -298,7 +305,7 @@ async function scan(workspaceRoot: string): Promise<Scan> {
     entries = [];
   }
   let discardedNames: string[] = [];
-  if ((await measure(discardedDir)) !== null) {
+  if ((await measure(discardedDir, operations)) !== null) {
     try {
       discardedNames = (await readdir(discardedDir)).filter(isStoredRunId);
     } catch {
@@ -307,8 +314,8 @@ async function scan(workspaceRoot: string): Promise<Scan> {
   }
   const runs: RunFacts[] = [];
   for (const entry of entries) {
-    const records = await measure(join(runsDir, entry.runId));
-    const discardedTree = discardedNames.includes(entry.runId) ? await measure(join(discardedDir, entry.runId)) : null;
+    const records = await measure(join(runsDir, entry.runId), operations);
+    const discardedTree = discardedNames.includes(entry.runId) ? await measure(join(discardedDir, entry.runId), operations) : null;
     const checked = entry.state === "checked" ? entry : null;
     const lastRevert: LastRevert = checked?.reverted?.status ?? null;
     const summary: StateRunSummary = {
@@ -349,7 +356,7 @@ async function scan(workspaceRoot: string): Promise<Scan> {
   const orphanDiscarded: { runId: RunId; tree: Tree }[] = [];
   for (const name of [...discardedNames].sort().reverse()) {
     if (known.has(name)) continue;
-    const tree = await measure(join(discardedDir, name));
+    const tree = await measure(join(discardedDir, name), operations);
     if (tree !== null) orphanDiscarded.push({ runId: name as RunId, tree });
   }
   const leftovers: { leftoverId: string; tree: Tree }[] = [];
@@ -362,13 +369,13 @@ async function scan(workspaceRoot: string): Promise<Scan> {
   }
   for (const name of stateNames.filter((entry) => LEFTOVER.test(entry)).sort()) {
     const leftoverId = name.slice(LEFTOVER_PREFIX.length);
-    const tree = await measure(join(stateDir, name));
+    const tree = await measure(join(stateDir, name), operations);
     if (tree === null) continue;
     // R-34b P-2: a folder of that name without its own mark is not cleanup's: shown, never an item.
     if (await hasOwnMark(join(stateDir, name), leftoverId)) leftovers.push({ leftoverId, tree });
     else unknownFolders.push(tree);
   }
-  const parked = (await measure(join(stateDir, PARKED_DIR_NAME)))?.size ?? ZERO;
+  const parked = (await measure(join(stateDir, PARKED_DIR_NAME), operations))?.size ?? ZERO;
   let lockHolder: string | null = null;
   try {
     const lock = await inspectLock(workspaceRoot);
@@ -446,10 +453,10 @@ interface Planned {
   readonly facts: readonly (ItemFacts | null)[];
 }
 
-async function makePlan(workspaceRoot: string, selection: CleanupSelection, nowText: string): Promise<Planned> {
+async function makePlan(workspaceRoot: string, selection: CleanupSelection, nowText: string, operations: CleanupOperations = {}): Promise<Planned> {
   const now = Date.parse(nowText);
   if (!Number.isFinite(now)) throw new TypeError("planCleanup needs `now` as RUN_TIMESTAMP_PATTERN_SOURCE");
-  const found = await scan(workspaceRoot);
+  const found = await scan(workspaceRoot, operations);
   const items: CleanupItem[] = [];
   const prints: string[] = [];
   const facts: (ItemFacts | null)[] = [];
@@ -536,7 +543,12 @@ function totalsOf(items: readonly (CleanupItemRef & { readonly size: StateSize; 
   return { runs: { count: runs.count, notReverted, files: runs.files, bytes: runs.bytes }, discarded: of("discarded"), leftovers: of("leftover") };
 }
 
-export const planCleanup: PlanCleanup = async (request) => (await makePlan(request.workspaceRoot, request.selection, request.now)).plan;
+export const planCleanup: PlanCleanup = (request) => planCleanupWith(request);
+
+/** Measurement I/O boundary for preview tests; not re-exported by the public store index. */
+export async function planCleanupWith(request: Parameters<PlanCleanup>[0], operations: CleanupOperations = {}): Promise<Awaited<ReturnType<PlanCleanup>>> {
+  return (await makePlan(request.workspaceRoot, request.selection, request.now, operations)).plan;
+}
 
 /** U-86: a confirmation's two switches (CleanupConfirmation without its digest). */
 interface CleanupSwitches {
@@ -622,6 +634,10 @@ async function hasExactEntry(parent: string, name: string): Promise<boolean> {
 
 /** How applyCleanup removes a directory it moved aside; for tests. */
 export interface CleanupOperations {
+  /** Directory inspection during measurement (preview, revalidation and the last discarded check). */
+  readonly readDirectory?: (dir: string) => Promise<string[]>;
+  /** Entry inspection during measurement; never follows links. */
+  readonly statEntry?: (file: string) => Promise<BigIntStats>;
   readonly remove?: (dir: string) => Promise<void>;
   /** Writes the mark file (exclusive create). */
   readonly writeMark?: (file: string, text: string) => Promise<void>;
@@ -634,7 +650,7 @@ const REMOVE_ATTEMPTS = 4;
 
 export const applyCleanup: ApplyCleanup = (request) => applyCleanupWith(request);
 
-/** applyCleanup with the removal step given (CleanupOperations), for tests. */
+/** applyCleanup with measurement/removal operations given (CleanupOperations), for tests. */
 export async function applyCleanupWith(request: Parameters<ApplyCleanup>[0], operations: CleanupOperations = {}): Promise<Awaited<ReturnType<ApplyCleanup>>> {
   const { workspaceRoot, selection, now, confirmation } = request;
   const remove = operations.remove ?? ((dir: string) => rm(dir, { recursive: true, force: true }));
@@ -709,7 +725,7 @@ export async function applyCleanupWith(request: Parameters<ApplyCleanup>[0], ope
   /** The cleanup itself, under the lock. */
   const underLock = async (): Promise<Awaited<ReturnType<ApplyCleanup>>> => {
     await parents.check();
-    const { plan, prints, facts } = await makePlan(workspaceRoot, selection, now);
+    const { plan, prints, facts } = await makePlan(workspaceRoot, selection, now, operations);
     if (plan.digest !== confirmation.digest) return { ok: false, code: "plan_changed" };
     // A prepared unsafe log must refuse before any selected record is moved or removed.
     log = await cleanupLog(parents.stateDir, parents.check);
@@ -740,8 +756,8 @@ export async function applyCleanupWith(request: Parameters<ApplyCleanup>[0], ope
       } catch (error) {
         return errorCode(error) !== "ENOENT";
       }
-      const tree = await measure(dir);
-      return tree === null || tree.size.files > 0;
+      const tree = await measure(dir, operations);
+      return tree === null || !tree.complete || tree.size.files > 0;
     };
 
     for (const { item, index } of order) {
@@ -778,7 +794,7 @@ export async function applyCleanupWith(request: Parameters<ApplyCleanup>[0], ope
         dir = join(parent, item.runId);
         exact = item.target === "run" ? await hasExactRunEntry(workspaceRoot, item.runId) : await hasExactEntry(parent, item.runId);
       }
-      const tree = exact ? await measure(dir) : null;
+      const tree = exact ? await measure(dir, operations) : null;
       if (tree === null) {
         keepApply("not_plain_directory");
         continue;

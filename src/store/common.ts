@@ -23,6 +23,28 @@ export function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
 }
 
+/** Internal opt-in durability; existing record writers keep their original behavior by default. */
+export interface StoreWriteOptions {
+  readonly sync?: boolean;
+  readonly platform?: NodeJS.Platform;
+}
+
+const DIRECTORY_SYNC_UNSUPPORTED = new Set(["EISDIR", "EPERM", "EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
+
+/** Windows has no promised directory durability here; unsupported POSIX directory sync is best effort. */
+export async function syncDirectory(dir: string, platform: NodeJS.Platform = process.platform): Promise<void> {
+  if (platform === "win32") return;
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    handle = await open(dir, "r");
+    await handle.sync();
+    await handle.close();
+  } catch (error) {
+    await handle?.close().catch(() => undefined);
+    if (!DIRECTORY_SYNC_UNSUPPORTED.has(errorCode(error) ?? "")) throw error;
+  }
+}
+
 /**
  * IR-E1: the state directory, or its `runs` directory, is a link, a junction or not a plain
  * directory. Thrown before anything is written through it (the lock answers state_dir_not_plain).
@@ -85,13 +107,16 @@ export async function isStateDirPlainIfPresent(workspaceRoot: string): Promise<b
 }
 
 /** IR-E1: makes `dir` when it is missing (not recursively), then requires it to be plain. */
-async function ensurePlainChild(dir: string): Promise<void> {
+async function ensurePlainChild(dir: string, options: StoreWriteOptions = {}): Promise<void> {
+  let created = false;
   try {
     await mkdir(dir);
+    created = true;
   } catch (error) {
     if (errorCode(error) !== "EEXIST") throw error;
   }
   if (!(await isPlainChildDirectory(dir))) throw new StateDirNotPlainError();
+  if (created && options.sync) await syncDirectory(dirname(dir), options.platform);
 }
 
 /**
@@ -99,9 +124,9 @@ async function ensurePlainChild(dir: string): Promise<void> {
  * directory must be plain before anything is written in it, and so must `runs` when it is there
  * (StateDirNotPlainError); nothing, not even `.gitignore`, is written otherwise.
  */
-export async function ensureStateDir(workspaceRoot: string): Promise<string> {
+export async function ensureStateDir(workspaceRoot: string, options: StoreWriteOptions = {}): Promise<string> {
   const stateDir = join(workspaceRoot, STATE_DIR_NAME);
-  await ensurePlainChild(stateDir);
+  await ensurePlainChild(stateDir, options);
   const runs = join(stateDir, RUNS_DIR_NAME);
   let runsThere = true;
   try {
@@ -164,10 +189,11 @@ function temporaryBeside(target: string): string {
 }
 
 /** Owns the name only after exclusive open succeeds; a failed write cleans only that created file. */
-export async function writeExclusiveFile(target: string, data: string | Uint8Array): Promise<void> {
+export async function writeExclusiveFile(target: string, data: string | Uint8Array, options: StoreWriteOptions = {}): Promise<void> {
   const handle = await open(target, "wx");
   try {
     await handle.writeFile(data);
+    if (options.sync) await handle.sync();
     await handle.close();
   } catch (error) {
     await handle.close().catch(() => undefined);
@@ -214,11 +240,12 @@ export async function createExclusive(
 }
 
 /** Replaces `target` with this complete content (temporary file and rename). */
-export async function replaceAtomically(target: string, data: string | Uint8Array): Promise<void> {
+export async function replaceAtomically(target: string, data: string | Uint8Array, options: StoreWriteOptions = {}): Promise<void> {
   const temporary = temporaryBeside(target);
-  await writeExclusiveFile(temporary, data);
+  await writeExclusiveFile(temporary, data, options);
   try {
     await rename(temporary, target);
+    if (options.sync) await syncDirectory(dirname(target), options.platform);
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined);
     throw error;
@@ -245,23 +272,26 @@ export async function isOwnRunDir(workspaceRoot: string, runId: string): Promise
 }
 
 /** IR-E1: the state directory and its `runs` directory, made when missing and required to be plain. */
-export async function ensureRunsDir(workspaceRoot: string): Promise<string> {
-  const runs = join(await ensureStateDir(workspaceRoot), RUNS_DIR_NAME);
-  await ensurePlainChild(runs);
+export async function ensureRunsDir(workspaceRoot: string, options: StoreWriteOptions = {}): Promise<string> {
+  const runs = join(await ensureStateDir(workspaceRoot, options), RUNS_DIR_NAME);
+  await ensurePlainChild(runs, options);
   return runs;
 }
 
 /** Creates the state directory and `runs/<runId>/` when missing; the run directory must then be plain. */
-export async function ensureRunDir(workspaceRoot: string, runId: string): Promise<string> {
+export async function ensureRunDir(workspaceRoot: string, runId: string, options: StoreWriteOptions = {}): Promise<string> {
   assertRunId(runId);
-  await ensureRunsDir(workspaceRoot);
+  await ensureRunsDir(workspaceRoot, options);
   const dir = runDir(workspaceRoot, runId);
+  let created = false;
   try {
     await mkdir(dir);
+    created = true;
   } catch (error) {
     if (errorCode(error) !== "EEXIST") throw error;
   }
   if (!(await isPlainChildDirectory(dir))) throw new Error("the run directory is a link or not a directory; nothing was written");
+  if (created && options.sync) await syncDirectory(dirname(dir), options.platform);
   return dir;
 }
 

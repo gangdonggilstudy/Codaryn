@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   APPROVAL_CHANNELS,
@@ -46,7 +46,7 @@ import type {
 } from "../contracts/index.js";
 import { createWorkspace } from "../workspace/index.js";
 import { ApplyRecordError, PlanRunMissingError, isApplyJournal, revertApplyRun } from "./apply-revert.js";
-import { assertRunId, ensureRunDir, errorCode, hasExactRunEntry, isPlainDirectory, replaceAtomically as writeAtomically, runDir, sha256Hex } from "./common.js";
+import { assertRunId, ensureRunDir, errorCode, hasExactRunEntry, isPlainDirectory, replaceAtomically as writeAtomically, runDir, sha256Hex, syncDirectory } from "./common.js";
 import { recordsChangedMarkIn } from "./marks.js";
 import type { RunWriteNotes } from "./run-writes.js";
 import { readBounded, readBoundedText } from "./read-bounded.js";
@@ -164,8 +164,8 @@ export const createChangeRecorder: CreateChangeRecorder = (options) => changeRec
  * DR-38: createChangeRecorder that notes each file and directory it writes (createRunRecorders), so
  * the state guard does not count them as changes.
  */
-export function changeRecorderWith(options: Parameters<CreateChangeRecorder>[0], notes?: RunWriteNotes): ReturnType<CreateChangeRecorder> {
-  const { workspaceRoot, runId } = options;
+export function changeRecorderWith(options: Parameters<CreateChangeRecorder>[0] & { readonly platform?: NodeJS.Platform }, notes?: RunWriteNotes): ReturnType<CreateChangeRecorder> {
+  const { workspaceRoot, runId, platform = process.platform } = options;
   assertRunId(runId);
   const dir = snapshotsDir(workspaceRoot, runId);
 
@@ -173,8 +173,8 @@ export function changeRecorderWith(options: Parameters<CreateChangeRecorder>[0],
   let queue: Promise<void> = Promise.resolve();
 
   /** writeAtomically, and DR-38: the content noted for the state guard. */
-  async function written(target: string, data: string | Uint8Array): Promise<void> {
-    await writeAtomically(target, data);
+  async function written(target: string, data: string | Uint8Array, synchronize = false): Promise<void> {
+    await writeAtomically(target, data, { sync: synchronize, platform });
     if (notes !== undefined) await notes.file(target, { sha256: sha256Hex(data), size: typeof data === "string" ? Buffer.byteLength(data, "utf8") : data.byteLength });
   }
 
@@ -203,19 +203,20 @@ export function changeRecorderWith(options: Parameters<CreateChangeRecorder>[0],
     if (current.some((entry) => entry.path === relative)) return;
 
     // IR-E1: through a plain state directory and runs directory only (StateDirNotPlainError).
-    await ensureRunDir(workspaceRoot, runId);
-    await mkdir(dir, { recursive: true });
+    await ensureRunDir(workspaceRoot, runId, { sync: true, platform });
+    const created = await mkdir(dir, { recursive: true });
+    if (created !== undefined) await syncDirectory(dirname(dir), platform);
     if (notes !== undefined) await notes.dir(dir);
     let entry: IndexEntry;
     if (original === null) {
       entry = { path: relative, existed: false };
     } else {
       const file = nextContentFile(current);
-      await written(join(dir, file), Buffer.from(original, "utf8"));
+      await written(join(dir, file), Buffer.from(original, "utf8"), true);
       entry = { path: relative, existed: true, file };
     }
     const next = [...current, entry];
-    await written(join(dir, INDEX_FILE_NAME), `${JSON.stringify({ schemaVersion: 1, entries: next })}\n`);
+    await written(join(dir, INDEX_FILE_NAME), `${JSON.stringify({ schemaVersion: 1, entries: next })}\n`, true);
     entries = next;
     // DR-29: after the index, so a form never exists for a path the index does not name.
     if (shownOriginal !== undefined) {

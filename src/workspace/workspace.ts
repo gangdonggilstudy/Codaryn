@@ -311,7 +311,7 @@ export async function createWorkspaceWithFileLayer(
       }
       await files.writeNewFile(temporary, bytes);
     } catch {
-      await removeTemporary();
+      // writeNewFile owns and cleans a file it created; a rejected create gives us no ownership.
       return { ok: false, code: "io_error" };
     }
 

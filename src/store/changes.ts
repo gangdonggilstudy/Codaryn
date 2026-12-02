@@ -14,8 +14,8 @@
  * Nothing here writes to the journal, prints, or returns file content.
  */
 
-import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, open, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -46,7 +46,7 @@ import type {
 } from "../contracts/index.js";
 import { createWorkspace } from "../workspace/index.js";
 import { ApplyRecordError, PlanRunMissingError, isApplyJournal, revertApplyRun } from "./apply-revert.js";
-import { assertRunId, ensureRunDir, errorCode, hasExactRunEntry, isPlainDirectory, runDir, sha256Hex } from "./common.js";
+import { assertRunId, ensureRunDir, errorCode, hasExactRunEntry, isPlainDirectory, replaceAtomically as writeAtomically, runDir, sha256Hex } from "./common.js";
 import { recordsChangedMarkIn } from "./marks.js";
 import type { RunWriteNotes } from "./run-writes.js";
 import { readBounded, readBoundedText } from "./read-bounded.js";
@@ -142,18 +142,6 @@ async function readIndex(dir: string): Promise<IndexEntry[] | "missing" | "inval
     throw error;
   }
   return parseIndex(text) ?? "invalid";
-}
-
-/** Writes the complete data under a temporary name in the same directory, then renames it into place. */
-async function writeAtomically(target: string, data: string | Uint8Array): Promise<void> {
-  const temporary = `${target}.${randomBytes(8).toString("hex")}.tmp`;
-  try {
-    await writeFile(temporary, data, { flag: "wx" });
-    await rename(temporary, target);
-  } catch (error) {
-    await rm(temporary, { force: true }).catch(() => undefined);
-    throw error;
-  }
 }
 
 function nextContentFile(entries: readonly IndexEntry[]): string {

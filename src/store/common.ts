@@ -2,7 +2,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { realpath as realpathCallback } from "node:fs";
-import { link, lstat, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { link, lstat, mkdir, open, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -163,6 +163,19 @@ function temporaryBeside(target: string): string {
   return join(dirname(target), `.${randomBytes(8).toString("hex")}.tmp`);
 }
 
+/** Owns the name only after exclusive open succeeds; a failed write cleans only that created file. */
+export async function writeExclusiveFile(target: string, data: string | Uint8Array): Promise<void> {
+  const handle = await open(target, "wx");
+  try {
+    await handle.writeFile(data);
+    await handle.close();
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    await rm(target, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
 /**
  * Creates `target` with this complete content, only when it does not exist: the content is
  * written to a temporary file in the same directory and hard-linked to `target`, which fails when
@@ -176,8 +189,8 @@ export async function createExclusive(
 ): Promise<boolean> {
   const linkFile = operations.link ?? link;
   const temporary = temporaryBeside(target);
+  await writeExclusiveFile(temporary, data);
   try {
-    await writeFile(temporary, data, { flag: "wx" });
     try {
       await linkFile(temporary, target);
       return true;
@@ -203,8 +216,8 @@ export async function createExclusive(
 /** Replaces `target` with this complete content (temporary file and rename). */
 export async function replaceAtomically(target: string, data: string | Uint8Array): Promise<void> {
   const temporary = temporaryBeside(target);
+  await writeExclusiveFile(temporary, data);
   try {
-    await writeFile(temporary, data, { flag: "wx" });
     await rename(temporary, target);
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined);

@@ -11,8 +11,7 @@
  */
 
 import { realpath as realpathCallback } from "node:fs";
-import { lstat, open, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
+import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -49,7 +48,7 @@ import type {
   ReviewVerdict,
   TerminalRunStatus,
 } from "../contracts/index.js";
-import { assertRunId, errorCode, hasExactRunEntry, isOwnRunDir, isPlainDirectory, runDir, sameFsPath } from "./common.js";
+import { assertRunId, errorCode, hasExactRunEntry, isOwnRunDir, isPlainDirectory, replaceAtomically, runDir, sameFsPath } from "./common.js";
 import { recordsChangedMarkIn } from "./marks.js";
 import { reviewRecordIn } from "./review.js";
 import { readBounded } from "./read-bounded.js";
@@ -659,12 +658,5 @@ export async function writeRevertRecord(workspaceRoot: string, record: RevertRec
   const dir = runDir(workspaceRoot, record.runId);
   if (!(await isOwnRunDir(workspaceRoot, record.runId))) throw new RunListError("the run directory is missing or a link; no revert record was written");
   const target = join(dir, REVERT_RECORD_FILE_NAME);
-  const temporary = `${target}.${randomBytes(8).toString("hex")}.tmp`;
-  try {
-    await writeFile(temporary, `${JSON.stringify(checked)}\n`, { encoding: "utf8", flag: "wx" });
-    await rename(temporary, target);
-  } catch (error) {
-    await rm(temporary, { force: true }).catch(() => undefined);
-    throw error;
-  }
+  await replaceAtomically(target, `${JSON.stringify(checked)}\n`);
 }

@@ -5,12 +5,11 @@
  * whose free text fields are MaskedText. A raw string cannot be passed to them.
  */
 
-import { rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { JOURNAL_FILE_NAME, RESULT_FILE_NAME, RUNS_DIR_NAME, STATE_DIR_NAME } from "../contracts/index.js";
 import type { ApplyJournal, ApplyJournalEntry, EngineResult, Journal, JournalEvent } from "../contracts/index.js";
-import { assertRunId, ensureRunDir } from "./common.js";
+import { assertRunId, ensureRunDir, replaceAtomically } from "./common.js";
 import { appendOnlyJournal } from "./journal.js";
 import type { JournalOptions } from "./journal.js";
 
@@ -57,9 +56,7 @@ export async function writeResult(workspaceRoot: string, result: EngineResult): 
   // IR-E1: through a plain state directory and runs directory only (StateDirNotPlainError).
   const dir = await ensureRunDir(workspaceRoot, result.runId);
   const target = join(dir, RESULT_FILE_NAME);
-  const temporary = `${target}.${process.pid}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(result)}\n`, "utf8");
-  await rename(temporary, target);
+  await replaceAtomically(target, `${JSON.stringify(result)}\n`);
 }
 export { listParkedFiles } from "./apply-revert.js";
 export { createApplyRecorders, createRunRecorders } from "./state-guard.js";

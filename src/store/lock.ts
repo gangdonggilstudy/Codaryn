@@ -44,12 +44,12 @@
 
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { link, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { LOCK_FILE_NAME, STATE_DIR_NAME } from "../contracts/index.js";
 import type { Clock } from "../contracts/index.js";
-import { StateDirNotPlainError, assertRunId, ensureStateDir, errorCode, isLinkUnsupported } from "./common.js";
+import { StateDirNotPlainError, assertRunId, ensureStateDir, errorCode, isLinkUnsupported, writeExclusiveFile } from "./common.js";
 import { readBounded } from "./read-bounded.js";
 import { isRunTimestamp } from "./runs.js";
 
@@ -79,7 +79,7 @@ export interface ProcessIdentity {
 
 /** File operations the lock uses. Tests replace single operations to inject errors. */
 export interface LockFileSystem {
-  /** Creates a new file with this text. Fails when the name exists. */
+  /** Creates exclusively; on a later write failure removes its created file before rejecting. */
   writeNew(path: string, text: string): Promise<void>;
   /** Hard link. Fails with EEXIST when `newPath` exists. */
   link(existingPath: string, newPath: string): Promise<void>;
@@ -90,7 +90,7 @@ export interface LockFileSystem {
 }
 
 export const nodeLockFileSystem: LockFileSystem = {
-  writeNew: (path, text) => writeFile(path, text, { encoding: "utf8", flag: "wx" }),
+  writeNew: (path, text) => writeExclusiveFile(path, text),
   link: (existingPath, newPath) => link(existingPath, newPath),
   readText: async (path) => {
     const bytes = await readBounded(path, 64 * 1024);
@@ -617,12 +617,16 @@ export async function acquireLock(options: AcquireLockOptions): Promise<AcquireL
     return { kind: "retry" };
   }
 
+  let madeTemporary = false;
+  let madeReclaimTemporary = false;
   try {
     await guarded(() => fs.writeNew(temporary, lockText));
+    madeTemporary = true;
     await guarded(() => fs.writeNew(reclaimTemporary, reclaimText));
+    madeReclaimTemporary = true;
   } catch (error) {
-    await fs.remove(temporary).catch(() => undefined);
-    await fs.remove(reclaimTemporary).catch(() => undefined);
+    if (madeTemporary) await fs.remove(temporary).catch(() => undefined);
+    if (madeReclaimTemporary) await fs.remove(reclaimTemporary).catch(() => undefined);
     if (error instanceof TransientLockError) return locked(null);
     throw error;
   }
@@ -646,8 +650,8 @@ export async function acquireLock(options: AcquireLockOptions): Promise<AcquireL
     }
     return locked(lastHolder);
   } finally {
-    await fs.remove(temporary).catch(() => undefined);
-    await fs.remove(reclaimTemporary).catch(() => undefined);
+    if (madeTemporary) await fs.remove(temporary).catch(() => undefined);
+    if (madeReclaimTemporary) await fs.remove(reclaimTemporary).catch(() => undefined);
   }
 }
 

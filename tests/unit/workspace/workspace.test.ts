@@ -286,8 +286,9 @@ describe("Workspace.writeText", () => {
         writeNewFile: async (target, bytes) => {
           calls.push("writeNewFile");
           if (step === "writeNewFile") {
-            // A partial temporary file is left behind before the failure.
+            // The layer cleans its partially written file before rejecting, as its contract requires.
             fs.writeFileSync(target, bytes.subarray(0, 3));
+            fs.unlinkSync(target); // FileLayer owns cleanup after a successful create and failed write.
             throw Object.assign(new Error("injected write failure"), { code: "ENOSPC" });
           }
           if (step === "rename" && !target.endsWith(".codaryn-tmp")) {

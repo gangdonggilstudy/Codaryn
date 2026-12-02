@@ -39,6 +39,7 @@ import type { CommandOutcome } from "./guard.js";
 import { helpRequest, helpText, versionText } from "./help.js";
 import { createHumanOutput } from "./human/index.js";
 import { runInit } from "./init.js";
+import { createConfigFileOperations } from "../app/config-write.js";
 import { findInstall } from "../app/input/install.js";
 import type { InstallInfo } from "../app/input/install.js";
 import { runModels } from "./models.js";
@@ -290,7 +291,8 @@ async function dispatch(): Promise<{ readonly outcome: CommandOutcome; readonly 
         }),
       );
     }
-    case "init":
+    case "init": {
+      const configFiles = createConfigFileOperations();
       return plain(
         await runInit({
           argv,
@@ -305,10 +307,8 @@ async function dispatch(): Promise<{ readonly outcome: CommandOutcome; readonly 
           isDirectory,
           exists,
           locateInWorkspace: (file, workspaceRoot) => locateInWorkspace(file, workspaceRoot),
-          makeDirectory: async (dir) => {
-            await mkdir(dir, { recursive: true });
-          },
-          writeNewFile: (file, text) => writeFile(file, text, { encoding: "utf8", flag: "wx" }),
+          makeDirectory: configFiles.makeDirectory,
+          writeNewFile: configFiles.writeNewFile,
           // N-2: questions only when stdin and stderr are terminals; they go to stderr.
           ...(process.stdin.isTTY === true && process.stderr.isTTY === true
             ? { ask: (question: string) => askLine(question, process.stderr), tell: (line: string) => writeHuman(line) }
@@ -318,6 +318,7 @@ async function dispatch(): Promise<{ readonly outcome: CommandOutcome; readonly 
           listers: API_MODEL_LISTERS,
         }),
       );
+    }
     case "models":
       return plain(
         await runModels({

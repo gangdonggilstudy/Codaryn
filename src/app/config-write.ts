@@ -15,6 +15,38 @@ export interface ConfigWriteOptions {
   readonly expected: string | null;
 }
 
+/** CLI init's file ports: remember only directories this invocation created. */
+export function createConfigFileOperations() {
+  const created: string[] = [];
+  const cleanup = async (): Promise<void> => {
+    for (const dir of created.splice(0).reverse()) await fs.rmdir(dir).catch(() => undefined);
+  };
+  const ensure = async (dir: string): Promise<void> => {
+    try {
+      await fs.mkdir(dir);
+      created.push(dir);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | null)?.code;
+      if (code === "ENOENT" && path.dirname(dir) !== dir) {
+        await ensure(path.dirname(dir));
+        await ensure(dir);
+      } else if (code !== "EEXIST" || !(await fs.stat(dir)).isDirectory()) throw error;
+    }
+  };
+  return {
+    makeDirectory: async (dir: string): Promise<void> => {
+      try { await ensure(dir); }
+      catch (error) { await cleanup(); throw error; }
+    },
+    writeNewFile: async (file: string, text: string): Promise<void> => {
+      try {
+        await writeConfigAtomic(file, text, { exclusive: true, expected: null });
+        created.length = 0;
+      } catch (error) { await cleanup(); throw error; }
+    },
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -70,7 +102,15 @@ export function withModel(text: string, id: string, place: ApiProviderName | nul
  */
 export async function writeConfigAtomic(file: string, text: string, options: ConfigWriteOptions): Promise<void> {
   if (options.exclusive) {
-    await fs.writeFile(file, text, { encoding: "utf8", flag: "wx" });
+    const handle = await fs.open(file, "wx");
+    try {
+      await handle.writeFile(text, { encoding: "utf8" });
+      await handle.close();
+    } catch (error) {
+      await handle.close().catch(() => undefined);
+      await fs.rm(file, { force: true }).catch(() => undefined);
+      throw error;
+    }
     return;
   }
   const target = await fs.realpath(file);

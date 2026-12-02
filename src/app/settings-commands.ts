@@ -1,5 +1,5 @@
 /** App diagnostics, model selection and settings commands; ports are read when a command runs. */
-import { lstat, mkdir, writeFile } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import type { DefaultConfigLocation, DoctorOutput, InitOutput, MessageCatalog, ModelsOutput } from "../contracts/index.js";
 import { createMessageCatalog, explainMessageLanguage } from "../i18n/index.js";
 import { jsonLine } from "../presentation/json.js";
@@ -7,6 +7,7 @@ import type { AppHooks } from "./app-hooks.js";
 import type { CommandOutcome } from "./command-outcome.js";
 import { checkDoctor } from "./doctor.js";
 import { copyEnvironment, loadVarsInto } from "./environment.js";
+import { createConfigFileOperations } from "./config-write.js";
 import { INTERNAL_ERROR } from "./errors.js";
 import { initIn } from "./init-command.js";
 import type { InitPorts } from "./init-core.js";
@@ -159,6 +160,7 @@ export function createSettingsCommands(
   /** `codaryn init --json` as main.ts calls it, without questions (no `ask`). */
   async function createSettings(request: CreateSettingsRequest): Promise<AppCallOutcome<InitOutput>> {
     try {
+      const configFiles = createConfigFileOperations();
       const outcome = await appInitCommand({
         argv: initArguments(request),
         env: copyEnvironment(environment.env, platform),
@@ -179,10 +181,8 @@ export function createSettingsCommands(
           }
         },
         locateInWorkspace: locate,
-        makeDirectory: async (dir) => {
-          await mkdir(dir, { recursive: true });
-        },
-        writeNewFile: (file, text) => writeFile(file, text, { encoding: "utf8", flag: "wx" }),
+        makeDirectory: configFiles.makeDirectory,
+        writeNewFile: configFiles.writeNewFile,
       });
       return jsonOutcome<InitOutput>(outcome, "init");
     } catch {

@@ -146,13 +146,13 @@ test("U334 mkdir failure preserves the original platform error precedence and bl
   assert.equal(await readFile(blocked, "utf8"), "blocking parent\n");
 });
 
-test("U334 failed exclusive write maps to config_write_failed after parent creation", async () => {
+test("U334 failed exclusive write maps to config_write_failed and removes its new empty parent", async () => {
   const base = await tempDir("codaryn-u334-long-name-");
   const parent = path.join(base, "new");
   const file = path.join(parent, "x".repeat(300));
   const app = createCodarynApp(environment(base));
   assert.equal(code(await app.createSettings({ configPath: file, workspace: null })), "config_write_failed");
-  assert.equal((await lstat(parent)).isDirectory(), true);
+  await assert.rejects(lstat(parent), { code: "ENOENT" });
 });
 
 test("U334 concurrent exclusive creation writes once and the losing call refuses", async () => {

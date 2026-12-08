@@ -1,6 +1,6 @@
 # PM 상태
 
-현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. 2026-11-30 PC 재부팅 뒤 D03으로 정지를 유지했고, 2026-12-02 사용자 지시 D04("claude는 오케스트레이터만 활용하고 작업은 codex 만으로 재개해줘")로 재개했다(CP-97). **D04: PM은 배정·판정·통합·기록·교육만 하고 구현·검토·검증·문서 초안은 Codex 작업자에게 배정한다.** 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
+현재 운영자는 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다(CP-87·CP-88). canonical main `pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`가 기준이다. 2026-11-30 PC 재부팅 뒤 D03으로 정지를 유지했고, 2026-12-02 사용자 지시 D04("claude는 오케스트레이터만 활용하고 작업은 codex 만으로 재개해줘")로 재개했다(CP-97). **D04: PM은 배정·판정·통합·기록·교육만 하고 구현·검토·검증·문서 초안은 Codex 작업자에게 배정한다.** 2026-12-08 사용자 지시 D05("claude 세션들만 작업 재개")로 Codex 한도(2026-12-10 16:27 KST까지) 동안은 D04 2·3항 대신 PM이 직접 구현·검토·검증·문서를 하고, 작성자가 아닌 검토가 필요하면 독립 문맥 Claude 하위 에이전트를 쓸 수 있다. 새 Claude 세션은 띄우지 않고 Codex 작업자에는 보내지 않는다. 그 뒤 방식은 지휘관이 알린다(CP-104). 작업자는 Codex 넷이다: codex-worker(`w3:pJ`, 이전 PM, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`), codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). 인수와 감시기 전환은 [D01 인계](operations/pm-handoff-2026-11-28.md)의 인수 기록을 따른다. 11월 27일의 Codex PM 위임은 이력이다.
 
 PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로 codex-review(w3:p3)가 PM과 통합을 회수했다. 아래 임시 위임 기록과 active 조건은 Claude 임시 PM에게 적용되며, 회수 후 Codex의 원래 관리 권한을 중단시키지 않는다. 작업별 상세는 [개발 진행 현황](progress.md), 배분과 PM 결정은 [단계 1a 작업 배분](work-orders/phase-1a-assignments.md)에 둔다.
 
@@ -39,6 +39,15 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
+
+## 진행 요약 (CP-104, 2026-12-08) — D05로 Claude 세션만 재개, 감시기 보류 표시·저장 실패 처리 v5 배치
+
+- **지시 D05:** 총괄 지휘관이 사용자 지시 "claude 세션들만 작업 재개"를 전했다(기록 `D:/project/Maestryn/directives/D05-2026-12-08-claude-sessions-resume.md`). Codex 한도(2026-12-10 16:27 KST) 동안 D04 2·3항 대신 PM이 직접 구현·검토·검증·문서를 하고, 작성자가 아닌 검토는 독립 문맥 Claude 하위 에이전트를 쓸 수 있다. 새 Claude 세션은 없고 Codex 작업자에는 보내지 않는다. 사용자 결정 대기 항목은 그대로 대기다. `pm-control.json`의 `operating_directive`에 D05를 더했다. 알림 줄 `RESUME`을 남겼다.
+- **중복 방지:** 한도 전에 전달된 `watch-hold-reason-codex3-02`는 해제 뒤 실행될 수 있어 취소했다. 과제 파일을 취소 안내로 바꿔(전송 메시지의 SHA와 달라져 늦은 실행도 해시 확인에서 멈춤) 원문은 `held-codex-limit-20261206/watch-hold-reason-codex3-02.task.md`(`7c4a4ba2…`)에 보존했다. 같은 과제를 -03으로 다시 배정하지 않는다.
+- **구현(PM, D05):** worker-3의 검토된 후보(`2e63a2b4…`·`4e70731d…`)를 PM 폴더 `continuous-20261127/candidate-wh-d2/base-02/`에 보존하고 WH-D2·D1a·D1b를 넣었다. `state.json` rename은 `EPERM`·`EACCES`·`EBUSY`에서 50·100·200·400·800ms로 다시 시도하고(합계 1.55초, 시도마다 경로 재확인) 그래도 실패하면 그 저장만 건너뛰어 stderr에 코드·관측 번호·시각 한 줄을 남긴다. 루프는 `runLoop`로 나눠 멈춤·회수·`stop`에서만 끝나고 그 상태의 저장이 실패해도 끝난다. 멈춤·회수 확인(`ending`)을 진단 PM 조회보다 먼저 하고, 그 확인이 실패하면 조회 없이 `OBSERVATION_ERROR`로 둔다. `NOTIFIED`는 연속 실패 수를 0으로 되돌린다. 새 시험을 먼저 더해 고치기 전 59건 중 9건 실패(새 시험만), 고친 뒤 59/59. 변경은 감시기 +38/−13, 시험 +46(`change-02.patch` `169ec3d5…`).
+- **검토:** 독립 문맥 Claude 하위 에이전트(보안·개인정보 검토자 주)가 사본에서 검토했다(`continuous-20261127/review-wh-d2/report.md`). High·Medium 0, Low 6이다. PM은 L1(루프 기본 대기·빈 상태·`throw null` 방어), L2(재시도마다 경로 확인), L5(시험 조이기)를 보완했다. L3(종료 확인 실패 때 조회 생략·실패 수 유지)은 권한을 확인하지 못하면 Herdr를 부르지 않는 쪽으로 수용했다. L4(`main()` 배선 시험 없음)는 실제 `state.json` 관측으로 확인하기로 수용했다. L6(저장 실패가 이어지는 동안의 알림)은 결정대로다. 보완분 재확인에서 세 항목이 닫혔고 새 발견은 없었다. 실제로 다른 프로세스가 `state.json`을 연 상태에서도 rename EPERM 5번 뒤 1.6초 안에 저장됐다.
+- **배치:** `stop.json`으로 임시 v4(PID 46732)가 `STOP_REQUESTED`(관측 5,040)로 끝났다(`finished.json` token 일치, 프로세스 없음). 실행 폴더는 `watch-v4-interim-20261206/`, 이전 소스는 `archive-v4-40252b81/`에 보존했다. 사본을 배치해 자체 시험 59/59(`selftest-wh-d2.log`) 뒤 `start-watch.mjs`로 v5를 띄웠다. PID 31200, `scriptSHA` `602c61a4…`, `WAITING_FOR_WORK`, `hold_reason` `null`, `pm_misses` 0, 작업자 신원 4/4, stderr 0바이트다. 알림 줄 `WATCHER_REPLACE`에 `hold_reason`을 적었다(지휘관이 fleet.toml에 hold_key 추가). 감시 절차 문서에 보류 표시·저장 실패 처리를 반영했다. 장기 운영과 실제 EPERM 상황의 복구는 아직 관측하지 않았다.
+- **남은 일:** 사용자 결정 대기 목록은 CP-101과 같다. 실제 API는 실행하지 않았다.
 
 ## 진행 요약 (CP-103, 2026-12-06) — 감시기 전송 보류 표시 검토, 감시기 정지와 임시 재기동, Codex 주간 한도로 배정 정지
 

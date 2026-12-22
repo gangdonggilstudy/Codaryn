@@ -105,7 +105,7 @@ Remove-Item Env:ANTHROPIC_API_KEY, Env:OPENAI_API_KEY -ErrorAction SilentlyConti
 | M-4.3 | 두 볼륨 사이 이동 | 없음 | 두 번째 볼륨 | 설계 조사 5.4 |
 | M-4.4 | 심볼릭 링크 | 없음 | 개발자 모드 또는 관리자 | R-78, R-82 |
 | M-4.5 | OneDrive 자리표시 파일, 매핑한 네트워크 드라이브(참고) | 없음 | OneDrive 또는 공유 폴더 | R-78 |
-| M-4.6 | GUI에서 잠금 파일을 다른 프로그램이 쥐었을 때(잠깐·오래) | 없음 | Windows | U-176, U-194, 보고 smoke-flake |
+| M-4.6 | GUI에서 잠금 파일을 다른 프로그램이 쥐었을 때(잠깐·오래) | 없음 | Windows | U-176, U-194, U-220, U-226, 보고 smoke-flake |
 | M-5.1 | macOS·Linux의 빌드와 자동 시험 | 없음 | 그 OS의 기계 | 설계 9절 |
 | M-5.2 | macOS·Linux의 기본 설정 위치와 `init` | 없음 | 위와 같음 | N-1 |
 | M-5.3 | macOS·Linux의 키 없는 체험 | 없음 | 위와 같음 | 사용 안내 3·18절 |
@@ -1705,8 +1705,8 @@ node dist/src/cli/main.js doctor --workspace "<그 폴더>"
 - CLI는 `tests/integration/n13-lock-release.test.ts`가 확인한다(U-194, U-220).
   - 잠깐 쥐면 `done`이다.
   - 오래 쥐면 실행 기록은 완전하고(`result.json`은 `done`), CLI는 실행 자신의 결과로 끝난다(`done`, 종료 0). U-220 전에는 `internal_error`(종료 70)였다. 결과를 쓴 뒤 잠금을 풀고, 끝내 못 풀면 결과와 종료 코드는 그대로 두고 알리기만 한다(`src/app/assembly.ts:199-208`, `src/app/run-life.ts:278-281`).
-  - 사람용 끝 요약에는 다음 명령 안내 바로 앞에 `lock.release_failed` 줄이 나온다. "작업 공간 잠금을 풀지 못했습니다. Codaryn을 모두 닫으면 다음 실행이 정리합니다. 그 전에 실행이 거부되면 codaryn doctor로 확인하세요."
-  - 그 잠금은 끝난 CLI의 pid라 죽은 잠금이 되고(`doctor`: "끝난 프로세스가 남긴 잠금이 있습니다. 다음 실행이 회수합니다"), 다음 실행이 거둔다.
+  - 사람용 끝 요약에는 다음 명령 안내 바로 앞에 `lock.release_failed` 줄이 나온다(글·위치는 코드 기준이다. n13은 en 글이 stderr에 있는지만 본다). ko: "작업 공간 잠금을 풀지 못했습니다. Codaryn을 모두 닫으면 다음 실행이 정리합니다. 그 전에 실행이 거부되면 codaryn doctor로 확인하세요." en: "The workspace lock could not be released. The next run clears it once Codaryn has closed; if a run is refused before then, run codaryn doctor."(`src/i18n/ko.ts:553`, `src/i18n/en.ts:554`, 위치 `src/cli/human/output-summary.ts:236–241`)
+  - 그 잠금은 끝난 CLI의 pid라 죽은 잠금이 되고(`doctor` ko: "끝난 프로세스가 남긴 잠금이 있습니다. 다음 실행이 회수합니다", en: "a lock left by a process that has ended; the next run reclaims it", `src/i18n/en.ts:547`, 글은 코드 기준), 다음 실행이 거둔다.
 - GUI는 다르다. 엔진 호스트가 앱이 켜진 동안 살아 있다. 그래서 남은 잠금이 살아 있는 잠금으로 판정되어, 앱을 다시 띄울 때까지 다음 시작이 막힐 것이다(U-176, 코드 기준).
 - 연기 시험은 이것을 강제로만 재현했다(보고 smoke-flake). 실제 백신·색인기가 이렇게 여는지는 이 환경에서 만들 수 없다.
 
@@ -1730,21 +1730,25 @@ $f.Close(); "놓았습니다."
 ```
 
 **순서**
-1. `$hold = 100`으로 스크립트를 돌린다. GUI에서 `$gdemo\task.json`을 task 파일로 실행한다. "놓았습니다."가 나오면 결과를 본다. 새 작업을 하나 더 실행한다.
-2. `$hold = 5000`으로 다시 돌리고 같은 실행을 한다. 끝에 보이는 것을 적는다. 그 뒤 새 작업을 실행해 본다.
-3. 앱을 닫고 다시 띄운 뒤 새 작업을 실행한다.
+1. `$hold = 100`으로 스크립트를 돌린다. GUI에서 `$gdemo\task.json`을 task 파일로 실행한다. "놓았습니다."가 나오면 결과를 본다. 같은 `$gdemo\task.json`을 task 파일로 한 번 더 실행한다.
+2. `$hold = 5000`으로 다시 돌리고 같은 실행을 한다. 끝에 보이는 것을 적는다. 그 뒤 `$gdemo\task.json`을 task 파일로 다시 실행해 본다.
+3. 앱을 닫고 다시 띄운 뒤 `$gdemo\task.json`을 task 파일로 다시 실행한다.
+- 다시 실행할 때 목표만 넣는 새 작업(간편 형식)은 쓰지 않는다. 키 없는 점검에서는 제공자 설정 확인(`src/app/run-life.ts:180–186`)이 잠금(`:223`의 `io.assemble`, `src/app/assembly.ts:124`)보다 앞이라 `provider_not_configured`로 먼저 멈춘다. 그러면 `workspace_locked`도 다음 실행의 시작도 볼 수 없다.
 
-**기대 결과**(1은 시험 기준, 2·3은 코드 기준)
-- 1: 실행이 정상으로 끝나고, 다음 실행도 시작된다. `.codaryn\lock.json`은 남지 않는다.
+**기대 결과**(1은 시험 기준. 2·3은 코드 기준이고, 2의 결과 유지와 경고 줄은 `tests/unit/app/u193-lock-left.test.ts`(앱 계층)와 `gui/tests/unit/u226-run-plan-apply.test.ts`(화면)도 본다)
+- GUI 글의 언어는 `CODARYN_LANG`, 설정 파일의 `language`, OS 순서로 정해진다(`gui/src/engine-host/main.ts:195–196`). 아래는 ko 글이고, en 창이면 함께 적은 en 글이 보인다.
+- 1: 실행이 정상으로 끝나고, task 파일로 다시 한 실행도 시작된다. `.codaryn\lock.json`은 남지 않는다.
 - 2
-  - 실행이 바꾼 파일과 기록은 남고, 결과는 실행 자신의 것(체험 예시면 `done`)이다. 결과 아래에 경고 줄 "실행이 끝난 뒤 작업 공간 잠금을 풀지 못했습니다. Codaryn을 모두 닫으면 다음 실행이 정리합니다. 그 전에 실행이 거부되면 점검 화면에서 확인하세요."(`run.lockLeft`, U-226)가 보일 것이다(`gui/src/renderer/run/run-screen.ts:219-220`, 시험 `gui/tests/unit/u226-run-plan-apply.test.ts:401-403`).
-  - 그 뒤 시작은 "다른 실행이나 되돌리기가 작업 공간을 쓰는 중입니다"(`workspace_locked`)로 막힐 것이다. `lock.json`의 pid는 엔진 호스트의 것이다.
-- 3: 다시 띄운 뒤에는 남은 잠금이 죽은 잠금이 되어 다음 실행이 거두고 시작된다.
+  - 실행이 바꾼 파일과 기록은 남고, 결과는 실행 자신의 것(체험 예시면 `done`)이다. 결과 아래에 경고 줄 "실행이 끝난 뒤 작업 공간 잠금을 풀지 못했습니다. Codaryn을 모두 닫으면 다음 실행이 정리합니다. 그 전에 실행이 거부되면 점검 화면에서 확인하세요."(`run.lockLeft`, U-226)가 보일 것이다(`gui/src/renderer/run/run-screen.ts:219-220`, 시험 `gui/tests/unit/u226-run-plan-apply.test.ts:401-403`). en: "The workspace lock could not be released after the run. The next run clears it once Codaryn has closed; if a run is refused before then, look at the Checks screen."(`gui/src/renderer/i18n/en.ts:490`)
+  - 이 경고 줄은 `role=alert`·`class=error`로 그려져 오류 줄처럼 보인다(`run-screen.ts:220`). 모양이 아니라 글로 판정한다.
+  - 그 뒤 task 파일로 다시 실행하면 "다른 실행이나 되돌리기가 작업 공간을 쓰는 중입니다. 끝난 뒤에 다시 하세요."(`workspace_locked`, en: "Another run or revert is using the workspace. Try again after it ends.")로 막힐 것이다. `lock.json`의 pid는 엔진 호스트의 것이다.
+- 3: 다시 띄운 뒤에는 남은 잠금이 죽은 잠금이 되어, task 파일로 다시 한 실행이 거두고 시작된다.
 - 2에서 결과와 함께 위 경고 줄이 보이는지, 아니면 내부 오류로 보이는지 적는다. 경고 대신 내부 오류가 보이면 기대와 다르다. CLI는 U-220부터 `done`과 `lock.release_failed` 줄로 말한다.
 
 **다르면 볼 곳**
 - `src/store/lock.ts`(`releaseLock`, `RELEASE_RETRY_DELAYS_MS`)
-- `src/app/assembly.ts`(결과를 쓴 뒤 풀기, 못 풀면 `lockLeft`), `src/app/run-life.ts`(CLI가 결과·종료 코드를 지키고 알림), `src/app/assemble.ts`(`onLockLeft`, 다시 풀지 않음)
+- `src/app/assembly.ts`(결과를 쓴 뒤 풀기, 못 풀면 `lockLeft`), `src/app/run-life.ts`(결과·종료 코드를 지키고 알림. CLI와 GUI가 함께 쓴다), `src/app/assemble.ts`(`onLockLeft`, 다시 풀지 않음)
+- GUI 경로: `src/app/app.ts:236–242`(`lockLeft`를 실행 결과에 싣는다), `gui/src/engine-host/runs.ts:133–134`(화면으로 넘긴다), `gui/src/renderer/run/run-screen.ts:219–220`(`run.lockLeft` 줄)
 - 보고 `report-smoke-flake.md`
 
 **관련**: U-176, U-178, U-194, U-220, U-226

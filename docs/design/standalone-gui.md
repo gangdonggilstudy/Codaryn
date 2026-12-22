@@ -155,12 +155,12 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 ### 3.3 파일 트리
 
-- 내용은 앱 계층의 작업 공간 목록 함수가 내준다(5절 "작업 공간 목록", 계약 추가 필요). GUI가 디렉터리를 직접 읽지 않는다. 함수가 지킬 것[가정]
+- 내용은 앱 계층의 작업 공간 목록 함수가 내준다(5절 "작업 공간 목록", 계약 `listWorkspaceDir`). GUI가 디렉터리를 직접 읽지 않는다. 함수가 지킬 것[가정]
   - U-103(G-list): 그 함수는 앱 계층의 `listWorkspaceDir`(U-89, [어댑터 계약](adapter-contract.md) 5.12)다. 엔진 호스트는 디렉터리를 직접 읽지 않고(GU-2의 임시 목록은 없앴다) 그 결과를 필드마다 확인해 넘긴다(`gui/src/engine-host/tree.ts`). 형식은 연 작업 공간과 설정 파일의 기본값(프로필·작업 종류 없음)이다. 그래서 가림과 보호 표시는 프로필 없는 간편 실행의 것이다. 이름은 제어 문자, 키 모양, 지금 설정된 모든 키 값, 설정에 등록한 가릴 값(`secretEnv`)으로 가린다. 가린 항목은 실제 이름 없이(`name: null`) 오므로 메인도 그 이름을 갖지 않는다. 설정 파일을 읽을 수 없으면(이름 붙인 설정 파일이 없음 등) 트리도 그 코드로 알린다.
   - 작업 공간 규칙(`src/workspace`)으로 경로를 해석한다. 링크와 정션은 따라가지 않고 "링크"로 표시만 한다.
   - 루트의 `.codaryn`은 펼치지 않는다. "Codaryn 기록(열지 않음)"으로 보인다.
   - 이름은 표시용으로 가린다: 제어 문자 정리, 키 모양 가림, 현재 등록한 가릴 값 가림(DR-7과 같은 "현재 등록한 값" 기준, AC-D14). 가린 이름의 항목은 펼치거나 고를 수 없다(경로를 되찾을 수 없다).
-  - 디렉터리마다 나눠 읽는다(한 번에 최대 500개, 다음 쪽 토큰). 상한은 `inspect_files`(G-C)와 같은 수준이다.
+  - 디렉터리마다 나눠 읽는다(한 번에 최대 500개, 다음 쪽 위치 `nextOffset`). 상한은 `inspect_files`(G-C)와 같은 수준이다.
 - 항목은 메인이 발급한 **항목 id**로만 가리킨다(6.5). 화면은 상대 경로를 보내지 않는다.
 - 표시
   - 디렉터리 먼저, 이름순(지역 정렬).
@@ -194,7 +194,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 - 파일마다 보이는 것
   - `created`: "실행 전" 쪽이 비고 "이 실행이 만든 파일"을 쓴다.
   - `state`: `as_run_left` "실행이 남긴 그대로", `changed_since_run` "실행 뒤에 바뀜", `missing` "지금 없음", `unknown` "읽을 수 없음".
-  - `unavailable`이면 글 대신 이유만 보인다: `masked_path`(경로가 가려져 파일을 찾을 수 없음), `snapshot_missing`, `not_text`, `too_large`, `mask_failed`. 원문 비교는 어떤 경우에도 없다.
+  - `unavailable`이면 글 대신 이유만 보인다: `masked_path`(경로가 가려져 파일을 찾을 수 없음), `snapshot_missing`, `not_text`, `too_large`, `unreadable`, `mask_failed`, `masking_unverified`. 원문 비교는 어떤 경우에도 없다.
   - 적용 실행(이동·폐기)은 내용 비교 대신 "어디서 어디로", "보관함으로" 목록을 보인다. 그 목록은 적용 결과(`run-applied`)와 보고서의 동작 탭에 있다. 적용 실행은 변경 화면을 열지 않는다(결과와 실행 목록의 "변경 보기"는 쓰기가 있는 실행에만 있다). 그래서 `changes`의 `applyRun`은 쓰지 않는다(U-61에서 확인).
 - 비교 계산
   - 줄 단위 비교를 GUI가 한다. 입력은 이미 가린 두 글이다. 새 의존성 없이 순수 함수로 만든다(7절, 8절 `gui/src/renderer/diff`). 크기 상한은 앱 계층의 `MAX_READ_BYTES`를 넘지 않는다.
@@ -329,7 +329,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 ### 3.8 실행 목록과 되돌리기 미리보기
 
-- 내용: 앱 계층의 실행 목록(DR-14, w3:pA 진행 중). 열: 시작 시각(지역 시간), 종류(실행·적용), 상태 낱말, 바뀐 파일 수, 작업 id(가림본).
+- 내용: 앱 계층의 실행 목록(DR-14, `listRuns`). 열: 시작 시각(지역 시간), 종류(실행·적용), 상태 낱말, 바뀐 파일 수, 작업 id(가림본).
   - "손상" 실행(N-23 (b), N-26)은 "손상(기록을 확인할 수 없음)"으로 보이고 보고서·비교·되돌리기 동작이 없다.
   - 기록 변경 표시가 있는 실행(UXM-14, DR-38)은 행에 CLI의 짧은 표시 "기록 변경됨"을 더한다. 그런 행이 있으면 목록 아래에 그 뜻을 한 줄 둔다(CLI `runs.records_changed_note`, U-157·U-163).
   - 되돌리기 기록만 손상된 실행(N-23 (g))은 정상 행에 "되돌리기 기록 손상" 표시를 더한다.
@@ -417,13 +417,13 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 | 키 | 제공자별 키 변수의 있음·없음과 등록 방법. 값은 보이지 않는다 | — |
 | 점검 | `doctor` 항목과 낱말 상태(ok·warn·fail·skipped) | — |
 
-- 읽기와 쓰기는 앱 계층의 설정 함수로 한다(5절 "설정 읽기·변경 제안·적용", 계약 추가 필요). 쓰기 규칙(원자적 쓰기, 형식 검사)은 `models --use`와 한 곳에 둔다. GUI가 설정 파일을 직접 쓰지 않는다.
+- 읽기와 쓰기는 앱 계층의 설정 함수로 한다(5절 "설정 읽기·변경 제안·적용", 계약 `readSettings`·`proposeSettingsChange`·`applySettingsChange`). 쓰기 규칙(원자적 쓰기, 형식 검사)은 `models --use`와 한 곳에 둔다. GUI가 설정 파일을 직접 쓰지 않는다.
 - 변경은 두 단계다: 변경 제안(무엇이 어떻게 바뀌는지, 넓히는 변경인지를 앱 계층이 판정) → 적용(넓히는 변경이면 메인 OS 확인 뒤). 넓히는 변경의 목록은 [UX 설계](ux-design.md) 7절이다.
 - **실행 중에 바꾼 설정·모델은 다음 실행부터 쓰인다**(현재 상태 2026-11-26, main `ec3b7d06`). 실행은 시작할 때 설정 파일(프로필, 작업 종류, 정책, 한도, 가릴 값 이름)과 모델·키·주소를 한 번 읽고, 끝날 때까지 다시 읽지 않는다(`src/app/prepare.ts`, `src/app/run-life.ts`). 새 작업, task 파일 실행, 계획 적용이 모두 같다. 계획 적용은 계획을 만들 때가 아니라 적용을 시작할 때 읽는다.
   - 설정 쓰기(첫 설정, 설정 적용, 모델 고르기)는 실행을 보지 않으므로 실행 중에도 막지 않는다. 한 작업 원칙(GUI-D12)의 `run_active`는 실행 시작, 계획 적용, 되돌리기에만 있다(`gui/src/main/ipc.ts`). 키는 앱을 다시 시작해야 들어온다(아래 "키").
 - **모델 목록**: 실제 API에 접속한다(Y-2). 사람이 "목록 가져오기"를 누를 때만 부른다. 단추 옆에 "<제공자> API에 접속합니다"를 쓴다. 화면을 열 때 자동으로 접속하지 않는다.
 - **제공자 중립**(DR-22): 제공자 이름, 키 변수 이름, 모델 목록은 설정과 앱 계층에서 받는다. 화면 코드에 "Anthropic"이나 `ANTHROPIC_API_KEY`를 고정해 넣지 않는다.
-  - 제공자 표는 계약의 `API_PROVIDERS`에서, 목록을 잇는 제공자는 앱 계층의 `CONNECTED_MODEL_PROVIDERS`(지금 anthropic, openai)에서 온다. 키 없는 체험용 대본 제공자는 CLI에서만 쓴다.
+  - 제공자 표는 계약의 `API_PROVIDERS`에서, 목록을 잇는 제공자는 앱 계층의 `CONNECTED_MODEL_PROVIDERS`(지금 anthropic, openai)에서 온다. 키 없는 체험용 대본 제공자는 task 파일에서만 고른다(`src/app/input/config.ts`). GUI에서도 task 파일로 실행하면 쓰인다(`startTaskRun`).
   - 제공자 바꾸기는 설정 파일의 `provider`를 바꾸는 변경 제안이다. 앱 계층이 넓히기(`provider_changed`)로 판정하므로 메인 OS 확인 뒤에 쓴다(SP-D3, F-3, 14.4).
   - 제공자마다 응답의 최대 길이(`maxOutputTokens`)를 보이고 편집 하나(`outputCap`)로 정한다(U-80). 그 제공자가 읽는 곳에 쓴다: anthropic은 `providers.anthropic`이 없으면 최상위, 아니면 `providers.<이름>.maxOutputTokens`(CLI의 `providerSettingsOf`, 모델을 쓰는 자리와 같다). 없으면 그 제공자로 하는 실행은 아무것도 보내기 전에 `provider_not_configured`로 멈춘다고 그 줄에 쓴다.
   - U-80 전에는 첫 설정(init)이 최상위 값(anthropic의 것)만 쓰고 GUI에 이 편집이 없어, GUI만으로 openai를 고르면 실행이 멈췄다. 앱 계층의 넓히기 판정에는 이 필드가 없어(`src/app/settings-change.ts`) 메인 OS 확인 없이 쓴다.
@@ -464,7 +464,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 - 명령 찾기(Ctrl+Shift+P): 이 절의 동작을 이름으로 찾아 실행한다. 목록은 고정이다(새 작업, task 파일로 실행, 작업 공간 열기, 최근 폴더, 실행 목록, 변경 비교, 되돌리기, 점검, 모델 고르기, 언어 바꾸기, 실행 취소). 모델이 만든 글이나 파일 이름으로 명령을 만들지 않는다.
 - 단축키: 새 작업 Ctrl+N, 작업 공간 열기 Ctrl+O, 실행 Ctrl+Enter, 설정 Ctrl+쉼표, 영역 이동 F6, 새로 고침 F5, 다음·이전 변경 F7·Shift+F7. 취소에는 단일 키를 쓰지 않는다.
-- U-67(구현): 명령 찾기는 창 위의 대화상자다(`renderer/shell/palette.ts`, 콤보 상자와 목록 상자). 위의 고정 목록에 설정과 새로 고침을 더했고, 이름은 창의 문구 표에서 온다. 친 낱말이 모두 들어간 이름만 남긴다. 위·아래로 고르고 Enter로 실행하며(대화상자를 닫은 뒤), Esc로 닫으면 초점이 원래 자리로 돌아간다. 열려 있는 동안 창의 단축키는 쉰다. 지금 쓸 수 없는 명령(진행 중인 실행이 없을 때의 실행 취소)은 "지금은 쓸 수 없음"으로 보이고 실행되지 않는다. 실행 취소는 실행 화면의 확인(기본 "계속 실행")을 거친다. task 파일로 실행은 새 작업 화면의 그 단추를 누른다. Ctrl+N(새 작업)과 Ctrl+쉼표(설정)를 더했다. F5는 트리를 다시 읽고, 양식이 없는 화면(작업 공간, 실행 목록, 점검, 변경, 보고서, 계획, 정리, 설정)만 다시 그린다. 새 작업과 실행 화면은 친 글을 잃지 않게 다시 그리지 않는다. 파일 영역 안의 F5는 트리만 다시 읽는다(U-65).
+- U-67(구현): 명령 찾기는 창 위의 대화상자다(`renderer/shell/palette.ts`, 콤보 상자와 목록 상자). 위의 고정 목록에 설정과 새로 고침을 더했고, 이름은 창의 문구 표에서 온다. 친 낱말이 모두 들어간 이름만 남긴다. 위·아래로 고르고 Enter로 실행하며(대화상자를 닫은 뒤), Esc로 닫으면 초점이 원래 자리로 돌아간다. 열려 있는 동안 창의 단축키는 쉰다. 지금 쓸 수 없는 명령(진행 중인 실행이 없을 때의 실행 취소)은 "지금은 쓸 수 없음"으로 보이고 실행되지 않는다. 실행 취소는 실행 화면의 확인(기본 "계속 실행")을 거친다. task 파일로 실행은 새 작업 화면의 그 단추를 누른다. Ctrl+N(새 작업)과 Ctrl+쉼표(설정)를 더했다. F5는 트리를 다시 읽고, 양식이 없는 화면(작업 공간, 실행 목록, 점검, 변경, 보고서, 계획, 정리, 설정)과 파일 보기만 다시 그린다. 파일 보기는 저장하지 않은 고침이 있으면 먼저 묻는다(U-184). 새 작업과 실행 화면은 친 글을 잃지 않게 다시 그리지 않는다. 파일 영역 안의 F5는 트리만 다시 읽는다(U-65).
 
 ### 3.14 텍스트 보기와 고치기 (DR-71, DR-72)
 
@@ -497,7 +497,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 - **단위**: 앱 계층 읽기·쓰기(U-172, p5a-adapter) → GUI 읽기 전용 보기 → GUI 편집·저장. 각 단위는 보안 검토를 거친다.
 - **앱 계층**(U-172, 어댑터 계약 5.15)
   - `readWorkspaceText({ settings, path })`: `opened`이면 가린 글(BOM 없음, LF), `masked`, `protected`, `lineEnding`, `bom`, `digest`, `bytes`, `editable`, `readOnlyReasons`. 열지 않으면 `not_found`·`not_file`·`refused`·`too_large`·`not_text`·`unreadable`·`mask_failed`만이고 글이 없다. 읽기는 잠그지 않는다.
-  - `writeWorkspaceText({ settings, path, text, baseDigest })`: 창의 글(LF, BOM 없음)을 받아 잠금 아래에서 다시 판정하고, 줄 끝·BOM을 되돌려 원자적으로 쓴다. 결과는 `written`·`unchanged`(새 `digest`) 또는 `conflict`·`workspace_locked`·`not_editable`(`readOnlyReasons`)·`text_refused`(`textProblems`: `masked`·`control_characters`·`too_large`)·`write_failed`·열지 못한 상태. `lockLeft`도 알린다.
+  - `writeWorkspaceText({ settings, path, text, baseDigest })`: 창의 글(LF, BOM 없음)을 받아 잠금 아래에서 다시 판정하고, 줄 끝·BOM을 되돌려 원자적으로 쓴다. 결과는 `written`·`unchanged`(새 `digest`) 또는 `conflict`·`workspace_locked`·`not_editable`(`readOnlyReasons`)·`text_refused`(`textProblems`: `masked`·`control_characters`·`too_large`)·`path_changed`(쓰는 동안 경로의 폴더가 바뀜)·`write_failed`·열지 못한 상태. `lockLeft`도 알린다.
   - 경로 규칙은 `listWorkspaceDir`(5.12)와 같다: `Workspace.resolve`, 조각마다 `lstat`(링크 거부), 상태 디렉터리 거부, 보호는 정책의 판정.
   - 설정 형식은 트리와 같은 "트리 형식"(U-89: 설정 파일 기본값의 실효 정책)이다. 그래서 트리의 `[보호]`와 보기의 보호가 같다.
 - **화면(읽기 전용 보기, U-174에서 구현)**
@@ -599,7 +599,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
   - 엔진이 Node 26 이상에서 돈다(DR-26).
   - 엔진의 긴 동기 작업(가림, 해시)이 창 처리를 멈추지 않는다.
   - 엔진이 비정상 종료해도 창이 남아 안내한다.
-  - 엔진 코드와 키 변수(지금은 `ANTHROPIC_API_KEY`)를 쓰는 곳이 한 프로세스에 모인다. 메인도 OS 환경을 물려받지만 키를 읽지 않는다(4.3).
+  - 엔진 코드와 제공자별 키 변수(계약 `API_PROVIDERS`의 `keyEnv`, 지금 `ANTHROPIC_API_KEY`·`OPENAI_API_KEY`)를 쓰는 곳이 한 프로세스에 모인다. 메인도 OS 환경을 물려받지만 키를 읽지 않는다(4.3).
   - Electron 실행 파일을 Node로 쓰는 기능(RunAsNode)을 켜지 않아도 된다(6.7).
 - [결정] DR-8: 듣는 소켓이 없고, 앱이 끝나면 엔진 호스트도 끝난다(4.4). 허용된 명령이 띄운 분리된 자손은 알려진 한계다(DR-11, T-2).
 - Electron이 Node 26 이상을 내장한 안정판을 내면 내장 방식으로 바꿀지 다시 본다(DR-26). 통로의 메시지 형식(`gui/src/shared/protocol.ts`)은 전송과 나눠 두어 그때도 쓸 수 있다.
@@ -719,7 +719,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 ## 6. 보안 설정
 
-담당 관점: 보안·개인정보 검토자(보조). 설정 이름은 Electron 문서로 확인하지 않았다. 모두 [추정]이고 E-3, E-4로 확인한다. 의도는 [설계]다.
+담당 관점: 보안·개인정보 검토자(보조). 설정 이름은 처음에 Electron 문서로 확인하지 않아 [추정]으로 적었다. 그 뒤 이름은 `electron.d.ts`(45.3.1)로, 동작은 연기 시험과 실행으로 확인했다(13.2의 E-3, E-4). 아래에 남은 [추정] 표시는 그 확인 전의 것이다. 의도는 [설계]다.
 
 ### 6.1 그대로 지킬 기존 규칙
 
@@ -751,7 +751,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 - 화면은 사용자 정의 프로토콜 `app://codaryn/`에서만 불러온다[설계, GUI-D16].
   - `protocol.registerSchemesAsPrivileged`(standard, secure)와 `protocol.handle`로 등록한다[추정].
-  - 처리기는 빌드한 화면 파일과 화면이 쓰는 공용 모듈(문구 카탈로그·계약 상수, 11절)만 내준다. 허용 디렉터리 목록 밖, `..`, 절대 경로, 링크는 거부한다.
+  - 처리기는 빌드한 화면 디렉터리(`gui/build/src/renderer`) 아래의 `.html`·`.js`·`.css`만 내준다(`gui/src/main/protocol.ts`, `gui/src/main/app-url.ts`). 공용 모듈은 내주지 않는다. 화면이 그 디렉터리 밖의 값을 import하면 빌드가 멈춘다(`gui/scripts/build/build.mjs`). 디렉터리 밖, `..`, 절대 경로, 실제 경로가 디렉터리 밖인 링크는 거부한다.
   - HTML 응답에 CSP 헤더를 붙인다: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. HTML에도 같은 `meta`를 둔다.
   - `file://`로 화면을 열지 않는다. 그래서 파일 프로토콜에 추가 권한을 주는 기능을 끈다(6.7).
 - 요청 막기: 세션의 요청 처리기(`webRequest.onBeforeRequest`)가 `app://codaryn/` 밖의 모든 요청(`http`, `https`, `ws`, `wss`, `file`, `data`의 문서 등)을 취소한다[추정].
@@ -796,7 +796,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
   - [결정] 처리기의 자리(현재 상태 2026-11-26, main `05cbedf0`; IR-26 G). 보낸 쪽 검사와 41채널 등록은 `gui/src/main/ipc.ts`의 `ipcMain.handle` 래퍼 하나가 한다. 그때의 상태(언어, 실행 시작, 되돌리기 예약, 텍스트 파일)를 쓰는 처리기와 계획 승인·보고·실행 수명 처리기(17채널)는 `ipc.ts`에 남는다. 나머지 24채널의 본문은 `ipc-workspace.ts`·`ipc-settings.ts`·`ipc-history.ts`의 factory에 있고, 등록문은 원래 순서대로 `ipc.ts`에 있다.
     - factory는 만들 때 아무것도 읽지 않고, `deps`는 처리기를 부를 때 읽는다. 설정을 쓴 뒤의 무효화(`dropTreeIds`)는 `ipc.ts`가 함수로 넘긴다. `deps` 계약·시간 한도·`texts`는 `ipc-context.ts`에 있고 `ipc.ts`가 다시 내보낸다.
     - 분야 모듈은 `ipcMain`, `ipc.ts`, 서로를 import하지 않는다. 지킴 시험 `gui/tests/unit/ipc-main-split.test.ts`가 이것과 등록 순서, 만들 때 무동작, 미리보기 token을 발급하는 곳과 소비하는 곳(되돌리기, `ipc.ts`)이 같은 기록 저장소를 읽음을 고정한다.
-  - 실패하면 엔진을 부르지 않고 `invalid_arguments` 성격의 어댑터 오류를 돌려준다.
+  - 실패하면 엔진을 부르지 않고 `invalid_args` 코드의 거부를 돌려준다.
 - 이벤트는 위 표의 다섯 구독(`onRunEvents`, `onRunDone`, `onWorkspaceOpened`, `onEngineState`, `onTreeReset`)으로만 받는다. preload가 콜백에 넘기는 값은 복사본이다.
 
 ### 6.5 핸들과 토큰
@@ -995,7 +995,7 @@ gui/                          (U-60에서 실제에 맞추고 U-271에서 다시
 
 | 층 | 무엇 | 실행 |
 | --- | --- | --- |
-| 유닛 | `shared`(통로, 인자 검사, 보기, IPC 구조 지킴 `ipc-guards.test.ts`: `shared/` 밖 직접 import 0·의존 방향·같은 보안 문자 집합), `main`의 순수 부분(환경 걸러내기, Node 찾기, 핸들, 앱 URL, 보안 값)과 주 프로세스 IPC 분할 지킴 `ipc-main-split.test.ts`(41채널 등록 순서, 처리기 factory의 만들 때 무동작과 `deps`를 부를 때 읽음, 분야 모듈의 `ipcMain`·`ipc.ts`·서로 import 0, 등록 래퍼 하나), 엔진 호스트(가짜 앱), 실제 Node 26 호스트와 실제 엔진, 가짜 엔진·가짜 호스트의 실패, preload 채널 일치, 화면의 `*.model.ts` | `gui`에서 `npm test`(빌드, lock 검사, `node --test build/tests/unit/**/*.test.js`). Electron 없이 루트 Node 26 |
+| 유닛 | `shared`(통로, 인자 검사, 보기, IPC 구조 지킴 `ipc-guards.test.ts`: `shared/` 밖 직접 import 0·의존 방향·같은 보안 문자 집합), `main`의 순수 부분(환경 걸러내기, Node 찾기, 핸들, 앱 URL, 보안 값)과 주 프로세스 IPC 분할 지킴 `ipc-main-split.test.ts`(41채널 등록 순서, 처리기 factory의 만들 때 무동작과 `deps`를 부를 때 읽음, 분야 모듈의 `ipcMain`·`ipc.ts`·서로 import 0, 등록 래퍼 하나), 엔진 호스트(가짜 앱), 실제 Node 26 호스트와 실제 엔진, 가짜 엔진·가짜 호스트의 실패, preload 채널 일치, 화면의 `*-model.ts`(`run-model.ts`, `tree-model.ts`) | `gui`에서 `npm test`(빌드, lock 검사, `node --test build/tests/unit/**/*.test.js`). Electron 없이 루트 Node 26 |
 | 연기(smoke) | 실제 Electron과 실제 엔진 호스트로 창의 점검 표시, 핸들로 다시 점검, 경로·모르는 핸들 거부, 화면에 Node 객체 없음, 바깥 요청·`file://`·새 창·탐색 막힘, 앱 프로세스의 TCP 대기 소켓과 UDP 끝점 0, 맞춤법 사전 받지 않음 | `npm run test:smoke`: `scripts/build/smoke.mjs`가 키 없는 환경, 없는 설정 파일, 새 Chromium 프로필로 `build/tests/smoke/smoke.js`를 Electron에서 실행하고 판정한다. 제품 진입(`main.ts`)에는 들어가지 않는다 |
 | 계약 | 같은 대본 사례를 CLI와 엔진 호스트로 각각 실행해 `EngineResult`와 기록 사건이 같은지 | Node 기본 러너, 대본 제공자(GU-3 뒤) |
 | 보안 | 6.10 GS-1~GS-17 | 연기 시험(실행기 `scripts/build/smoke.mjs`와 `tests/smoke`, 번호가 적힌 것은 GS-1·3·4·11·15·17)과 Node 유닛 `tests/unit/gsec-*`(U-274, GS-2·7·8·9). 다른 번호는 시험 파일에 번호가 적혀 있지 않다. PM 결정은 연기 시험에 두는 것이었다(8.1). 보강은 구현자가 아닌 세션(G-sec) |
@@ -1023,7 +1023,7 @@ gui/                          (U-60에서 실제에 맞추고 U-271에서 다시
 | 색 | 낱말이 먼저다. 글 대비 4.5:1 이상. OS 고대비(forced-colors)를 따르고 밝은·어두운 테마는 OS 설정을 따른다(U-69: `color-scheme: light dark`로 시스템 색이 따라가고, 비교의 더함·지움 배경, 줄 번호, 테두리, 초점 선, 명령 찾기 그림자에 어두운 값을 둔다. 창 배경은 OS 테마에 맞춰 열 때 깜빡이지 않는다) |
 | 크기 | OS 배율 100~200%와 글꼴 확대에서 잘림이 없다. 경로·실행 id는 줄바꿈하고 복사 단추를 둔다 |
 | 움직임 | 애니메이션은 최소로 하고 OS의 동작 줄이기를 따른다 |
-| 시간 | 권한 확인 대기 시간도 실행 시간 한도에 든다(AC 5.9 의미 6). 남은 시간을 글로 보이고 1분 남았을 때 한 번 알린다 |
+| 시간 | 권한 확인 대기 시간도 실행 시간 한도에 든다(AC 5.9 의미 6). 실행 화면과 상태 표시줄은 지난 시간을 한도와 함께 보인다(`renderer/run/run-model.ts`의 `countValues`). 남은 시간 글과 1분 전 알림은 구현하지 않았다 |
 | 언어 | 화면의 `lang` 속성(ko, en)을 정한다 |
 | 메인 확인 | OS 기본 대화상자라 OS 낭독기 지원을 따른다[추정 E-5] |
 
@@ -1034,10 +1034,10 @@ gui/                          (U-60에서 실제에 맞추고 U-271에서 다시
 - [결정] N-4: 한국어와 영어. 선택은 `CODARYN_LANG` > 설정 `language` > OS 표시 언어다(창에서는 Electron `app.getLocale()`의 언어 부분으로 판단한다, 아래 창의 언어 항목). 오류 코드, JSON 필드, 종료 코드, 명령 이름, 실행 id는 고정한다.
 - [권고] 문구 카탈로그 두 층(GUI-D21). 처음 설계의 "공용 카탈로그에 `gui.` 접두 키"를 이것으로 바꾼다.
   - **공용 문구**(상태 낱말, 이유, 거부, 오류, 조언, 진행 문장, 검증 순번): N-B의 `src/i18n`을 그대로 쓴다. CLI와 같은 뜻을 같은 글로 보인다.
-  - **GUI 전용 문구**(메뉴, 단추, 탭, 화면 제목, 대화상자, 도움말): `gui/src/renderer/i18n/{ko,en}.ts`. 언어 선택 함수와 자리표시자 규칙은 `src/i18n`의 것을 부른다.
+  - **GUI 전용 문구**(메뉴, 단추, 탭, 화면 제목, 대화상자, 도움말): `gui/src/renderer/i18n/{ko,en}.ts`. 언어는 엔진 호스트가 `src/i18n`의 `selectMessageLanguage`로 골라 창에 준다(`gui/src/engine-host/main.ts`). 자리표시자는 창의 `gui/src/renderer/i18n/catalog.ts`가 채운다.
   - 이유: GUI 화면 글이 바뀔 때마다 계약의 메시지 id 목록(`src/contracts`)과 공용 카탈로그(N-B)를 함께 고치지 않아도 된다. 소유가 겹치지 않는다(14절).
-  - [코드] `src/i18n`과 `src/contracts`는 지금 `node:` 모듈을 부르지 않는다(main `86c5f64`, `grep`). 그래서 화면에서 앱 프로토콜로 그대로 불러온다. 바뀌면 메인이 문구 표를 데이터로 보낸다.
-- 메인 확인 대화상자의 문구도 같은 두 층에서 메인이 고른다.
+  - [코드] `src/i18n`과 `src/contracts`는 지금 `node:` 모듈을 부르지 않는다(main `86c5f64`, `grep`). 그래도 화면은 이 둘을 불러오지 않는다. 공용 문구는 엔진 호스트의 `messages`가 데이터로 내고 메인이 창에 넘긴다(`gui/src/main/ipc-context.ts`의 `texts`). 앱 프로토콜은 화면 디렉터리만 내준다(6.3).
+- 메인 확인 대화상자의 문구는 메인 자신의 표(`gui/src/main/dialog-texts.ts`)에서 창의 언어로 고른다. 실행 끝 알림의 상태·까닭 낱말만 공용 문구에서 온다(`gui/src/main/runs.ts`의 `labels`).
 - 창의 언어는 CLI와 같은 순서로 고른다: `CODARYN_LANG` → 설정 파일 `language` → OS 표시 언어 → 영어(U-78). OS 자리의 실제 판단은 Electron `app.getLocale()`의 언어 부분이다(`gui/src/main/app.ts:386`, 엔진 호스트의 `selectMessageLanguage`). ko면 한국어, 다른 언어면 영어이고, 읽지 못하면 영어다. CLI는 같은 자리에 Node `Intl` 기본 로캘을 쓴다. 엔진 호스트가 `messages` 때마다 앱 계층의 설정 읽기로 설정의 언어를 읽는다. 읽지 못하면 OS가 정한다. U-78 전에는 엔진 호스트가 설정의 언어를 넘기지 않아, 설정 화면이 바꾼 언어가 다시 시작해도 쓰이지 않고 OS 언어가 이겼다. (PM 주석 CP-112: 위 순서는 GUI 창 글의 것이다. CLI에서 설정 `language`는 DR-77에 따라 `run`의 글과 실행 계획을 적용하는 `apply`의 실행 글에만 쓰인다. 다른 명령은 `CODARYN_LANG` → OS 로캘 → en.)
 - 언어 바꾸기: 설정 > 일반에서 바꾸면 설정 파일 `language`에 쓴다(CLI와 공유, 앱 계층 설정 함수). `CODARYN_LANG`이 있으면 그것이 이긴다고 표시한다. 바꾸면 창을 다시 그린다(재시작 없음). (PM 주석 CP-112: CLI는 이 값을 `run`의 글과 실행 계획을 적용하는 `apply`의 실행 글에만 쓴다.)
   - U-69(구현): 설정 쓰기가 끝나면 창이 `info`로 언어를 다시 묻는다(엔진 호스트가 `CODARYN_LANG` → 설정 `language` → OS 순으로 고르고, 메인도 대화상자 언어를 그것으로 바꾼다). 달라졌으면 틀, 트리, 화면, 명령 찾기를 새 문구로 다시 짓고 같은 화면을 보인다(`renderer/app.ts`의 `mountUi`). 연 작업 공간, 진행 중인 실행, 엔진 상태, 메인에서 오는 사건 수신은 그대로다. 트리는 다시 읽으므로 펼친 폴더와 실행의 변경 표시는 처음으로 돌아간다. 앞 틀의 문서 단축키 수신은 떼어 낸다.
@@ -1200,7 +1200,7 @@ decisions.md 6절에 따라 공식 문서를 열어 확인하고 링크와 날�
 | [단계별 계획](../roadmap.md) 단계 5 | VS Code 연동을 빼고 독립 GUI 하나. 완료 기준은 12절 |
 | [UX 설계](ux-design.md) | UX-D1(VS Code 먼저)을 DR-20으로 고침. 개발자 경로도 GUI(2절) |
 | [어댑터 계약](adapter-contract.md)(w3:p9) | AC-D7~D9(줄 프로토콜) 중단. 5절의 추가 함수와 타입, 함수 필드를 뺀 계약 타입의 구조적 복제 규칙, 엔진 호스트 종료용 `adapter_*` 코드 이름, DR-21 동의 필드 |
-| [VS Code 확장](vscode-extension.md) | 상태를 "중단(DR-20)"으로. 편의성 요구의 출처로 남긴다. 커밋된 `vscode/src/core`(줄 프로토콜 쪽)는 GUI가 쓰지 않는다. 정리 여부는 GUI 묶음 때 정한다(DR-20) |
+| [VS Code 확장](vscode-extension.md) | 상태를 "중단(DR-20)"으로. 편의성 요구의 출처로 남긴다. `vscode/src/core`(줄 프로토콜 쪽)와 그 시험은 지웠다(DR-66, U-81) |
 | [범용 작업](general-tasks.md)(w3:p9) | 적용 전 점검의 출력 형식, DR-21 동의의 기록 위치, 적용 취소의 끝 상태(R-1 L-7) |
 | N-B `src/i18n`(w3:p5) | 공용 문구는 그대로 쓰고 GUI 전용 문구는 `gui/` 안에 둔다(GUI-D21). 카탈로그가 Node API 없이 순수하게 남아야 한다 |
 | N-C `src/cli/human`(w3:p6) | 진행 문장과 오류 카드 문구를 같은 순수 함수에서 받는다 |

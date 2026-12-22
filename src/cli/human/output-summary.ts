@@ -127,8 +127,10 @@ export function createSummaryOutput(catalog: MessageCatalog, integritySummary: (
       const changes = Array.isArray(result.changes) ? result.changes : [];
       const passed = verifiers.filter((verifier) => verifier.outcome === "pass").length;
       // DR-5: a plan run runs no checks; the task's checks run when the plan is applied. So it says
-      // nothing about checks rather than "none configured" (N-D 5th round).
-      if (pair?.reason !== "plan_pending") {
+      // nothing about checks rather than "none configured" (N-D 5th round). U-295 (PM, option A): a
+      // cancelled run stopped before its checks or during them, so it says nothing about them either;
+      // its result still holds any it has.
+      if (pair?.reason !== "plan_pending" && pair?.status !== "cancelled") {
         out.push(
           verifiers.length === 0
             ? catalog.format("summary.no_verifiers")

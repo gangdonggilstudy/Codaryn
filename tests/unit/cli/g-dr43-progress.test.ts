@@ -2,8 +2,9 @@
  * DR-43 (b), review R-31 L-1: the run's start says what the workflow's rules left out of the given
  * policy (run_started.policyNarrowings, DR-41). doctor and the record said it; the progress lines
  * did not. withProgress (the CLI's) now writes several lines for one record, and the English
- * progress lines draw one per narrowing under the start line. The human renderer's lines
- * (src/cli/human/output.ts, the output owner's) come with its own change: todo here.
+ * progress lines draw one per narrowing under the start line. The human renderer
+ * (src/cli/human/output.ts, the output owner's) now draws the narrowings at the start too, so the
+ * real CLI case below, todo until that change, runs as an ordinary test.
  * Real engine, store and tools for the process case; scripted model; nothing is sent.
  */
 

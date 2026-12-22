@@ -4,7 +4,8 @@
  * person's stderr shows only the generic fix. The built CLI runs as a process; nothing is sent.
  *
  * The CLI sets `hint: "quick_form_needs_task"` (contract 2045058); the human renderer adds the line
- * (N-C) from the texts `error.hint.*` (N-B). Until both are in, the stderr case is `todo`.
+ * (N-C) from the texts `error.hint.*` (N-B). Both are in now, so the stderr case, `todo` until
+ * then, runs as an ordinary test.
  */
 
 import assert from "node:assert/strict";

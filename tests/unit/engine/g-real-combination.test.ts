@@ -370,7 +370,6 @@ describe("plan run and apply run with the real parts", () => {
 
   test(
     "DR-28: the real propose_plan hands every action to the store with its shown form",
-    { todo: "G-C: propose_plan builds shown with the run's gateway (PlanRecorder.savePlan, DR-28)" },
     async () => {
       const s = await space();
       try {

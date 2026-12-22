@@ -4,8 +4,9 @@
  * --config or CODARYN_CONFIG reads "the config file at the default location --config is valid"
  * (both languages). The text must follow the source.
  *
- * The cases for --config and CODARYN_CONFIG are todo: the contract has no message id for a config
- * file given by an option or a variable (requested of the contract owner, after the third bundle).
+ * The cases for --config and CODARYN_CONFIG were todo until the contract had a message id for a
+ * config file given by an option or a variable. It has one now (doctor.config_file.valid_given,
+ * N-A 32.3), so they run as ordinary tests.
  * Real files and the real catalogs; nothing is sent.
  */
 

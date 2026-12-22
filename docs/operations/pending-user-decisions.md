@@ -163,7 +163,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 **결정 뒤 크기와 검증:** 설계 보고의 어림으로 단위 2는 400~700줄, 단위 3은 200~350줄이다. 자동 시험은 합성 I/O로 순서와 단계별 실패를 확인한다. 프로세스 강제 종료 뒤 다시 열기와 실제 장치 검증은 별도 허가 뒤 전용 볼륨에서 한다. POSIX는 한 번도 실행하지 않았으므로 지원 목록에 넣으면 그 OS의 실기 시험이 필요하다.
 
-참고 사실: `docs/privacy.md:252`의 "파일을 명시적으로 동기화하는 곳은 작업 공간 파일 쓰기뿐이다"는 단위 1이 원문·색인을 sync하게 된 뒤로 맞지 않는다. 이 문장 갱신은 단위 3의 문서 범위와 겹친다.
+참고 사실: 기준판 `1cf85e58`의 `docs/privacy.md:252` "파일을 명시적으로 동기화하는 곳은 작업 공간 파일 쓰기뿐이다"는 단위 1이 원문·색인을 sync하게 된 뒤로 맞지 않았다. 이 문장은 `21588848`에서 원문·색인 sync를 적도록 고쳐졌다(main `98ec25a9`, 위 "이 결정에 따라 함께 바뀌는 문서 줄"). 같은 줄의 보장 문구 갱신은 단위 3의 문서 범위다.
 
 ## 5. doctor를 준비 점검 공용 판정으로 옮기기
 
@@ -171,7 +171,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** doctor를 공용 판정으로 연결할지. 연결한다면 시험판·불명 버전의 새 결과와 새 문구 id를 승인할지, 옛 상수 `REQUIRED_NODE_MAJOR`를 유지할지, GUI 꾸러미의 루트 manifest에 `engines.node`를 넣을지.
 - **왜 사용자 결정인가:** "`doctor`를 공용 판정으로 옮기는 일(시험판·불명의 고정 출력 변화)은 뒤 결정이다"(`docs/pm-status.md:113`). 공개 `DoctorOutput`과 GUI 꾸러미 형식에 닿는다.
 - **근거:** PM 결정 RC-D2 `docs/design/readiness-check.md:108` "`doctor` 공용 판정 연결은 후속 결정이다.", 영향 `:74`, 후속 범위 `:114`.
-- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:641`(doctor 출력 예의 Node.js 판정 줄, 지금 안정판 `ok`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:641`(doctor 출력 예의 Node.js 판정 줄, 지금 안정판 `ok`. 안정판이라 어느 선택지에서도 그대로).
 - **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 5번](pending-user-decisions-wording.md#item-5)에 있다(후보일 뿐이다).
 
 **지금 doctor 문장**
@@ -304,7 +304,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **PM 결정 IR4-D2(`docs/pm-status.md:142`, CP-95):** 방향은 설계의 선택지 가(자기 프로세스의 OS 생성 시각을 다른 PID와 같은 방법으로 조회해 별도 필드에 기록, 옛 형식 잠금은 PID 생존만으로 판단)이고 구현은 보류한다. 까닭: "실제 거짓 회수가 관측되지 않았고(11-12 측정 차이 −14.6ms), 잠금 형식과 관측 값이 바뀌며, Codex 사용량이 낮기 때문이다." 셋째 까닭에 관해서는, 그 뒤 사용자 지시 D07이 "한도 여유 충분하니 작업자 다 돌려"라고 했다(`docs/pm-status.md:51`, CP-106). 이 변화가 IR4-D2에 주는 영향을 PM이 다시 판단한 기록은 없다.
 - **정할 것:** 보류를 풀고 구현할지(잠금 기록 형식과 관측 값 변경을 받아들일지), 실제 Windows 측정을 승인할지. 기록은 이 항목을 "보류"로 분류했고(`docs/pm-status.md:54`), 사용자 승인을 명시한 것은 실기 측정이다(설계 보고는 실기 측정을 별도 사용자 승인 뒤에만 한다고 적었다).
 - **근거:** 설계 보고 `39d4cc0a…54bca1`와 그 질문(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir4-1-start-time-design-codex3-01/`), 검토(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir4-lock-time-review-codex4-01/report.md`).
-- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1135–1136`(잠금 판정 순서). Windows의 시작 시각 원천(PowerShell 조회, `src/store/lock.ts:228–233`)과, 조회에 실패하면 아직 쥔 것으로 보는 처리(`:461`)를 적지 않는다.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1135–1136`(잠금 판정 순서). Windows의 시작 시각 원천(PowerShell 조회, `src/store/lock.ts:228–233`)과, 조회에 실패하면 아직 쥔 것으로 보는 처리(`:461`)를 적지 않는다. 나·다에서는 Windows의 새 필드와 옛 형식 잠금의 PID 판정(아래 "바뀌는 기록 형식과 공개 동작")에 따라 `docs/usage.md:1444`(잠금 판정), `:1504`(잠금 파일의 시작 시각 필드), `:1511`(시작 시각이 있는 잠금을 회수하는 행)도 바뀐다[설계 요약으로 추론].
 
 **바뀌는 기록 형식과 공개 동작(방향 가, 설계 보고의 요약)**
 
@@ -399,7 +399,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 아래 두 문구 id의 글을 바꿀지.
 - **왜 사용자 결정인가:** 고정 사람 출력(doctor 출력)이 바뀐다. PM 판단(CP-110): 15번처럼 앞서 그 동작을 고정한 기록이 없고 고정 사람 출력을 더 넓게 바꾸므로 1번(IR21) 선례대로 사용자 결정이다.
 - **근거:** doctor는 `doctor.language.from_${source}`를 고른다(`src/app/doctor.ts:561`). JSON `message`는 "messages use … (from os)"라 "display language"가 없다(:560).
-- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1114`(언어 출처 문구를 `language.source.<출처>`로 적음), `docs/usage.md:1498`(문제 해결 표의 언어 행, doctor의 메시지 언어 항목이 출처를 알려 준다고 적음. 설정 `language`를 `run`만 읽는 점과도 닿는다, 아래 "이 문서에 없는 것").
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1114`(언어 출처 문구를 `language.source.<출처>`로 적음. id만 적어 그대로). 문제 해결 표의 언어 행 `docs/usage.md:1498`은 이 결정과 상관없이 그대로이고, 그 줄의 어긋남(설정 `language`를 `run`만 읽음)은 아래 "이 문서에 없는 것"의 N1에 적었다.
 
 **지금 문장**
 
@@ -447,7 +447,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 ## 18. 계획 없이 끝난 계획 실행의 `model_error` 안내
 
-- **요약:** 계획을 만드는 실행이 계획 없이 끝나면 엔진은 `failed/model_error`(진행 줄의 종류는 `malformed_response`)로 끝낸다(`src/engine/index.ts:185–192`, `src/engine/pure.ts:55`). 정책이 계획 파일 쓰기를 거부해 끝난 경우(예: 계획 파일이 `writablePaths` 밖)도 같다. 그러면 머리 줄은 "the model request failed", 끝 줄 조언은 `advice.model_error` "Check with codaryn doctor and codaryn models, then try again later."(`src/cli/human/output-summary.ts:235`)라 진짜 원인(정책 거부)과 맞지 않는다. 다만 같은 실행의 진행 줄과 끝 요약은 `writablePaths` 거부와 허용하는 법을 이미 보인다(`docs/usage.md:2488, 2492–2493`). 사용 안내와 계약은 이를 알려진 한계로 적었다(`docs/usage.md:2502, 2527`, `docs/cli-contract.md:1403`).
+- **요약:** 계획을 만드는 실행이 계획 없이 끝나면 엔진은 `failed/model_error`(진행 줄의 종류는 `malformed_response`)로 끝낸다(`src/engine/index.ts:185–192`, `src/engine/pure.ts:55`). 정책이 계획 파일 쓰기를 거부해 끝난 경우(예: 계획 파일이 `writablePaths` 밖)도 같다. 그러면 머리 줄은 "the model request failed", 끝 줄 조언은 `advice.model_error` "Check with codaryn doctor and codaryn models, then try again later."(`src/cli/human/output-summary.ts:235`)라 진짜 원인(정책 거부)과 맞지 않는다. 다만 같은 실행의 진행 줄은 `writablePaths` 거부와 허용하는 법을, 끝 요약은 거부 수를 보인다(`docs/usage.md:2488`, `:2492–2493`). 사용 안내와 계약은 이를 알려진 한계로 적었다(`docs/usage.md:2502, 2527`, `docs/cli-contract.md:1403`).
 - **정할 것:** 그대로 둘지, 조언 글을 모든 `model_error`에 맞게 바꿀지, "계획 없음"을 따로 알리는 끝을 둘지.
 - **왜 사용자 결정인가:** 고정 사람 출력이 바뀌고, 따로 알리려면 JSON 계약(실행 사유 등)까지 바뀔 수 있다. 문서는 이미 코드와 맞고 한계로 적었으므로 문서만으로는 풀리지 않는다.
 - **근거:** 조언 `src/i18n/en.ts:642`·`src/i18n/ko.ts:641`, 머리 줄 `reason.model_error`(`en.ts:621`·`ko.ts:620`), 진행 줄 `progress.model_error`(`en.ts:158`·`ko.ts:157`). 문서 정확성 점검(위 17번과 같은 보고)이 N4로 찾았다.
@@ -467,7 +467,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 **기록의 권고:** 권고 없음. 한계로 적었을 뿐이다(`docs/usage.md:2527`).
 
-**결정 뒤 크기와 검증:** 나는 카탈로그 두 줄과 문서 예닐곱 줄, 5~6파일 10~25줄 [추정]이다. 다는 계약·엔진·렌더러·카탈로그·GUI·시험까지 8~15파일 80~200줄 [추정]이다. 지금 `advice.model_error` 글이나 이 끝 요약을 고정한 시험은 없다. 계획 없이 끝난 실행의 `failed`/`model_error`는 `tests/unit/engine/u180-propose-changes-engine.test.ts:107`, `tests/unit/engine/g-workflow-engine.test.ts:374–378`, `tests/unit/engine/u170-plan-run-mode.test.ts:82`, `tests/unit/engine/u59-plan-summary.test.ts:75`, `tests/unit/engine/g-real-combination.test.ts:290`이 고정한다(다에서 바뀔 수 있음). 검증은 관련 unit, 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
+**결정 뒤 크기와 검증:** 나는 카탈로그 두 줄과 문서 예닐곱 줄, 5~6파일 10~25줄 [추정]이다. 다는 계약·엔진·렌더러·카탈로그·GUI·시험까지 8~15파일 80~200줄 [추정]이다. 지금 `advice.model_error` 글이나 이 끝 요약을 고정한 시험은 없다. 계획 없이 끝난 실행의 `failed`/`model_error`는 `tests/unit/engine/u180-propose-changes-engine.test.ts:107`, `tests/unit/engine/g-workflow-engine.test.ts:374–378`, `tests/unit/engine/u170-plan-run-mode.test.ts:82`, `tests/unit/engine/u59-plan-summary.test.ts:75`(u59는 사유만), `tests/unit/engine/g-real-combination.test.ts:290`이 고정한다(다에서 바뀔 수 있음). 진행 줄 `progress.model_error`의 글은 `tests/integration/n20-c6a-run-pins.test.ts:238, 245`(영·한 진행 줄)와 `tests/unit/i18n/catalog.test.ts:168`(한국어)이 고정하므로, 다에서 이 id의 글을 바꾸면 이 시험들도 바뀐다. 검증은 관련 unit, 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
 
 ## 19. 작업 종류 해석 오류의 `invalid_task` 고치는 법
 
@@ -499,5 +499,5 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 - 기준 뒤 main `56f0fdf3`의 CP-108 낮음 항목 점검이 "결정 필요로 넘길 것"으로 적은 R-33 L1, R-36 L-2, R-12 L-1, 14.1절 10행, R-13 L-2 동작안과, T-3 계약 문장(`docs/cli-contract.md:1344`)이 사용자 결정 대상인지의 PM 판단은 이 문서를 만든 지시의 범위(CP-106·CP-107) 뒤에 생겨 넣지 않았다.
 - 문서 정확성 점검의 N1·N2는 사용자 결정 기록과 어긋나지 않는 정리로 풀려 넣지 않았다(main `98ec25a9`에서 다시 확인).
-  - N1: 설정 `language`는 `run`(과 그 오류 설명, 계획을 수행하는 실행)만 읽고, 다른 명령은 `CODARYN_LANG` → OS 로캘 → en이다(`src/cli/main.ts:192, 207, 243, 398, 435`). 사용 안내 `docs/usage.md:767, 1443`은 모든 사람용 글이라 적는다. 사용자 결정 DR-77은 이미 "다른 CLI 출력의 language(null)"라 적고(`docs/decision-register.md:621`), 모든 사람용 글을 적은 N-4는 PM 결정이다(`docs/work-orders/phase-4-usability.md:7, 14`). 그래서 문서를 `run`으로 좁히고 N-4 행(`docs/decision-register.md:254`, `docs/work-orders/phase-4-usability.md:14`)에 PM 주석을 다는 정리로 넘긴다. 다른 명령도 설정을 읽게 바꾸려면 DR-77 문장과 어긋나므로 그때 결정 항목이 된다.
-  - N2: 계약은 `--env-file`·`--env-file-if-exists`를 "어느 명령에서든" 같은 안내로 거부한다고 적는다(`docs/cli-contract.md:57`, 코드 주석 `src/app/input/args.ts:85`도 같음). 그런데 `runs`·`cleanup`만 그 검사가 없어 알 수 없는 옵션으로 거부한다(`src/cli/runs.ts:68–69`, `src/cli/cleanup.ts:157`). 두 명령에 검사를 더하거나(고정 시험 없음) 계약에 예외를 적는 정리로 넘긴다.
+  - N1: 설정 `language`는 `run`(과 그 오류 설명, 계획을 수행하는 실행)의 글에만 쓰이고, 다른 명령의 글은 `CODARYN_LANG` → OS 로캘 → en이다(`src/cli/main.ts:192, 207, 243, 398, 435`). 다만 `doctor`의 언어 점검은 설정 `language`를 읽어(`src/app/doctor.ts:553`) `run`이 쓸 언어와 그 출처를 알리고, `doctor` 자신의 글은 language(null)이다(`src/cli/main.ts:207`). 그래서 설정 `language`가 ko이고 OS가 영어이면 doctor는 영어로 쓰면서 "message language ko (from the config file's language)"(`src/i18n/en.ts:540`)를 낸다[코드로 판단, 실행하지 않음]. 사용 안내 `docs/usage.md:767, 1443`은 모든 사람용 글이라 적고, `:1498`(문제 해결 표의 언어 행)은 설정 파일의 `language`로 사람용 글의 언어를 바꾸라고 적는다. 사용자 결정 DR-77은 이미 "다른 CLI 출력의 language(null)"라 적고(`docs/decision-register.md:621`), 모든 사람용 글을 적은 N-4는 PM 결정이다(`docs/work-orders/phase-4-usability.md:7, 14`). PM 판단(CP-112): 문서를 `run`의 언어로 좁히고 N-4 행(`docs/decision-register.md:254`, `docs/work-orders/phase-4-usability.md:14`)에 PM 주석을 다는 것과, doctor 언어 점검이 "run이 쓸 언어를 알린다"(`src/app/doctor.ts:553`)고 문서에 설명하는 것은 PM 범위다. doctor 자신의 글을 바꾸는 것은 고정 사람 출력이라 16번과 같은 종류의 사용자 결정이다. 다른 명령도 설정을 읽게 바꾸려면 DR-77 문장과 어긋나므로 그때 결정 항목이 된다.
+  - N2: 계약은 `--env-file`·`--env-file-if-exists`를 "어느 명령에서든" 같은 안내로 거부한다고 적는다(`docs/cli-contract.md:57`, 코드 주석 `src/app/input/args.ts:85`도 같음). 그런데 `runs`·`cleanup`만 그 검사가 없어 알 수 없는 옵션으로 거부한다(`src/cli/runs.ts:68–69`, `src/cli/cleanup.ts:157`). PM 판단(CP-112): `runs`·`cleanup`에도 env-file 검사를 더해 계약 `:57`("모든 명령")을 지킨다(계약을 좁히지 않는다). 까닭: 두 명령의 hint가 `unknown_option`에서 env-file 안내로 바뀌지만, 그 출력을 고정한 시험이 없다. 코드 단위는 PM이 따로 배정한다.

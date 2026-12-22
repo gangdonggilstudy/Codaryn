@@ -24,12 +24,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import type { TestContext } from "node:test";
 
 import type { Workspace } from "../../../src/contracts/index.js";
 import { compilePathSet } from "../../../src/policy/path-set.js";
 import { createToolRunner } from "../../../src/tools/index.js";
 import { leaveOutUnreadable } from "../../../src/tools/hidden-entries.js";
-import { GUARD_ATTEMPTS, GUARD_TIME_LIMIT_MS } from "../../../src/workspace/guard.js";
+import { GUARD_ATTEMPTS, GUARD_PAUSES_MS, GUARD_TIME_LIMIT_MS } from "../../../src/workspace/guard.js";
 import { createWorkspace } from "../../../src/workspace/index.js";
 import { createFakePrivacy } from "./doubles.js";
 
@@ -147,16 +148,52 @@ test("U-213 visible listing: no try starts 2 s or more after the search began (s
   assert.ok(links() >= 2 && links() <= 3, `${links()} tries of 700 ms or more within 2 s`);
 });
 
-test("U-213 visible listing: the run's signal ends a wait at once", { skip: !junctions && "no junctions here" }, async () => {
+/** A guard wait (GUARD_PAUSES_MS above zero: 50, 200 and 500 ms) as the host's scheduler saw it. */
+interface GuardWait { readonly ms: number; fired: boolean; cleared: boolean; handle?: ReturnType<typeof setTimeout> }
+
+/**
+ * No wall clock (review u213-exact-review-codex2-01 L-1): records the guard's waits and aborts `controller`
+ * as soon as the first one is registered, in a microtask, so that the wait has added its abort listener.
+ * Every timer stays the host's own; the test's other timers (a burst's 20 ms) pass through. `restore` puts
+ * setTimeout and clearTimeout back (node:test does too at the test's end).
+ */
+function abortAtFirstWait(t: TestContext, controller: AbortController): { readonly waits: readonly GuardWait[]; restore(): void } {
+  const nativeSetTimeout = globalThis.setTimeout;
+  const nativeClearTimeout = globalThis.clearTimeout;
+  const guardMs = new Set(GUARD_PAUSES_MS.filter((ms) => ms > 0));
+  const waits: GuardWait[] = [];
+  const setTimer = t.mock.method(globalThis, "setTimeout", (callback: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+    if (ms === undefined || !guardMs.has(ms)) return nativeSetTimeout(callback, ms, ...args);
+    const wait: GuardWait = { ms, fired: false, cleared: false };
+    wait.handle = nativeSetTimeout((...inner: unknown[]) => {
+      wait.fired = true;
+      callback(...inner);
+    }, ms, ...args);
+    waits.push(wait);
+    if (waits.length === 1) queueMicrotask(() => controller.abort());
+    return wait.handle;
+  });
+  const clearTimer = t.mock.method(globalThis, "clearTimeout", (handle: Parameters<typeof clearTimeout>[0]) => {
+    for (const wait of waits) if (wait.handle === handle) wait.cleared = true;
+    nativeClearTimeout(handle);
+  });
+  return { waits, restore: () => { setTimer.mock.restore(); clearTimer.mock.restore(); } };
+}
+
+test("U-213 visible listing: the run's signal ends a wait at once", { skip: !junctions && "no junctions here" }, async (t) => {
   const { workspace, links } = await burstWorkspace(Infinity);
+  // Aborted as the first wait begins (after the two tries at once): the wait is cut, and no 200 or 500 ms wait follows.
   const controller = new AbortController();
-  setTimeout(() => controller.abort(), 100);
-  const started = performance.now();
+  const timers = abortAtFirstWait(t, controller);
   const outcome = await search(workspace, controller.signal);
-  const took = performance.now() - started;
-  assert.ok(took < 500, `ended ${Math.round(took)} ms after the start, not after the waits`);
+  timers.restore();
+  assert.deepEqual(
+    timers.waits.map((wait) => [wait.ms, wait.fired, wait.cleared]),
+    [[50, false, true]],
+    "the 50 ms wait was cleared and never ran; no later wait was registered",
+  );
   assert.equal(outcome.ok ? "listed" : outcome.code, "io_error");
-  assert.ok(links() <= 3, `${links()} tries`);
+  assert.equal(links(), 3, "three tries, none after the abort");
 });
 
 test("U-213 visible listing: called without options it keeps its own 2 s limit, as Workspace.list does", { skip: !junctions && "no junctions here" }, async () => {

@@ -774,9 +774,9 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 
 ### report (U-5)
 
-- DR-77: 사람용 Markdown은 CLI main이 고른 `language(null)`(`CODARYN_LANG` → OS → en)을 언어별 진입점에 전달한다(설정 파일 language 추가 조회 없음). 직접 어댑터/앱 호출은 언어 생략 시 영어이고, GUI 저장은 현재 창 언어다. 이 절의 영어 문구 예시는 en 출력이며 JSON·기록·종료 코드와 기존 영어 renderer의 공개 표면은 그대로다.
+- DR-77: 사람용 Markdown은 CLI main이 고른 `language(null)`(`CODARYN_LANG` → 런타임의 기본 로캘(`runtimeLocale`, Node `Intl`) → en)을 언어별 진입점에 전달한다(설정 파일 language 추가 조회 없음). 직접 어댑터/앱 호출은 언어 생략 시 영어이고, GUI 저장은 현재 창 언어다. 이 절의 영어 문구 예시는 en 출력이며 JSON·기록·종료 코드와 기존 영어 renderer의 공개 표면은 그대로다.
 
-- 규칙의 자리: 이행 C-8(U-311)부터 앱의 `readReport`(`src/app/report-read.ts`)이다. 그 안에 작업 공간과 `--run`, 실행 목록의 판정, 기록 변경 표시, 파일 읽기와 필드 검사(`summarizeJournal`, `readResult`, `summarizeApplyJournal`, `readApplyResult`)가 있다. CLI(`src/cli/report.ts`)는 인자를 해석하고 Markdown(`renderReport`, `renderApplyReport`, 고정 문구 `REPORT_FIXED_LIMITS`·`APPLY_REPORT_FIXED_LIMITS`)이나 JSON 줄을 낸다.
+- 규칙의 자리: 이행 C-8(U-311)부터 앱의 `readReport`(`src/app/report-read.ts`)이다. 그 안에 작업 공간과 `--run`, 실행 목록의 판정, 기록 변경 표시, 파일 읽기와 필드 검사(`summarizeJournal`, `readResult`, `summarizeApplyJournal`, `readApplyResult`)가 있다. CLI(`src/cli/report.ts`)는 인자를 해석하고 JSON 줄이나 고른 언어의 Markdown(`src/presentation/report-localized.ts`의 `renderLocalizedReport`·`renderLocalizedApplyReport`)을 낸다. `renderReport`·`renderApplyReport`와 고정 문구 `REPORT_FIXED_LIMITS`·`APPLY_REPORT_FIXED_LIMITS`는 `src/presentation/report.ts`에 있고 CLI가 다시 내보낸다.
 - `codaryn report [--workspace <디렉터리>] --run <runId> [--json]`은 `.codaryn/runs/<runId>/`의 `result.json`과 `journal.jsonl`만 읽어(가림본) 사람이 읽는 Markdown 요약을 stdout에 낸다. `--json`이면 `ReportOutput` 한 줄이다. 아무것도 바꾸지 않고 잠금도 잡지 않는다. `--workspace`가 없으면 현재 폴더를 쓴다(18.14, main `1e54ca9`의 실제 CLI로 확인).
 - 상태(`REPORT_EXIT_CODES`): `complete`(0)는 둘 다 읽음, `incomplete`(3)는 `result.json`이 없음(실행 중이거나 쓰지 못하고 멈춤)이다. `incomplete`는 기록만으로 만들고, 줄바꿈 없는 마지막 줄은 아직 쓰는 중으로 보고 무시한다.
 - 오류(`CliErrorOutput`): `invalid_arguments`, `workspace_not_found`, `run_not_found`(그 실행의 기록이 없음), `invalid_run_record`(읽기·해석 실패, `MAX_REPORT_FILE_BYTES`(256 MiB) 초과, 다른 실행의 파일).
@@ -790,8 +790,8 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - U-100(설계 공백 C-10, N-10): `api_key` 점검이 키 변수가 없다고 하면(`doctor.api_key.missing`) 그 줄 아래에 `init`이 쓰는 등록 안내 한 줄을 메시지 자리에 맞춰 들여 쓴다. Windows는 `init.key_hint_windows`, 그 밖은 `init.key_hint_posix`이고 `{keyEnv}`는 그 점검의 키 변수다. 어느 쪽도 명령에 값을 넣지 않는다. 사람용 글에만 있고 `--json`은 그대로다.
   - U-115(UXM-9): stdout이 터미널이면 끝 줄 다음에 '아직 안 한 설정과 다음에 할 일'이 온다("처음 시작 안내" 절). 터미널이 아니면 그대로다.
   - U-127: 표의 열은 글자 수가 아니라 터미널 칸으로 맞춘다(`src/cli/human`의 `displayWidth`, `padEnd`; 한글 같은 넓은 글자는 2칸). 상태 칸은 10칸, 이름 칸은 가장 넓은 이름의 칸 수, 그 뒤 두 칸에 글이 온다. 점검 아래 들여 쓴 줄(notes, 키 등록 줄)도 그 칸에서 시작한다. ASCII는 칸 수가 글자 수와 같아 영어 출력은 그대로다. `models`의 표도 같은 함수로 맞춘다.
-- `--task`와 `--workspace`는 함께 쓸 수 없다(`invalid_arguments`, W-5). task 파일이 자기 작업 공간(`workspaceRoot`)을 정하기 때문이다. 작업 공간을 보는 항목(`workspace`, `file_locations`, `install_dir`, `integrity_paths`의 위치 판정)은 task의 `workspaceRoot`나 `--workspace`를 쓰고, 둘 다 없으면 `skipped`다.
-- 항목(`DOCTOR_CHECK_IDS` 순서): `node_version`, `config_file`, `vars_file`, `task_file`, `api_key`, `model`, `limits`, `file_locations`, `commands`, `workspace`, `install_dir`, `integrity_paths`, `language`(N-20). 상태는 `ok`/`warn`/`fail`/`skipped`(볼 대상이 없음)다.
+- `--task`와 `--workspace`는 함께 쓸 수 없다(`invalid_arguments`, W-5). task 파일이 자기 작업 공간(`workspaceRoot`)을 정하기 때문이다. 작업 공간을 보는 항목(`workspace`, `file_locations`, `install_dir`, `integrity_paths`의 위치 판정, `lock`)은 task의 `workspaceRoot`나 `--workspace`를 쓰고, 둘 다 없으면 `skipped`다.
+- 항목(`DOCTOR_CHECK_IDS` 순서): `node_version`, `config_file`, `vars_file`, `task_file`, `api_key`, `model`, `limits`, `file_locations`, `commands`, `workspace`, `install_dir`, `integrity_paths`, `language`(N-20), `lock`(N-25(a)). 상태는 `ok`/`warn`/`fail`/`skipped`(볼 대상이 없음)다.
 - 종료(`DOCTOR_EXIT_CODES`): 가장 나쁜 항목에 따라 `ok` 0, `warn` 3, `fail` 1이다(`skipped`는 `ok`로 센다). 인자 오류는 `invalid_arguments`(`CliErrorOutput`)다.
 - 메시지는 고정 문구, 필드 위치(`policy.commands[2]` 등), 개수로만 만든다. 파일이나 환경에서 읽은 값은 내지 않으며, 키는 있음·없음만 적는다.
 
@@ -848,12 +848,12 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - 작업 공간이 없으면 존재만 보고, 실행 규칙은 보지 않았다고 적는다.
   - 마지막 줄의 "No network access was made"는 이 규칙과 X-1의 입력 검사로 지킨다. 설정·task·변수·대본 파일, `integrity.paths`, 작업 공간은 S-5 검사를 거친 로컬 경로만 읽는다.
 - `integrity_paths`: 각 경로가 있는지, 작업 공간이 주어지면 그 밖에 있는지 본다. 위치만 적고 경로는 내지 않는다.
-- `warn`은 지금 `commands`에서만 나온다(원격 PATH 항목).
+- `warn`은 `config_file`, `commands`(원격 PATH 항목 등), `language`, `lock`에서 나온다(`src/app/doctor.ts`).
 
 ### 도움말, 버전, 설치 (U-7)
 
 - `codaryn --help`(`-h`, `help`), `codaryn help <명령>`, `codaryn <명령> --help`, `codaryn --version`(`-v`, `version`)은 stdout에 글을 쓰고 종료 0이다. 버전은 설치 위치의 `package.json`에서 읽는다. 모르는 명령의 도움말 요청은 `invalid_arguments`다.
-- `package.json`: `bin.codaryn`은 `dist/src/cli/main.js`(첫 줄 `#!/usr/bin/env node`), `files`는 `dist/src`, `README.md`, `LICENSE`다. 설치 절차는 `npm ci` → `npm run build` → `npm link`다.
+- `package.json`: `bin.codaryn`은 `dist/src/cli/main.js`(첫 줄 `#!/usr/bin/env node`), `files`는 `dist/src`, `README.md`, `LICENSE`, `NOTICE`다. 설치 절차는 `npm ci` → `npm run build` → `npm link`다.
 - K1에서는 `npm link`를 실행하지 않았다(작업 디렉터리 밖의 전역 위치에 쓰기 때문). 유닛은 `bin`, `files`, shebang, 진입 파일에서 설치 위치와 버전을 찾는 것까지만 확인한다.
 
 ### 터미널의 JSON 줄과 인자 없는 실행 (U-23, DR-49, UXM-17, UXM-9)
@@ -921,8 +921,8 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 - `run`은 실행이 시작된 뒤 기록마다 stderr에 `codaryn: `로 시작하는 한 줄을 쓴다. 실행 시작, 턴 번호, 도구 허용·거부(권한/코드), 만들거나 바꾼 파일, 검증기 결과, 재수정 회차, 보호 대상 확인, 종료 상태가 대상이다. 모델 응답과 도구 결과는 쓰지 않는다.
 - 줄은 기록(가림본)에서만 만들고, 실행의 개인정보 게이트로 다시 가린 뒤 제어 문자를 바꾼다. 내장 도구가 아닌 도구 이름은 `(unknown tool)`, 형식에 맞지 않는 id는 `?`로 쓴다.
 - DR-43 (b), R-31 L-1: 기록 하나가 여러 줄을 낼 수 있다(렌더러가 준 줄마다 따로 가리고 쓴다, `writeProgressLines`). 이행 C-6a(U-296)부터 `run`은 저장된 기록(`RunObserver.onStoredRecord`, 엔진이 가린 그대로)마다 줄을 그리고 실행의 게이트로 가린다. 승인된 run 계획의 실행도 C-6b(U-300)부터 같다.
-  - 실행 시작(`run_started`)에 `policyNarrowings`가 있으면 시작 줄 아래에 하나씩 쓴다(종류와 수만, `progress.workflow_policy.*`).
-  - 영어 줄(`progressLines`, 렌더러가 없을 때)은 카탈로그의 영어 글과 같다. 사람용 렌더러(`HumanOutput.progressLine`, N-C)의 줄은 그쪽 변경을 기다린다.
+  - 실행 시작(`run_started`)에 `policyNarrowings`가 있으면 영어 줄은 시작 줄 아래에 하나씩 쓴다(종류와 수만, `progress.workflow_policy.*`).
+  - 영어 줄(`progressLines`, 렌더러가 없을 때)은 카탈로그의 영어 글과 같다. 사람용 렌더러(`HumanOutput.progressLine`, N-C)는 같은 문구를 시작 줄 뒤에 ` · `로 이어 한 줄로 쓴다.
 - 실행 전 오류에는 진행 표시가 없다. `--quiet`이면 쓰지 않는다. stderr 쓰기 실패는 실행에 영향을 주지 않는다. stdout은 그대로 JSON 한 줄이다.
 
 ## 16. 모델 목록 조회와 선택 (Y-1~Y-4)
@@ -930,7 +930,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 결정은 `docs/work-orders/phase-3-self-development.md`의 "모델 목록 조회와 선택"이다. Y 1단계 커밋은 계약을, Y 2단계 커밋은 `codaryn models` 명령(p7)을 추가했다. 목록 조회 함수 `listAnthropicModels`는 p5(`src/model/anthropic`)가 구현한다.
 
 - 연결 상태(연결 완료):
-  - 진입 파일은 `src/cli/provider.ts`의 `anthropicModelLister`(= `listAnthropicModels`)를 `codaryn models`에 넘긴다. 키와 주소를 정한 뒤에만 부르고, 전송은 전역 `fetch`다.
+  - 진입 파일은 `anthropicModelLister`(= `listAnthropicModels`, 정의는 `src/app/provider.ts`, `src/cli/provider.ts`가 다시 내보냄)를 `codaryn models`에 넘긴다. 키와 주소를 정한 뒤에만 부르고, 전송은 전역 `fetch`다.
   - Y 2단계 커밋(`3d0eadd`)에서는 연결 전이라 `provider_not_implemented`로 멈췄다.
   - `ModelsEnvironment.listModels`를 넘기지 않은 호출(시험 등)은 지금도 연결되지 않은 것으로 보고 아무것도 보내지 않는다. 기본값으로 채우지 않으므로 시험이 네트워크에 닿을 수 없다.
   - 유닛 `tests/unit/cli/y-wire.test.ts`가 실제 목록 함수와 주입한 가짜 `fetch`로 다음을 확인한다.
@@ -955,7 +955,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - `createdAt`: `created_at` 문자열. 없거나 문자열이 아니면 null이다.
   - `maxInputTokens`: `max_input_tokens`. 양의 정수가 아니면 null이다.
   - `maxOutputTokens`: `max_tokens`. 양의 정수가 아니면 null이다.
-- 문자열 `id`가 없는 항목이 하나라도 있으면 목록 전체가 `malformed_response`다.
+- 쪽이 문서의 모양(`data` 배열, 불리언 `has_more`)이 아니거나, 쓸 수 있는 문자열 `id`가 없는 항목, 키 값을 담은 값, 나아가지 않는 커서(`last_id`), 앞서 나온 id가 하나라도 있으면 목록 전체가 `malformed_response`다.
 - API 형식 확인 범위(claude-api 스킬 문서 기준, 실제 API는 호출하지 않음):
   - 확인함: `GET /v1/models/{id}`, 헤더 `x-api-key`·`anthropic-version`, 모델 필드 `id`·`display_name`·`max_input_tokens`·`max_tokens`·`capabilities`, Models 목록의 `after_id`·`before_id` 매개변수와 `has_more`·`first_id`·`last_id` 응답 필드
   - 미확인: `created_at`의 정확한 형식, 목록 응답의 항목 배열 이름(같은 방식의 다른 목록은 `data`), `limit` 매개변수의 최댓값
@@ -963,11 +963,11 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 ### `codaryn models`
 
 ```
-codaryn models [--config <config.json>] [--vars-file <경로>] [--json] [--use <번호|id>]
+codaryn models [--provider <이름>] [--config <config.json>] [--vars-file <경로>] [--json] [--use <번호|id>]
 ```
 
 - 작업 공간은 필요 없다. 실제 API에 접속하므로 키가 필요하다.
-  - 키와 주소는 `run`과 같은 규칙으로 정한다: `ANTHROPIC_API_KEY`, `--vars-file`, `--config` 또는 `CODARYN_CONFIG`, `CODARYN_API_BASE_URL`.
+  - 키와 주소는 `run`과 같은 규칙으로 정한다: `ANTHROPIC_API_KEY`, `--vars-file`, `--config` 또는 `CODARYN_CONFIG`, `CODARYN_API_BASE_URL`(anthropic 기준이다. `--provider`와 제공자별 변수는 19.4).
   - 키가 없으면 `provider_not_configured`(종료 7)이고 아무것도 보내지 않는다.
 - 출력:
   - 기본은 번호가 붙은 표다. `--json`이면 `ModelsOutput` 한 줄이다.
@@ -1081,7 +1081,7 @@ codaryn doctor [...기존] [--profile <이름>]
   - `revert` 요약: `HumanOutput.revertSummary`
   - `apply`(G-A): 진행 줄 `HumanOutput.applyProgressLine`, 끝 요약 `HumanOutput.applySummary`
     - 시작 기록(`plan_item_started`, R-9 I-4)은 저장만 하고 진행 줄로 넘기지 않는다.
-  - 터미널 질문(`[y/N]`, 기본 아니오): `init`, `apply`의 승인, `apply`·`revert`의 위험한 이동 동의(18.4, 18.10)
+  - 터미널 질문: `apply`의 승인, `apply`·`revert`의 위험한 이동 동의(18.4, 18.10), `run`의 명령 권한 질문(18.17)은 `[y/N]`(기본 아니오)이다. `init`의 질문은 질문마다 정한 기본(`INIT_QUESTION_DEFAULTS`)을 따른다.
 - 언어는 `SelectMessageLanguage`로 정한다. 오류 코드, JSON 필드, 종료 코드, 명령 이름은 영어로 고정한다.
 - 문구는 `MESSAGE_IDS`의 id로만 만든다. 두 카탈로그는 모든 id를 가지고, 템플릿은 `FIXED_MESSAGES`가 정한 매개변수를 모두 쓰고 다른 것은 쓰지 않는다.
 - **매개변수 타입(N-14, 검토 H1)**: `MessageCatalog.format(id, params)`의 `params`는 id마다 타입이 정해진다(`MessageParamsOf`). 종류(`MessageParamTypeByKind`)와 타입:
@@ -1120,7 +1120,7 @@ N-B·N-C 보고의 계약 보완이다. 이 계약 커밋 시점에는 계약만
 - **`doctor` 안내(N-22)**: `DOCTOR_HINT_ERROR_CODES`(`invalid_config`, `invalid_task`, `key_in_file`, `secret_env_missing`, `workspace_is_install_dir`, `provider_not_configured`, `model_list_failed`)의 오류에만 `error.doctor_hint`를 붙인다.
 - **요약의 notices(N-22)**: 실행 끝 요약은 `notices`를 보이지 않는다. 모델 404 안내는 진행 줄(`progress.model_not_found`)이 맡고, notices는 JSON과 보고서에 남는다.
 - **거부 안내의 정책 위치(N-23)**: `RunSummaryContext.policySource`(`task`, `config`)와 `deniedCommandCalls`(권한이 `command`인 거부 수)를 더했다. 안내는 `deniedCommandCalls`가 1 이상일 때만 낸다. task 파일 실행이면 `summary.denied_hint_task`(task의 `policy.commands`), 간편 형식과 한 줄 실행이면 `summary.denied_hint`(설정 파일이나 프로필)를 쓴다.
-- **`--run latest`가 고른 실행(N-23)**: `revert`와 `report`는 `latest`를 풀면 무엇을 하기 전에 stderr에 고른 실행 id와 시작 시각을 먼저 쓴다(`HumanOutput.latestChosen`, 문구 `latest.chosen`, 시각은 확인된 `startedAt`을 지역 시간으로). `--quiet`이면 쓰지 않는다.
+- **`--run latest`가 고른 실행(N-23)**: `revert`, `report`, `plan`, `review`는 `latest`를 풀면 무엇을 하기 전에 stderr에 고른 실행 id와 시작 시각을 먼저 쓴다(`HumanOutput.latestChosen`, 문구 `latest.chosen`, 시각은 확인된 `startedAt`을 지역 시간으로). `--quiet`이면 쓰지 않는다.
 
 - **N-24(검토 R-3)**
   - (a) `report`의 Markdown과 진행 줄은 검증기를 id 대신 순번으로 쓴다. id는 `--json`에만 남는다.
@@ -1249,10 +1249,10 @@ codaryn plan <task 형식> --run <runId|latest> [--json]
 - 대상: `needs-input`/`plan_pending`으로 끝난 실행의 `plan.json`. 다른 실행이면 `run_not_plan`이다.
 - 출력
   - `PlanOutput`: 동작 목록(지금 가릴 값으로 가린 경로), 다이제스트, 적용 여부(`appliedBy`)
-  - U-14(UXM-6, AXM-2, AXM-15): 계획 실행에 기록 변경 표시가 있으면(읽을 수 없는 표시도) 그래도 보이되(종료 0) `recordsChanged: true`를 넣고, 글은 경고 줄(`plan.records_changed`)로 시작하며 적용 명령 대신 적용할 수 없다는 줄(`plan.cannot_apply`: 새 `codaryn run`으로 계획을 다시 만든다)을 적는다. 모델이 쓴 요약(`summary`)은 계획 실행 journal의 `propose_plan` 호출(결과가 이 다이제스트를 가리키는 것)에서 읽어 넣고, 글에서는 `plan.summary_label` 뒤에 에이전트의 설명으로 보인다(승인 대상이 아님). 찾지 못하거나 읽지 못하면, 그리고 표시가 있으면 뺀다. 글의 마지막 줄은 다이제스트가 보장하는 것(`plan.digest_guarantee`)이다. `apply`의 터미널 질문도 같은 글을 쓴다. 네 문구 id는 카탈로그에 있어 한국어로도 나온다(main `1e54ca9`의 실제 CLI, `CODARYN_LANG=ko`). 계획의 머리 줄, 다이제스트 줄, 동작 줄, 적용 명령 줄은 아직 영어다(DR-57의 U-36).
+  - U-14(UXM-6, AXM-2, AXM-15): 계획 실행에 기록 변경 표시가 있으면(읽을 수 없는 표시도) 그래도 보이되(종료 0) `recordsChanged: true`를 넣고, 글은 경고 줄(`plan.records_changed`)로 시작하며 적용 명령 대신 적용할 수 없다는 줄(`plan.cannot_apply`: 새 `codaryn run`으로 계획을 다시 만든다)을 적는다. 모델이 쓴 요약(`summary`)은 계획 실행 journal의 `propose_plan` 호출(결과가 이 다이제스트를 가리키는 것)에서 읽어 넣고, 글에서는 `plan.summary_label` 뒤에 에이전트의 설명으로 보인다(승인 대상이 아님). 찾지 못하거나 읽지 못하면, 그리고 표시가 있으면 뺀다. 글의 마지막 줄은 다이제스트가 보장하는 것(`plan.digest_guarantee`)이다. `apply`의 터미널 질문도 같은 글을 쓴다. 네 문구 id는 카탈로그에 있어 한국어로도 나온다(main `1e54ca9`의 실제 CLI, `CODARYN_LANG=ko`). 계획의 머리 줄, 다이제스트 줄, 동작 줄, 적용 명령 줄도 U-36(DR-57)부터 카탈로그 글(`plan.heading`, `plan.digest_label`, `plan.action.*`, `plan.next_apply`)이다.
   - R-49 R49-M1: 요약은 읽는 자리에서 지금의 가릴 값, 현재 키와 키 모양, 제어 문자를 차례로 거친다. 그래서 글과 `--json`, 앱 계층, `apply`의 질문이 같은 글을 싣는다. 동작의 경로는 기계가 쓰는 자료라 키 모양 가림을 걸지 않는다(PM 답, DR-48이 깨는 변경을 두 곳으로 한정함).
   - 인벤토리 상한 도달 여부
-  - 글 출력의 마지막 줄은 적용 명령(`--digest`에 다이제스트 앞 12자)이다.
+  - 적용 전이고 기록 변경 표시가 없으면 마지막 줄(`plan.digest_guarantee`) 바로 앞에 적용 명령(`--digest`에 다이제스트 앞 12자)을 적는다.
 - 기록의 사본은 보여 주지 않는다. `plan.json`을 다시 가린다(DR-5).
 - **run 계획(U-195, DR-69 B-4):** `plan`은 store의 `loadAnyPlan`으로 읽고 계획의 종류로 나눈다. `kind: "changes"`이면 U-191의 보기(`changesPlanOutput`, `renderChangesPlan`)다.
   - `--json`은 `ChangesPlanOutput`(`planKind: "changes"`, 가린 `files`, 다이제스트 안의 요약 `summary`, `appliedBy`, `recordsChanged`)이다. 이동 계획의 `PlanOutput`은 바뀌지 않는다(`planKind`가 없다).
@@ -1393,12 +1393,12 @@ codaryn changes [--task <task.json> | --workspace <dir> [--profile <name>]] [--c
 - `plan_secrets_differ`(DR-28, 18.3): 지금 가릴 값이 계획 실행과 다르게 가린다. 계획을 읽은 직후에 확인한다.
 - `plan_run_missing`(R-9c C-1): 계획 실행이 `plan_pending`으로 끝났는데 `plan.json`이 없다(`plan`, `apply`). 적용 실행의 되돌리기에서는 그 계획 실행이나 계획이 사라졌다(14절).
   - 사람용 두 줄(`error.plan_run_missing.what`·`.fix`)은 렌더러가 코드로만 고르므로, 두 경우에 모두 맞는 글이다(U-190, AXM-21). 무엇이 일어났나는 적용을 말하지 않는다. 고치는 법은 계획을 보거나 적용하려면 `codaryn run`으로 다시 만들고, 적용을 되돌리려면 그 계획 실행을 남기거나 되살리라고 한다.
-- 뜻은 `src/contracts/engine.ts`의 `CLI_ERROR_EXIT_CODES` 주석과 위 절을 따른다.
+- 뜻은 `src/contracts/engine-errors.ts`의 `CLI_ERROR_EXIT_CODES` 주석(`src/contracts/engine.ts`가 다시 내보냄)과 위 절을 따른다.
 
 ### 18.9 아직 없는 것
 
 - 영어 고정 글
-  - `plan`·`review`의 글 출력과 질문 세 개(`Apply this plan?`, 적용과 되돌리기의 위험한 이동 동의)는 아직 영어 고정 글이다. 문구 id가 생기면 카탈로그로 옮긴다.
+  - `plan`·`review`의 글 출력과 `apply`의 질문 둘(승인, 위험한 이동 동의)은 U-36부터 카탈로그 글이다. `revert`의 위험한 이동 동의 질문(18.10)만 아직 영어 고정 글이다. 문구 id가 생기면 카탈로그로 옮긴다.
 - run 계획의 사람용 글 가운데 CLI가 아직 쓰지 않는 것(U-216·U-238, main `529fcea`의 실제 CLI로 확인):
   - 계획 없이 끝난 계획 실행(예: 계획 파일이 `writablePaths` 밖이라 `propose_changes`가 거부됨)은 `failed`/`model_error`(`malformed_response`)이고, 끝 요약의 마지막 안내는 모델 설정 점검(`Check with codaryn doctor and codaryn models, …`)이다.
   - U-221·U-228 뒤로 끝 요약(`A plan is ready: 2 file(s) to write…`와 계획 보기의 요약 표지), `runs`·`plan`·`report`의 수행 이름(`carried out`), 한 번만 나오는 `writablePaths` 안내, 터미널의 승인 질문(`changesApprovalText`의 줄들과 `Start the run that makes these changes? [y/N]`)은 run 계획의 글이다. `propose_changes`가 없는 작업 종류는 모델 요청 전에 거부되고(`invalid_config`·`invalid_task`, 힌트 `plan_tool_missing`) `doctor`는 그 파일을 실패로 알린다([사용 설명서](usage.md) 18.11절).
@@ -1489,7 +1489,7 @@ codaryn revert --workspace <dir> --run <runId|latest> [--dry-run | --allow-unsaf
 
 ### 19.4 명령
 
-- `run`(SP-6): API 제공자는 먼저 그 제공자의 설정(키, 모델, 출력 토큰, 주소, 시간)을 모두 해석한 뒤, 그 제공자의 공장(`API_PROVIDER_FACTORIES`, `src/cli/provider.ts`)으로 만든다. openai는 Responses API 어댑터(`src/model/openai`)다. 공장은 그 제공자의 해석 결과만 받으므로, 키는 그 제공자의 주소로만 간다.
+- `run`(SP-6): API 제공자는 먼저 그 제공자의 설정(키, 모델, 출력 토큰, 주소, 시간)을 모두 해석한 뒤, 그 제공자의 공장(`API_PROVIDER_FACTORIES`, `src/app/provider.ts`. 이행 C-6b(U-307) 전에는 `src/cli/provider.ts`였고, 옛 자리는 다시 내보낸다)으로 만든다. openai는 Responses API 어댑터(`src/model/openai`)다. 공장은 그 제공자의 해석 결과만 받으므로, 키는 그 제공자의 주소로만 간다.
 - `doctor`: `api_key`, `model` 점검은 고른 제공자의 키 변수(`doctor.api_key.ok {keyEnv}`, `doctor.api_key.missing {keyEnv, provider}`), 모델·주소 변수, 설정, 주소 규칙으로 한다.
   - 키가 있으면 `api_key`의 `message`가 그 키가 가는 주소의 origin(스킴·호스트·포트)과 그 주소의 출처(주소 변수, 설정 필드, 기본 주소)를 적는다(DR-34 (a)). 경로는 적지 않는다. 경로에 주소 말고 다른 것이 들어 있을 수 있어서다.
     - 예: `ANTHROPIC_API_KEY is set; anthropic requests send it only to https://api.anthropic.com (the default address)`
@@ -1525,7 +1525,7 @@ codaryn revert --workspace <dir> --run <runId|latest> [--dry-run | --allow-unsaf
 - 실행의 기록(journal·snapshots·plan 등)은 `createRunRecorders`(store)가 만든다. 같이 나오는 `stateGuard`를 엔진에 `EngineDeps.stateGuard`로 넘긴다. 엔진의 점검은 실행이 쓴 것 말고 바뀐 것만 변화로 센다(엔진 92e0812). 바뀌면 실행은 `failed`/`state_changed`로 끝나고 결과의 `stateChanged`에 경로(가림본)가 남는다. `report`는 그 목록을 그대로 보인다. `stateChanged`는 바뀐 것이 있을 때만 싣는다(PM, bf04750 뒤): 엔진이 준 빈 목록은 `run`·`apply`의 출력과 `result.json`에서 빼고, `report`도 읽을 때 뺀다. 그래서 기록이 바뀌지 않은 실행의 출력은 DR-38 전과 바이트가 같다.
 - 적용 실행(`codaryn apply`)의 저널, 계획의 적용 표시, 폐기 보관함 폴더는 `createApplyRecorders`(store)가 만들고, 그 `stateGuard`를 `ApplyDeps.stateGuard`로 넘긴다. 적용 중 기록이 바뀌면 적용은 `failed`/`state_changed`로 끝나고, 이미 한 이동은 되돌리기를 위해 남는다.
 - 표시(`runs/<runId>/records-changed.json`이 있는 실행. 읽을 수 없는 표시도 표시로 본다):
-  - `report`: 보고서는 그대로 보이고 JSON의 `recordsChanged: true`, 사람용 보고서에 한 줄(`report.records_changed`의 영어 글)을 더한다. 적용 실행의 보고서(`ApplyReportOutput`)는 계약에 자리가 없어 아직 말하지 않는다.
+  - `report`: 보고서는 그대로 보이고 JSON의 `recordsChanged: true`, 사람용 보고서에 한 줄(`report.records_changed`의 글, 언어는 15절의 DR-77)을 더한다. 적용 실행의 보고서(`ApplyReportOutput`)는 계약에 자리가 없어 아직 말하지 않는다.
   - `revert`: 막지 않는다(스냅샷·다이제스트 확인은 그대로). 결과에 `recordsChanged: true`(미리보기 포함). 사람용 줄은 렌더러(N-C) 몫이다.
   - 표시가 없으면 두 필드 모두 없다.
   - `apply`(U-1, R-33 R33-L3): 표시가 있는 계획 실행(읽을 수 없는 표시도)은 적용하지 않는다. 계획을 불러온 직후, 아무것도 묻기 전에 `plan_records_changed`(종료 2)로 거부한다. 묻거나 기록하거나 옮긴 것이 없고 적용 실행도 만들지 않는다. 계획을 새 실행으로 다시 만든다. 엔진에는 같은 확인(`ApplyDeps.planRecordsChanged`, store의 `hasRecordsChangedMark`)을 넘겨 잠금 아래에서 다시 본다.
@@ -1554,7 +1554,7 @@ codaryn revert --workspace <dir> --run <runId|latest> [--dry-run | --allow-unsaf
 - 지우지 않는 것(store가 막음): `parked`, 잠금, `.gitignore`, 진행 중인 실행(`lock_held`), 결과가 없는 실행(`no_result`), 선택되지 않은 적용 실행이 쓰는 계획 실행(`plan_used_by_apply`: 그 적용의 되돌리기에 필요하다). 변경 표시가 있는 실행은 막지 않고 경고한다(P-5).
 - 고르기: 실행 기록은 `--older-than`, `--run`, `--reverted`. 폐기 보관함은 `--discarded-older-than`, `--discarded-run`. 한 부분의 조건을 모두 만족해야 고른다. 조건이 없는 부분은 아무것도 고르지 않는다. 실행 id는 정확한 이름이다(`latest` 없음).
 - 출력(계약의 `CleanupOutput`, U-22·DR-48·AXM-3): `status`가 일어난 일을 말하고 종료 코드는 `CLEANUP_EXIT_CODES`를 따른다. `preview`(종료 0, `summary`·`plan`), `removed`(0: 지운 것이 있고 문제로 남긴 것이 없음), `nothing_removed`(3: 지운 것이 없고 문제로 남긴 것도 없음. 확인을 주지 않았거나 규칙으로 남긴 것뿐), `partly_failed`(1: `CLEANUP_PROBLEM_KEPT_REASONS`의 이유로 남긴 것이 있음). 뒤의 셋은 `outcome`을 담고 `outcome.ok`는 `removed`일 때만 true다. 예전의 `mode` 필드는 없다. 확인한 다이제스트가 계획의 것이 아니면 `CleanupOutput`이 아니라 오류 `cleanup_plan_changed`(종료 2)이고 아무것도 지우지 않는다. 지운 것이 없으면 글은 "Nothing was removed."로 시작한다. U-13(UXM-1): 폐기 보관함에 파일이 남는 적용 실행의 기록은 그 폐기 보관함을 같은 정리에서 지우지 않으면(`--delete-discarded`와 폐기 보관함 선택) 남긴다(`discarded_left`, 그 적용이 쓰는 계획 실행은 `used_by_kept_apply`). 미리보기는 그런 적용의 수를 안내 줄로, 완료 출력은 `cleanup.done_discarded_left` 줄과 항목별 이유로 알린다. 다른 프로세스가 잠금을 쥐면 `workspace_locked`(6) 오류다.
-- 사람용 글은 카탈로그의 `cleanup.*` 문구와 실행 id·크기다. 확인 방법 안내 한 줄은 아직 카탈로그 id가 없어 영어로 둔다.
+- 사람용 글은 카탈로그의 `cleanup.*` 문구와 실행 id·크기다. 확인 방법 안내도 카탈로그 글이다(`cleanup.command.*`, `cleanup.example.*`).
 - 기록: store가 `.codaryn/cleanup.jsonl`에 개수와 크기만 남긴다.
 - 자리(이행 C-9b, U-319): 검사 뒤의 일은 앱과 CLI가 한 벌로 쓴다. 앱의 `src/app/cleanup.ts`가 그 일을 한다.
   - `summaryOf`: store의 요약.
@@ -1593,7 +1593,7 @@ codaryn revert --workspace <dir> --run <runId|latest> [--dry-run | --allow-unsaf
 
 ### 18.17 터미널에서 묻는 권한 질문 (U-110, B-5, DR-3, DR-10)
 
-- `run`은 표준 입력과 stderr가 둘 다 터미널이고 `--quiet`이 아닐 때만 엔진에 질문 통로(`EngineDeps.confirm`)를 준다(`src/cli/confirm.ts`의 `terminalConfirm`). 그 밖에는 통로가 없고 18.16대로 기본 거부다. `run`에는 `--json` 옵션이 없다. stdout이 터미널이 아니어서 JSON 한 줄을 쓰는 경우도 위 조건만 본다.
+- `run`은 표준 입력과 stderr가 둘 다 터미널이고 `--quiet`이 아닐 때만 엔진에 질문 통로(`EngineDeps.confirm`)를 준다(`src/cli/confirm.ts`의 `terminalConfirm`). 그 밖에는 통로가 없고 18.16대로 기본 거부다. `run`의 `--json`(DR-49)은 이 조건에 들지 않는다. stdout이 터미널이 아니어서 JSON 한 줄을 쓰는 경우도 위 조건만 본다.
 - 질문은 stderr에 한 줄이다: `confirm.question.command`(`{count}` = 인자 개수), `: `, 가린 실행 파일(`ConfirmRequest.subject`, 제어 문자는 바꿈), 한 칸, `prompt.yes_no_default_no`, 한 칸. 고른 언어로 쓰고, 렌더러가 없으면 영어다. 인자 자체는 보이지 않는다. 다른 사람용 글처럼 키 모양과 지금의 키 값을 가리고 제어 문자를 바꾼 뒤 쓴다.
 - 답은 한 줄이고 `apply`의 질문과 같은 규칙이다. 앞뒤 공백을 떼고 소문자로 바꿔 `y`, `yes`, `예`, `네`면 이번 호출 한 번만 허용(`allow_once`, `user`)한다. 그 밖의 줄(Enter 포함)은 그 사람의 거부(`deny`, `user`)다.
 - 줄이 오지 않으면 답이 없는 것이다(`dismissed`, 기록은 `deny`, `default`). 입력 끝, 터미널의 Ctrl+D(질문을 닫음), Enter 없는 마지막 줄, 묻다가 난 실패가 그렇다. 실행이 취소되거나 시간이 다 되면 엔진의 신호가 질문을 끝내고, 기록은 엔진이 정한다(`cancelled` 또는 `default`).
@@ -1618,7 +1618,7 @@ codaryn revert --workspace <dir> --run <runId|latest> [--dry-run | --allow-unsaf
 
 - 모두 사람용 글만 바꾼다. `report --json`, `review --json`, `changes --json`, 적용 결과(JSON)는 그대로다.
 - `report`의 사람 확인 절(N1, AXM-21): 판정이 없을 때만 "The run waits for a person's verdict (…)"를 낸다. 판정이 있으면 그 줄이 없고, 판정 줄 뒤에 ``A later review replaces it: `codaryn review --run <id> --accept | --reject`.``가 온다.
-- `report`의 계획 줄(N2, UXM-5): 계획 실행의 적용을 실행 목록의 규칙(`planApplyStateOf`, `runs`와 계획 보기와 같음)으로 본다. 적용이 없으면 예전처럼 "waiting for approval"이다. `applied`면 ``- Plan: N action(s), applied by run `<id>` (its report: `codaryn report --run <id>`).``이고, `unfinished`·`applying`·`reverted`·`record_missing`은 `runs.plan_*`와 같은 뜻의 영어다. 글을 낼 때만 실행 목록을 읽는다(`--json`이면 읽지 않는다).
+- `report`의 계획 줄(N2, UXM-5): 계획 실행의 적용을 실행 목록의 규칙(`planApplyStateOf`, `runs`와 계획 보기와 같음)으로 본다. 적용이 없으면 예전처럼 "waiting for approval"이다. `applied`면 ``- Plan: N action(s), applied by run `<id>` (its report: `codaryn report --run <id>`).``이고, `unfinished`·`applying`·`reverted`·`record_missing`은 `runs.plan_*`와 같은 뜻의 글이다(언어는 DR-77). 글을 낼 때만 실행 목록을 읽는다(`--json`이면 읽지 않는다).
 - `review --reject`(N3, AXM-21): 그 실행이 바꾼 파일이 있으면(`result.changes`가 1건 이상) 끝에 되돌리는 명령(`summary.next_revert`, `--workspace`를 쳤으면 `summary.next_revert_typed`, DR-51)을 낸다. 받아들였거나 바꾼 파일이 없으면 예전 그대로다. 그 실행의 되돌리기 기록이 `complete`이면(이미 완전히 되돌림) 내지 않는다(U-153, R-94 I2).
 - 계획 실행의 `changes`(N4, UXM-4·5): `changes.none` 대신 `changes.plan_only`(계획만 만들고 스스로 바꾼 파일은 없음), 적용이 있으면 이어서 `changes.plan_applied`(그 적용 실행이 끝났으면) 또는 `changes.plan_apply_other`(`codaryn runs`가 그 끝을 보여 줌). 실행 목록은 앱 계층의 `listRuns`로 그 실행의 작업 공간(친 `--workspace`, 또는 task 파일의 `workspaceRoot`)에서 읽는다. 읽지 못하면 예전 글(`changes.none`)이다. task 파일을 다시 읽을 때도 첫 읽기와 같은 크기 검사(DR-40 (b))를 거친다(U-153, R-94 I4).
 - 다른 작업으로 만든 계획의 적용(N5, UXM-15): 계획 실행의 작업 id(`planTaskIdOf`)가 이 적용의 것과 다르면, `apply.notice.plan_task_differs`를 적용 시작 줄 바로 다음 진행 줄로, 터미널이면 승인 질문(`apply.question`) 바로 앞에도 낸다. 끝 요약의 알림(결과의 `notices`)은 그대로다. 같은 작업 id를 엔진(`ApplyDeps.planTaskId`)에 준다. 기록과 계약은 바뀌지 않는다.

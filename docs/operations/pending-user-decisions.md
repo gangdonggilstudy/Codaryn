@@ -33,6 +33,7 @@
 - **정할 것:** 고정된 사람용 문구를 바꿀지, 바꾼다면 카탈로그 문구만 바꿀지 새 hint 줄을 더할지.
 - **왜 사용자 결정인가:** 시험이 고정한 사람용 출력이 바뀐다. PM 결정 IR21-D1로 사용자 결정 대기다(`docs/pm-status.md:164`, CP-93).
 - **근거:** 검토 보고 `00a0181a…681d1ce`(Git 밖, `.worktrees/codex-verify/.codaryn/session-comms/ir21-error-hints-review-codex2-01/report.md`). 사람용 오류 출력은 카탈로그의 `what`·`fix`와 hint 줄로 이루어지고 JSON `message`는 보이지 않는다(`src/cli/human/output-errors.ts:116–130`).
+- **문구 후보:** 나·다의 영·한 후보와 출력 예는 [문구 후보 1번](pending-user-decisions-wording.md#item-1)에 있다(후보일 뿐이다).
 
 **지금 문장**
 
@@ -74,6 +75,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** `error.internal_error.fix`를 바꿀지.
 - **왜 사용자 결정인가:** 고정된 사람용 출력이 바뀐다. PM 결정 IR5-D1로 사용자 결정 대기다(`docs/pm-status.md:154`, CP-94).
 - **근거:** 검토 보고 `4bb35a72…5bf5016`(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir5-cancel-partial-review-codex3-01/report.md`). 계약 `docs/cli-contract.md:252` "`internal_error`는 무턱대고 되풀이하지 않게 false다."
+- **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 2번](pending-user-decisions-wording.md#item-2)에 있다(후보일 뿐이다).
 
 **지금 문장**
 
@@ -101,6 +103,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 그 드문 경우까지 맞도록 안내 문구를 바꿀지.
 - **왜 사용자 결정인가:** "IR19-4의 안내 문구를 바꾸는 대안은 고정 사람 출력이라 사용자 결정 목록에 둔다"(`docs/pm-status.md:101`, CP-100).
 - **근거:** `docs/pm-status.md:99, 101`. 원 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir19-residue-review-codex3-01/report.md`).
+- **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 3번](pending-user-decisions-wording.md#item-3)에 있다(후보일 뿐이다).
 
 **지금 문장**
 
@@ -159,6 +162,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** doctor를 공용 판정으로 연결할지. 연결한다면 시험판·불명 버전의 새 결과와 새 문구 id를 승인할지, 옛 상수 `REQUIRED_NODE_MAJOR`를 유지할지, GUI 꾸러미의 루트 manifest에 `engines.node`를 넣을지.
 - **왜 사용자 결정인가:** "`doctor`를 공용 판정으로 옮기는 일(시험판·불명의 고정 출력 변화)은 뒤 결정이다"(`docs/pm-status.md:113`). 공개 `DoctorOutput`과 GUI 꾸러미 형식에 닿는다.
 - **근거:** PM 결정 RC-D2 `docs/design/readiness-check.md:108` "`doctor` 공용 판정 연결은 후속 결정이다.", 영향 `:74`, 후속 범위 `:114`.
+- **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 5번](pending-user-decisions-wording.md#item-5)에 있다(후보일 뿐이다).
 
 **지금 doctor 문장**
 

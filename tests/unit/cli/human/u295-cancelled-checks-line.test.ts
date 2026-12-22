@@ -67,6 +67,8 @@ describe("U-295: a cancelled run's summary has no checks line (option A, as DR-5
     assert.deepEqual(checksLines(linesOf(ids, result("done", "verified", 0, [PASSED]))), ["[summary.verifiers]"]);
     assert.deepEqual(checksLines(linesOf(ids, result("needs-input", "no_verifier", 3, []))), ["[summary.no_verifiers]"]);
     assert.deepEqual(checksLines(linesOf(ids, result("failed", "verifier_failed", 1, [{ ...PASSED, outcome: "fail" }]))), ["[summary.verifiers]"]);
+    // A run that ran out of model turns after a round of checks (RUN_REASONS_BY_STATUS, exit 4).
+    assert.deepEqual(checksLines(linesOf(ids, result("budget-exhausted", "max_model_turns", 4, [PASSED]))), ["[summary.verifiers]"]);
   });
 
   for (const language of MESSAGE_LANGUAGES) {

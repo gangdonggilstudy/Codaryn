@@ -131,7 +131,10 @@ function writeHuman(text: string): void {
   }
 }
 
-/** N-4: CODARYN_LANG → the config file's `language` → the OS display language → en. */
+/**
+ * N-4: CODARYN_LANG → the config file's `language` → the runtime's default locale (runtimeLocale,
+ * Node's `Intl`; on Windows it can follow the regional format rather than the display language) → en.
+ */
 function language(configLanguage: MessageLanguage | null): MessageLanguage {
   return selectMessageLanguage({ env: process.env[CODARYN_LANG_ENV] ?? null, config: configLanguage, osLocale: runtimeLocale() });
 }

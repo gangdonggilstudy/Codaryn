@@ -1026,7 +1026,7 @@ codaryn models [--config <config.json>] [--vars-file <경로>] [--json] [--use <
 ### 17.2 설정 필드 추가 (N-3, N-4, N-8)
 
 - `model`의 자리표시자(N-3): 앞뒤 공백을 뗀 값이 빈 문자열이거나 `MODEL_PLACEHOLDER_PATTERN_SOURCE`(`<...>` 모양)이면 그 단계에서 설정되지 않은 것으로 본다. task `model.model`, `CODARYN_MODEL`, 설정 `model` 모두 같다. 다음 단계로 넘어가고, 남은 것이 없으면 `run`은 `provider_not_configured`(전송 없음), `doctor`의 `model`은 `fail`이다. `init`은 키가 없으면 `MODEL_PLACEHOLDER`(`<model id>`)를 쓴다.
-- `language`(N-4): `"ko"` 또는 `"en"`. 그 밖은 `invalid_config`. 선택 순서는 `CODARYN_LANG`(ko·en만, 대소문자 무시, 그 밖의 값은 무시) → 설정 `language` → OS 표시 언어(주 태그가 `ko`면 ko) → en.
+- `language`(N-4): `"ko"` 또는 `"en"`. 그 밖은 `invalid_config`. 선택 순서는 `CODARYN_LANG`(ko·en만, 대소문자 무시, 그 밖의 값은 무시) → 설정 `language` → 런타임의 기본 로캘(Node `Intl`의 기본 로캘, `src/i18n/language.ts`의 `runtimeLocale`. Windows에서는 표시 언어가 아니라 지역 형식을 따를 수 있다. 주 태그가 `ko`면 ko) → en.
 - `profiles`(N-8): 이름 → `ConfigProfile`(`policy`, `verifiers`, `limits`, 모두 선택). 이름은 `PROFILE_NAME_PATTERN_SOURCE`, 최대 `MAX_PROFILES`(32)개. 모르는 필드는 `invalid_config`다.
   - `--profile <이름>`(run의 모든 형식과 doctor): 프로필의 `policy`·`verifiers`가 있으면 설정의 것을 대신한다(간편 형식과 한 줄 실행에서만 쓰인다). `limits`는 설정 `limits` 위에 필드별로 덮는다.
   - 한도 상한(S-7) 그대로: 프로필의 한도 필드는 설정 최상위의 같은 필드보다 클 수 없고, 최상위가 숫자인데 `null`일 수 없다. 파일을 읽을 때 모든 프로필을 검사해 `invalid_config`로 거부한다. 합친 한도는 task의 상한이 되고 절대 상한과 anthropic의 토큰 규칙도 그대로 적용한다.
@@ -1343,6 +1343,7 @@ codaryn changes [--task <task.json> | --workspace <dir> [--profile <name>]] [--c
 - 실행이 바꾼 파일마다 아래를 보인다.
   - 경로: 실행의 기록에 남은 가린 경로. 기록의 올바른 토큰(`[[CODARYN_SECRET:` 뒤 소문자 16진 16자와 `]]`)은 그대로 두고, 토큰 밖의 보이는 글만 지금 가릴 값으로 다시 가린다(`masking: "current_secrets"`, 검토 R-12 L-3).
     - 지금 가릴 값이 토큰 안에 있거나 토큰을 걸쳐 있으면 경로 전체를 다시 가린다. 이때는 토큰이 겹쳐 보일 수 있다.
+      - 예외: 값이 토큰의 고정 글자 `CODARYN_SECRET` 안에만 드는 경우(예: `SECRET`)는 기록 토큰을 그대로 두고 토큰 밖만 위 규칙대로 가린다(경로 전체를 다시 가리지 않는다). 모든 토큰이 드러내는 글자라 새로 보이는 값이 없다. 같은 값이 토큰 밖의 보이는 글에도 있으면 그 부분만 새로 가려진다(예: `SECRET-notes-[[CODARYN_SECRET:…]].md`에서 앞의 `SECRET`). `[[`·`:`·`]]`에 닿는 값은 위처럼 경로 전체를 다시 가린다(검토 T-3 L-1).
     - 올바른 토큰이 아닌 `CODARYN_SECRET` 조각(손상되거나 고쳐진 기록)은 다른 글처럼 가린다.
   - 실행이 만든 파일인지
   - 상태: `as_run_left`, `changed_since_run`, `missing`, `unknown`

@@ -102,8 +102,9 @@ function shownWith(privacy: PrivacyGateway, action: StoredPlanAction): StoredPla
 
 /**
  * G-E stand-in with the contract's behaviour: plan.json with actions and hashes only, created once.
- * DR-28: `received` keeps what the tool handed over. Until G-C's propose_plan supplies `shown`, the
- * stand-in adds it with the plan run's gateway as the tool is to (the todo test below shows the gap).
+ * DR-28: `received` keeps what the tool handed over. The real propose_plan supplies `shown` now (the
+ * test "DR-28: the real propose_plan hands every action to the store with its shown form" below);
+ * the stand-in adds it with the plan run's gateway only to an action that comes without it.
  */
 function planRecorder(root: string, runId: string, privacy: PrivacyGateway, received: StoredPlanAction[][] = []): PlanRecorder {
   return {

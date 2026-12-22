@@ -764,7 +764,7 @@ codaryn: error — the model provider is not fully configured (key, model, outpu
 
 - **`--quiet`**: `run`, `revert`, `apply`가 받는다. 진행 줄, 끝 요약, 오류 설명을 모두 생략한다. stdout의 JSON 한 줄은 그대로이고, 콘솔에서도 나온다(10절 "터미널에서").
 
-**언어:** 사람용 글(위 출력, 도움말, `doctor`)은 한국어와 영어다. 고르는 순서는 `CODARYN_LANG`(`ko`·`en`, 대소문자 무시) → 설정 파일 `language` → OS 표시 언어(한국어면 ko) → en이다. `CODARYN_LANG`이 그 밖의 값이면 무시하고 `doctor`의 메시지 언어 항목이 `[warning]`으로 알린다. 오류 코드, JSON 필드, 종료 코드, 명령 이름, `--json` 출력은 영어로 고정이다. 같은 오류의 한국어 출력 예:
+**언어:** 사람용 글(위 출력, 도움말, `doctor`)은 한국어와 영어다. 고르는 순서는 `CODARYN_LANG`(`ko`·`en`, 대소문자 무시) → 설정 파일 `language` → OS 로캘(Node `Intl` 기본 로캘, 언어가 한국어면 ko. Windows에서는 표시 언어가 아니라 지역 형식을 따를 수 있다, 16절 "OS 언어 판단") → en이다. `CODARYN_LANG`이 그 밖의 값이면 무시하고 `doctor`의 메시지 언어 항목이 `[warning]`으로 알린다. 오류 코드, JSON 필드, 종료 코드, 명령 이름, `--json` 출력은 영어로 고정이다. 같은 오류의 한국어 출력 예:
 
 ```
 codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 않습니다 (invalid_config)
@@ -909,7 +909,7 @@ node dist/src/cli/main.js report --workspace D:\work\notes --run 20261112T031500
 ```
 
 - 그 실행의 `result.json`과 `journal.jsonl`(가림본)만 읽어 Markdown 요약을 낸다. 아무것도 바꾸지 않고 잠금도 잡지 않는다.
-- **보고서 언어(DR-77):** CLI의 사람용 Markdown은 `CODARYN_LANG`(ko/en) → OS 표시 언어 → en 순서이며, 이 명령은 설정 파일의 `language`를 추가로 읽지 않는다. 한국어가 선택되면 한국어 보고서다. GUI의 보고서 저장은 저장할 때의 창 언어를 쓴다. 앱·CLI 어댑터의 직접 호출에서 언어를 생략하면 기존 영어다. 모델·검증기·사용자가 쓴 글과 코드·경로는 번역하지 않으며, `report --json`·실행 기록·종료 코드는 그대로다.
+- **보고서 언어(DR-77):** CLI의 사람용 Markdown은 `CODARYN_LANG`(ko/en) → OS 로캘(Node `Intl` 기본 로캘, 8절 "언어") → en 순서이며, 이 명령은 설정 파일의 `language`를 추가로 읽지 않는다. 한국어가 선택되면 한국어 보고서다. GUI의 보고서 저장은 저장할 때의 창 언어를 쓴다. 앱·CLI 어댑터의 직접 호출에서 언어를 생략하면 기존 영어다. 모델·검증기·사용자가 쓴 글과 코드·경로는 번역하지 않으며, `report --json`·실행 기록·종료 코드는 그대로다.
 - 절: 실행 요약(실행 id, 작업, 제공자, 결과), 검증(마지막 회차와 통과하지 않은 검증기의 근거. 검증기는 순번), 보호 대상, 변경, 에이전트의 마지막 답(있을 때. 검증된 사실이 아니라는 머리말과 함께, 8절), 사용량(한도 대비, 거부된 도구 호출 수, 실패한 도구 호출 수), 검사하지 않은 범위.
 - 사용량의 도구 호출 줄은 실패가 있으면 그 수를 함께 적는다(U-18). 8절 "실패한 호출"의 실행에서는 `- Tool calls: 5 of 12 (denied: 1, failed: 3)`였다. 실패가 없으면 `, failed`가 붙지 않아 예전과 같다(3절 체험의 `Tool calls: 3 of 8 (denied: 1)`).
   - `result.json`이 없는 실행(`incomplete`)의 보고서는 기록에서 센 `- Denied tool calls: 1`과 `- Failed tool calls: 3` 줄을 적는다. 같은 실행의 `result.json`을 지우고 확인했다(main `4010905`).
@@ -1410,7 +1410,7 @@ node --test dist/tests/live/openai-live.js
 - **실행 기록 변조(결정 DR-38, DR-37 (b)):** `report`, `changes`, `revert`는 `.codaryn\`의 실행 기록을 믿는다. 이 폴더는 모델의 파일 도구로는 쓸 수 없지만, 허용한 명령이나 같은 사용자의 다른 프로그램은 쓸 수 있다.
   - **실행 중의 변경은 알아챈다.** 실행의 시작과 끝, 그리고 명령을 돌린 뒤마다 `.codaryn\`을 살피고, 그 실행이 쓴 것 말고 바뀐 것이 있는지 본다. 다른 것이 바뀌었으면 실행을 `failed`/`state_changed`(종료 1)로 끝내고 그 실행에 "기록이 바뀜" 표시를 남긴다. 확인(main `6df2eae`, 허용한 `node` 명령이 고침): 그 실행 자신의 기록, 이미 끝난 다른 실행의 `result.json`, `.codaryn\`에 새 파일 하나 모두 이렇게 끝났다. 끝 요약은 `the state directory was changed by something other than the run, or could not be checked (failed/state_changed)`와 "허용한 명령과 검사를 살펴보라"는 안내를 낸다.
   - 표시가 붙는 것은 그때 돌던 실행이다. 기록이 고쳐진 다른 실행에는 표시가 없다.
-  - 표시가 있는 실행: `report`가 `This run has a records-changed mark: … this report may not match what happened.`를 낸다. `changes`는 파일 글을 보이지 않는다(이유는 `masking_unverified`로만 나오고 표시는 따로 말하지 않는다). `revert`는 막지 않고 파일마다 스냅숏과 다이제스트를 확인하며 JSON에 `recordsChanged: true`를 싣는다. 사람용 글에는 파일 목록 뒤에 `This run has a records-changed mark. The revert still checks every file against its snapshot and digest.`(한국어 `이 실행에는 기록 변경 표시가 있습니다. 되돌리기는 그래도 파일마다 스냅샷과 다이제스트를 확인합니다.`)가 나온다(U-139). `runs`는 결과 칸 끝에 짧은 표시를 붙이고, 그 뜻은 표 아래에 한 줄로 한 번 말한다(U-157). `--json`에는 `recordsChanged: true`가 있다. `runs`의 실제 출력(U-157, 파일 하나를 만든 뒤 허용한 `node -e` 명령이 `.codaryn\`에 파일 하나를 쓴 실행):
+  - 표시가 있는 실행: `report`가 `This run has a records-changed mark: … this report may not match what happened.`를 낸다. `changes`는 파일 글을 보이지 않고 경로와 상태만 보인다. 사람용 글은 제목 바로 다음 줄에 `This run has a records-changed mark, so no file text is shown; only paths and states.`(한국어 `이 실행에는 기록 변경 표시가 있어 파일 글을 보이지 않습니다. 경로와 상태만 보입니다.`)를 내고, 파일마다의 이유(`masking_unverified` 등)는 따로 나온다(U-43). `changes --json`에는 `recordsChanged: true`가 있다. `revert`는 막지 않고 파일마다 스냅숏과 다이제스트를 확인하며 JSON에 `recordsChanged: true`를 싣는다. 사람용 글에는 파일 목록 뒤에 `This run has a records-changed mark. The revert still checks every file against its snapshot and digest.`(한국어 `이 실행에는 기록 변경 표시가 있습니다. 되돌리기는 그래도 파일마다 스냅샷과 다이제스트를 확인합니다.`)가 나온다(U-139). `runs`는 결과 칸 끝에 짧은 표시를 붙이고, 그 뜻은 표 아래에 한 줄로 한 번 말한다(U-157). `--json`에는 `recordsChanged: true`가 있다. `runs`의 실제 출력(U-157, 파일 하나를 만든 뒤 허용한 `node -e` 명령이 `.codaryn\`에 파일 하나를 쓴 실행):
 
     ```
     run id (UTC)               started (local)      changes  result

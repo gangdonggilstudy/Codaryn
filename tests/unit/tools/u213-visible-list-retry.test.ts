@@ -141,8 +141,10 @@ test("U-213 visible listing: no try starts 2 s or more after the search began (s
   const { workspace, links } = await burstWorkspace(Infinity, 700);
   const outcome = await search(workspace);
   assert.equal(outcome.ok ? "listed" : outcome.code, "io_error");
-  // Tries of 700 ms or more: a fourth would start after 2 s. A busier machine stops sooner, as the limit allows.
-  assert.ok(links() >= 1 && links() <= 3, `${links()} tries of 700 ms or more within 2 s`);
+  // Tries of 700 ms or more: a fourth would start after 2 s. A busier machine stops sooner, as the limit allows,
+  // but the first try ends well within 2 s (about 0.72 s), so a second always starts: a limit that has passed
+  // already or is far too short shows as a single try (review u213-review-codex3-01, low 1).
+  assert.ok(links() >= 2 && links() <= 3, `${links()} tries of 700 ms or more within 2 s`);
 });
 
 test("U-213 visible listing: the run's signal ends a wait at once", { skip: !junctions && "no junctions here" }, async () => {
@@ -164,6 +166,8 @@ test("U-213 visible listing: called without options it keeps its own 2 s limit, 
   const hidden = await compilePathSet(["secret"], { match: "prefix", onUnusable: "covers" }).snapshot(workspace);
   const listed = await workspace.list(dir.path, { leaveOut: leaveOutUnreadable(workspace, hidden) });
   assert.equal(listed.ok ? "listed" : listed.code, "io_error");
-  // Without its own limit, six tries of 700 ms would be made; its 2 s stops them by the third, sooner on a busier machine.
-  assert.ok(links() >= 1 && links() <= 3, `${links()} tries of 700 ms or more within 2 s`);
+  // Without its own limit, six tries of 700 ms would be made; its 2 s stops them by the third, sooner on a busier
+  // machine. The first try ends well within 2 s, so a second always starts: a default limit that has passed
+  // already (a listing that stops after its first try) fails here (review u213-review-codex3-01, low 1).
+  assert.ok(links() >= 2 && links() <= 3, `${links()} tries of 700 ms or more within 2 s`);
 });

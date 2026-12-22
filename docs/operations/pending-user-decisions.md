@@ -1,11 +1,11 @@
 # 사용자 결정 대기 항목
 
-- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목).
+- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목). 뒤에 더한 15·16번의 줄은 main `8c1b26c5a1bd61d85d028be50e94d078213cd21e` 기준이다.
 - **결정은 사용자가 한다. 이 문서는 흩어진 기록을 한곳에 정리했을 뿐 결정을 대신하지 않는다.**
 - 항목마다 선택지(가·나…) 가운데 하나를 고르거나 "보류"(지금 상태로 두고 나중에 다시 본다)를 고르면 된다.
 - 권고는 기록(PM 결정, 검토 보고, 설계 문서)에 있는 것만 옮겼다. 기록에 없으면 "권고 없음"이라 적었고, 이 문서가 새로 권고하지 않는다.
 - 일의 크기는 모두 어림이다([추정]). 저장소의 소스·시험·문서에서 인용한 문장은 그대로 옮겼다.
-- 항목 출처: pm-status CP-106 "배정할 수 없는 것", CP-107 "남은 위험", 작업 지시 `user-decision-packet-codex1-01`의 질문 1.
+- 항목 출처: pm-status CP-106 "배정할 수 없는 것", CP-107 "남은 위험", 작업 지시 `user-decision-packet-codex1-01`의 질문 1. 15·16번은 그 뒤 검토가 찾은 고정 사람 출력의 어긋남이다(작업 지시 `wording-fix-items-codex1-01`).
 - 작업자 보고서처럼 Git 밖에 있는 운영 기록(작업자 worktree의 `.codaryn/` 보고, 관리용 `.codaryn/`의 패킷 등)은 경로와 한두 줄 요약만 적었다. 이 기록은 관리용 PC에만 있고 원격에 백업되지 않아(14번 항목) 독자가 원문과 대조할 수 없다.
 
 ## 요약 표
@@ -26,6 +26,8 @@
 | 12 | IR4-1 구현 | Windows 잠금 시작 시각의 원천을 맞추는 구현(방향은 PM이 정함) | 3 (보류·구현·구현과 실기) | 방향 "가"는 설계·PM, 보류 해제 권고 없음 | 3~5단위 |
 | 13 | 회수 뒤 기본 관리자 | "회수하면 Codex 권한" 규칙을 D06 뒤에 둘지 | 2 (유지·바꿈) | 권고 없음 | 문서 10~15줄 |
 | 14 | `.codaryn/` 백업 | Git 밖 운영 기록을 원격에 올릴지·어디로 | 2 (두기·올리기) | 권고 없음 | 올리면 대상 추리기·비밀 검사·공개 범위 확인 |
+| 15 | 검증 전에 끝난 실행의 검증 줄 | 검증을 둔 task도 검증 전에 끝나면 "Checks: none configured"라고 함 | 3 (유지·줄 뺌·새 문구) | 권고 없음 | 줄 뺌: 2~3파일 10~40줄. 새 문구: 6~9파일 50~120줄 |
+| 16 | doctor의 "display language" | doctor 언어 출처 글이 실제 판단(로캘)과 다름 | 2 (유지·바꿈) | 권고 없음 | 2~3파일 10~20줄 |
 
 ## 1. IR21-1·IR21-2 — 입력 오류의 사람용 안내
 
@@ -33,6 +35,7 @@
 - **정할 것:** 고정된 사람용 문구를 바꿀지, 바꾼다면 카탈로그 문구만 바꿀지 새 hint 줄을 더할지.
 - **왜 사용자 결정인가:** 시험이 고정한 사람용 출력이 바뀐다. PM 결정 IR21-D1로 사용자 결정 대기다(`docs/pm-status.md:164`, CP-93).
 - **근거:** 검토 보고 `00a0181a…681d1ce`(Git 밖, `.worktrees/codex-verify/.codaryn/session-comms/ir21-error-hints-review-codex2-01/report.md`). 사람용 오류 출력은 카탈로그의 `what`·`fix`와 hint 줄로 이루어지고 JSON `message`는 보이지 않는다(`src/cli/human/output-errors.ts:116–130`).
+- **문구 후보:** 나·다의 영·한 후보와 출력 예는 [문구 후보 1번](pending-user-decisions-wording.md#item-1)에 있다(후보일 뿐이다).
 
 **지금 문장**
 
@@ -74,6 +77,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** `error.internal_error.fix`를 바꿀지.
 - **왜 사용자 결정인가:** 고정된 사람용 출력이 바뀐다. PM 결정 IR5-D1로 사용자 결정 대기다(`docs/pm-status.md:154`, CP-94).
 - **근거:** 검토 보고 `4bb35a72…5bf5016`(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir5-cancel-partial-review-codex3-01/report.md`). 계약 `docs/cli-contract.md:252` "`internal_error`는 무턱대고 되풀이하지 않게 false다."
+- **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 2번](pending-user-decisions-wording.md#item-2)에 있다(후보일 뿐이다).
 
 **지금 문장**
 
@@ -101,6 +105,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 그 드문 경우까지 맞도록 안내 문구를 바꿀지.
 - **왜 사용자 결정인가:** "IR19-4의 안내 문구를 바꾸는 대안은 고정 사람 출력이라 사용자 결정 목록에 둔다"(`docs/pm-status.md:101`, CP-100).
 - **근거:** `docs/pm-status.md:99, 101`. 원 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir19-residue-review-codex3-01/report.md`).
+- **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 3번](pending-user-decisions-wording.md#item-3)에 있다(후보일 뿐이다).
 
 **지금 문장**
 
@@ -160,6 +165,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** doctor를 공용 판정으로 연결할지. 연결한다면 시험판·불명 버전의 새 결과와 새 문구 id를 승인할지, 옛 상수 `REQUIRED_NODE_MAJOR`를 유지할지, GUI 꾸러미의 루트 manifest에 `engines.node`를 넣을지.
 - **왜 사용자 결정인가:** "`doctor`를 공용 판정으로 옮기는 일(시험판·불명의 고정 출력 변화)은 뒤 결정이다"(`docs/pm-status.md:113`). 공개 `DoctorOutput`과 GUI 꾸러미 형식에 닿는다.
 - **근거:** PM 결정 RC-D2 `docs/design/readiness-check.md:108` "`doctor` 공용 판정 연결은 후속 결정이다.", 영향 `:74`, 후속 범위 `:114`.
+- **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 5번](pending-user-decisions-wording.md#item-5)에 있다(후보일 뿐이다).
 
 **지금 doctor 문장**
 
@@ -173,7 +179,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 **선택지**
 
 - 가. 지금대로 둔다(RC-D2 현행). 두 판정은 안정판 경계(N−1.9.0·N.0.0·N.1.0)에서만 같다고 시험으로 묶여 있다(`tests/unit/scripts/readiness-v1.test.ts:121–139`).
-- 나. 공용 판정으로 연결한다. "지원되는 안정판과 낮은 안정판의 기존 메시지·텍스트 ID·인자를 보존할 수 있다. 시험판·비정상 버전·요구 자료 누락은 기존 숫자 접두 비교와 결과가 달라질 수 있다. 불명은 기존 `fail` 상태에 대응하고 전용 문구 ID를 제안한다."(`readiness-check.md:74`) 예: `26.0.0-nightly.1`, `26x.0.0`, `026.0.0`을 지금 doctor는 첫 숫자 26으로 읽어 `ok`로 보지만, 준비 점검은 시험판이나 불명으로 본다(`readiness-v1.test.ts:141–147`). 연결하면 이 경우가 `fail`과 새 문구가 된다. 새 doctor 문장의 초안은 기록에 없다. 같은 상태를 준비 점검은 "Prerelease Node.js versions are unsupported." / "Node.js 시험판은 지원하지 않습니다.", "Node.js version could not be confirmed." / "Node.js 버전을 확인할 수 없습니다."로 쓴다(`scripts/readiness/output.mjs:9–10, 26–27`, 별도 계약). GUI 꾸러미에 `engines.node`를 넣으면 `gui/tests/unit/gu9-package-script.test.ts:199`의 단언도 바뀐다.
+- 나. 공용 판정으로 연결한다. "지원되는 안정판과 낮은 안정판의 기존 메시지·텍스트 ID·인자를 보존할 수 있다. 시험판·비정상 버전·요구 자료 누락은 기존 숫자 접두 비교와 결과가 달라질 수 있다. 불명은 기존 `fail` 상태에 대응하고 전용 문구 ID를 제안한다."(`readiness-check.md:74`) 예: `26.0.0-nightly.1`, `26x.0.0`, `026.0.0`을 지금 doctor는 첫 숫자 26으로 읽어 `ok`로 보지만, 준비 점검은 시험판이나 불명으로 본다(`readiness-v1.test.ts:141–147`). 연결하면 이 경우가 `fail`이 된다(문구는 기존 fail 글이거나 새 문구 id, [문구 후보 5번](pending-user-decisions-wording.md#item-5)). 설계·PM 기록에는 새 doctor 문장의 초안이 없다. 같은 상태를 준비 점검은 "Prerelease Node.js versions are unsupported." / "Node.js 시험판은 지원하지 않습니다.", "Node.js version could not be confirmed." / "Node.js 버전을 확인할 수 없습니다."로 쓴다(`scripts/readiness/output.mjs:9–10, 26–27`, 별도 계약). GUI 꾸러미에 `engines.node`를 넣으면 `gui/tests/unit/gu9-package-script.test.ts:199`의 단언도 바뀐다.
 
 **기록의 권고:** 설계 초기 권고는 연결이었다(`readiness-check.md:5` "순수 판정을 `doctor`와 공유하는 설계를 제안했다"). PM은 RC-D2로 연결을 미뤘다. 연결 여부와 새 문장을 정한 PM 권고는 없다.
 
@@ -356,6 +362,53 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 **기록의 권고:** 권고 없음.
 
 **결정 뒤 크기와 검증:** 나는 대상 추리기, 범위 비밀 검사(D08의 `check-secrets --range` 절차, `docs/pm-status.md:46`), 공개 범위 확인, 올린 목록과 해시 대조가 필요하다 [추정].
+
+## 15. 검증 전에 끝난 실행의 "Checks: none configured"
+
+- **요약:** task에 검증이 있어도, 검증 전에 끝난 실행(예: 모델 턴 한도의 `budget-exhausted`, 모델 요청 실패의 `failed`)의 사람용 끝 요약은 "Checks: none configured"(한국어 "검증: 지정한 검증 없음")라고 한다. 렌더러는 결과에 검증 결과가 없으면 이 줄을 쓰고(`src/cli/human/output-summary.ts:126, 133–138`), 요약 문맥 `RunSummaryContext`(`src/contracts/human.ts:672`)에는 task의 검증 수가 없어 "검증이 없음"과 "검증 전에 끝남"을 가르지 못한다. JSON 결과와 종료 코드는 맞다.
+- **정할 것:** 이 줄을 그대로 둘지, 검증 전에 끝난 실행에서 뺄지, 검증 수를 넘겨 다른 문구를 쓸지.
+- **왜 사용자 결정인가:** 고정된 사람용 출력이 바뀐다. PM 판단(CP-110): 같은 줄의 선례 T-2는 기존 TODO 시험이 이미 그 동작을 고정해 두어(앞선 결정) PM이 정했다. 15번은 그런 기록이 없고 고정 사람 출력을 더 넓게 바꾸므로 1번(IR21) 선례대로 사용자 결정이다.
+- **근거:** 문구 `src/i18n/en.ts:66` "Checks: none configured", `src/i18n/ko.ts:65` "검증: 지정한 검증 없음". 독립 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/followups-tests-review-codex3-01/report.md`)가 실제 CLI로 재현했다: 검증 하나와 모델 턴 한도 2를 둔 task가 `budget-exhausted/max_model_turns`·종료 4·검증 결과 0으로 끝나며 이 줄을 냈다. 선례로 취소된 실행은 T-2(U-295)로 이 줄을 뺐다(계약 변경 없음, JSON 그대로, `docs/pm-status.md:45`, CP-109). 첫 턴 전에 끝난 실행의 같은 줄은 U-295 때부터 기록에 있었다(`docs/pm-status.md:852`).
+
+**선택지**
+
+- 가. 유지. 검증 결과가 없으면 지금처럼 이 줄을 쓴다(취소된 실행과 계획 실행은 빼는 지금 규칙 그대로). 남는 문제: 검증을 둔 task가 검증 전에 끝나면 계속 "지정한 검증 없음"이라고 한다(JSON과 종료 코드는 맞다).
+- 나. 검증 전에 끝난 실행에서도 이 줄을 뺀다(T-2와 같은 꼴, 계약·JSON 그대로). 렌더러는 검증 수를 모르므로, 검증 결과가 없을 때 결과의 상태·사유로 가른다(검증 결과가 있으면 지금처럼 통과 수 줄을 쓴다).
+  - 검증 결과 없이 검증 전에 끝날 수 있는 길: `budget-exhausted`(한도), `failed/model_error`(모델 요청 실패와 검증 차례 안의 가림 실패, `src/engine/run-verify.ts:97–98`), `failed/plan_stale`(`src/contracts/engine.ts:77–79`), 검증 직전 확인 등의 `needs-input/protected_changed`·`failed/state_changed`(`run-verify.ts:68–71`, `src/engine/pure.ts:47, 49`), `needs-input/unknown_tool_outcome`(`pure.ts:46`).
+  - 어느 상태·사유에서 뺄지도 이 선택지에서 정한다. 검증이 없어 끝난 `needs-input/no_verifier`와, 검증 없는 `human_review` task의 `needs-input/awaiting_review`(`run-verify.ts:63`, `pure.ts:54`)는 줄을 남긴다.
+  - 남는 문제: 검증이 정말 없는 task가 뺀 상태·사유로 끝날 때도 "검증 없음"을 말하는 줄이 사라진다.
+- 다. task의 검증 수를 요약 문맥에 넘겨(`RunSummaryContext` 계약 변경) 검증이 있었는데 돌지 않았으면 새 문구를 쓴다. 비용: 계약 변경과 카탈로그 새 id·두 언어 문안이 필요하고, 문안 후보는 기록에 없다.
+
+**기록의 권고:** 권고 없음. 검토 보고는 고정 사람 출력 변경이라 취소 실행 때처럼 결정이 먼저라고만 적었다. 선례: 취소된 실행은 PM이 방식 A(취소 실행 요약에서 검증 줄 생략, 계약 변경 없음)로 정했다(`docs/pm-status.md:58`, CP-108). 그 범위는 취소 실행뿐이고 다른 실행은 줄을 남겼다(`tests/unit/cli/human/u295-cancelled-checks-line.test.ts:7` "Every other run keeps its line.").
+
+**결정 뒤 크기와 검증:** 나는 렌더러 조건과 U-295 시험(`tests/unit/cli/human/u295-cancelled-checks-line.test.ts`)의 사례를 더하는 2~3파일 10~40줄 [추정]이다. 지금 고정 시험 가운데 기대값이 바뀌는 것은 없다. 이 줄을 고정한 사례는 `needs-input/no_verifier`(`tests/integration/n20-c6a-run-pins.test.ts:85, 105`, `tests/unit/cli/human/g-output.test.ts:131`, u295 시험 :68·:80–81), `done`(`tests/unit/cli/human/output.test.ts:212`), 잘못된 결과(`tests/unit/cli/output-family.test.ts:112`)뿐이다. 다만 사용 안내 예시 `docs/usage.md:2461`(`failed/plan_stale`)·`:2490`(`failed/model_error`)은 바뀐다. 다는 계약·실행 쪽 연결·렌더러·두 언어 카탈로그·문구 인자 계약·시험까지 6~9파일 50~120줄 [추정]이다. 검증은 타입 검사, 관련 unit, integration n20, 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
+
+## 16. doctor 문구의 "display language"
+
+- **요약:** doctor가 메시지 언어를 OS에서 골랐을 때의 사람용 글과 언어 출처 글이 "display language"(표시 언어)라고 한다. 실제 판단은 CLI가 Node `Intl` 기본 로캘, GUI가 Electron `app.getLocale()`이고, Windows에서 `Intl` 로캘은 표시 언어가 아니라 지역 형식을 따를 수 있다(`docs/usage.md:1443`, `docs/decision-register.md` 14.1 "언어"). 일부 문서·주석은 실제 판단으로 고쳤다(`docs/usage.md:767`, `src/contracts/human.ts:64–68`, `src/cli/main.ts:135–136`). 같은 말이 남은 주석은 아래 "지금 문장" 표 뒤에 적었다.
+- **정할 것:** 아래 두 문구 id의 글을 바꿀지.
+- **왜 사용자 결정인가:** 고정 사람 출력(doctor 출력)이 바뀐다. PM 판단(CP-110): 15번처럼 앞서 그 동작을 고정한 기록이 없고 고정 사람 출력을 더 넓게 바꾸므로 1번(IR21) 선례대로 사용자 결정이다.
+- **근거:** doctor는 `doctor.language.from_${source}`를 고른다(`src/app/doctor.ts:561`). JSON `message`는 "messages use … (from os)"라 "display language"가 없다(:560).
+
+**지금 문장**
+
+| 문구 id | 영어 (`src/i18n/en.ts`) | 한국어 (`src/i18n/ko.ts`) |
+| --- | --- | --- |
+| `doctor.language.from_os` | :541 "message language {language} (from the operating system's display language)" | :540 "메시지 언어 {language}(OS 표시 언어)" |
+| `language.source.os` | :768 "the operating system's display language" | :767 "OS 표시 언어" |
+
+`language.source.os`를 직접 그리는 곳은 없다(`src`·`gui/src`, 문자열 틀로 만든 id까지 찾았다). id 목록·타입(`src/contracts/human.ts:508, 572`), 주석(`human.ts:97, 475`, `src/contracts/human-messages.ts:565`), 계약 문서(`docs/cli-contract.md:1114`), id 존재 시험(`tests/unit/contracts/n20-contract.test.ts:35`)에만 나온다. `human.ts:97`의 주석은 doctor가 이 id를 쓴다고 적지만 doctor는 `doctor.language.from_${source}`를 쓴다(`src/app/doctor.ts:561`). "display language"가 남은 주석은 `src/contracts/config.ts:52`, `src/i18n/language.ts:5`, `gui/src/engine-host/main.ts:196`, `gui/src/engine-host/settings.ts:176`, `tests/support/cli.ts:84`이고, 출력이 아니다.
+
+**바뀔 문장:** 제안 문구 없음. 사용 안내는 같은 자리를 "OS 로캘(Node `Intl` 기본 로캘, …)"로 적는다(`docs/usage.md:767`).
+
+**선택지**
+
+- 가. 유지. 남는 문제: OS 자리의 실제 판단은 로캘이라, 로캘과 표시 언어가 다른 Windows에서는 글이 실제 판단과 다르다(`docs/usage.md:1443`).
+- 나. 두 문구 id의 영·한 글을 실제 판단에 맞게 바꾼다. JSON·종료 코드는 그대로다. 비용: 두 언어 문안을 새로 만들어야 하고(기록에 없음), 바뀐 글을 고정하는 시험이 는다.
+
+**기록의 권고:** 권고 없음.
+
+**결정 뒤 크기와 검증:** 나는 영·한 각 두 줄과 새 고정 시험 하나로 2~3파일 10~20줄 [추정]이다. 글자 그대로 고정한 시험은 없다(git grep: `gui/tests/unit/u78-window-language.test.ts:54`는 시험 이름, `tests/support/cli.ts:84`는 주석이다). 사용 안내의 doctor 예(`docs/usage.md:654`)는 출처가 CODARYN_LANG이라 바뀌지 않는다. 검증은 카탈로그 형식 unit과 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
 
 ## 이 문서에 없는 것
 

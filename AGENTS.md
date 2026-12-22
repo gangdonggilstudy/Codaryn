@@ -3,17 +3,19 @@
 ## 의사결정과 작업 분담
 
 - 2026-11-28 사용자 지시 D01로 Claude Code `cdr-claude05`(`w3:pP`)에 오케스트레이터를 이관한다. 관리용 main의 `docs/pm-control.json`에서 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`를 확인한다. [D01 인계](docs/operations/pm-handoff-2026-11-28.md)의 권한 이전·인수 절차를 따르며 새 PM만 배정·통합·커밋·푸시를 수행한다. 아래 이전 PM과 에이전트 배정 제한은 당시 이력이다. 새 PM은 기존 교육·검토·Git·승인 범위 안에서 작업자 역할을 결정한다. 2026-11-28 인수한 PM의 결정으로 작업자는 넷이다: 이전 PM codex-worker(`w3:pJ`, PM 권한 없음, 작업 공간 `claude-general`), codex-worker-2(`w3:pK`)·codex-worker-3(`w3:pM`)·codex-worker-4(`w3:pN`). 인수 당시 넷은 Codex 세션이었다(이력).
-- 2026-12-22 사용자 지시 D06으로 작업자 넷이 Claude Code 세션(새 대화)이 되었다. 슬롯 이름(`codex-worker`…)은 도구·기록의 고정 ID로 남으며 이름의 codex는 세션 종류를 뜻하지 않는다. 각 작업자는 PM이 사전 교육 보고를 읽고 ACK한 뒤 배정받는다. 구현자와 독립 검토자는 서로 다른 세션으로 하고 PM 자신의 구현도 다른 세션이 검토한다. 규칙이 교차 모델·Codex 검토를 요구하면 작성자가 아닌 다른 Claude 세션이 검토하고 D06 예외로 기록한다. 같은 날 D07로 교육을 마친 작업자 전원에게 일을 주며, PM·작업자는 Claude 하위 에이전트로 독립적인 조사·구현·검증·검토를 병렬 처리할 수 있다. 소유 파일 충돌 방지와 작성자가 아닌 세션의 검토 규칙은 그대로이고, 하위 에이전트의 확인은 다른 작업자 세션의 독립 검토를 대신하지 않는다(PM의 해석, 2026-12-22). 근거는 [PM 상태](docs/pm-status.md)의 CP-105·CP-106과 관리용 main `docs/pm-control.json`의 `operating_directive`다.
+- 2026-12-22 사용자 지시 D06으로 작업자 넷이 Claude Code 세션(새 대화)이 되었다. 슬롯 이름(`codex-worker`…)은 도구·기록의 고정 ID로 남으며 이름의 codex는 세션 종류를 뜻하지 않는다. 각 작업자는 PM이 사전 교육 보고를 읽고 ACK한 뒤 배정받는다. 구현자와 독립 검토자는 서로 다른 세션으로 하고 PM 자신의 구현도 다른 세션이 검토한다. 규칙이 교차 모델·Codex 검토를 요구하면 작성자가 아닌 다른 Claude 세션이 검토하고 D06 예외로 기록한다. 같은 날 D07로 교육을 마친 작업자 전원에게 일을 주며, PM·작업자는 Claude 하위 에이전트로 독립적인 조사·구현·검증·검토를 병렬 처리할 수 있다. 소유 파일 충돌 방지와 작성자가 아닌 세션의 검토 규칙은 그대로다. 근거는 [PM 상태](docs/pm-status.md)의 CP-105·CP-106과 관리용 main `docs/pm-control.json`의 `operating_directive`다.
+- [운영] 하위 에이전트의 결과와 책임은 그 작업을 맡은 세션에 있고, 하위 에이전트의 확인은 다른 작업자 세션의 독립 검토를 대신하지 않는다(PM의 해석, 2026-12-22).
 
 - 위임 기준: 관리용 main의 docs/pm-control.json이 active이면 그 위임의 PM(지금은 D01의 Claude Code `cdr-claude05`)이 docs/pm-handoff.md와 그 문서가 가리키는 최신 인계의 범위에서 PM 판단·배분·검증·통합·커밋·푸시를 맡는다. Codex는 회수 권한을 유지한다. 아래에서 Codex 관리자에게 붙은 관리 규칙은 이 기간에 현재 active 위임의 PM에게 적용된다.
 
 - 사용자가 제품 방향과 범위를 정한다. 기본 개발 관리자는 Codex이며, 위임이 active인 동안은 그 위임의 PM이 개발 관리자로서 기술 판단, 작업 배분, 검증, 통합을 책임진다.
 - [이력] 2026-11-14 사용자 지시로 Claude 임시 PM 위임을 회수했다. 현재 PM·통합자는 codex-review이며, 구현·문서·분석·검증은 기존 Codex 세션에만 배정하고 독립 검토 후 채택한다. Claude 배정 문구와 과거 세션 표는 당시 이력이다.
-- [이력] 2026-11-15 최신 사용자 지시로 Claude `w3:pG`에 오케스트레이터를 다시 인계한다. 위 줄의 codex-review PM·Claude 배정 금지는 회수 당시 이력이다. main `docs/pm-control.json`의 `pm-20261115-claude-01`이 active이면 해당 Claude가 유일한 PM·통합·커밋·푸시 담당이며 codex-review는 일반 작업자다. 구현·문서·분석·검증은 기존 Codex 작업자에게 배정한다. 전체 인계와 통신 전환은 `docs/operations/pm-handoff-2026-11-15.md`를 따른다. 사용자 추가 지시대로 어떤 Git trailer도 넣지 않는다.
-- [이력] 2026-11-22 사용자 결정으로 새 세션 두 개를 작업자로 쓴다: codex-worker(`w3:pJ`, Codex)와 claude-worker(`w3:pH`, Claude Code). 둘은 사전 교육을 통과했다. 구현·문서·분석·검증은 이 두 작업자에게 배정하고, 구현자와 검토자는 서로 다른 세션으로 한다. 통합·커밋·푸시는 계속 현재 PM만 한다. 위 줄들의 옛 Codex 세션(codex-review 포함)은 지금 없다.
-- [이력] 2026-11-27 사용자 직접 지시로 오케스트레이터를 codex-worker(`w3:pJ`)에게 임시 이관했다. main `docs/pm-control.json`의 `pm-20261127-codex-01`·`active`·`owner_pane=w3:pJ`가 현재 권한 기준이다. 작업자는 Codex인 codex-worker-2(`w3:pK`)만 쓰고 claude-worker(`w3:pH`)에게 새 일을 주지 않는다. 위 Claude 위임과 작업자 표는 당시 이력이며, 현재 인계와 운영은 `docs/operations/pm-handoff-2026-11-27.md`를 따른다. PM 자신의 구현은 다른 세션이 검토한다.
+- [이력] 2026-11-15 최신 사용자 지시로 Claude `w3:pG`에 오케스트레이터를 다시 인계한다. 위 줄의 codex-review PM·Claude 배정 금지는 회수 당시 이력이다. main `docs/pm-control.json`의 `pm-20261115-claude-01`이 active이면 해당 Claude가 유일한 PM·통합·커밋·푸시 담당이며 codex-review는 일반 작업자다. 구현·문서·분석·검증은 기존 Codex 작업자에게 배정한다. 전체 인계와 통신 전환은 `docs/operations/pm-handoff-2026-11-15.md`를 따른다.
+- [이력] 2026-11-22 사용자 결정으로 새 세션 두 개를 작업자로 쓴다: codex-worker(`w3:pJ`, Codex)와 claude-worker(`w3:pH`, Claude Code). 둘은 사전 교육을 통과했다. 구현·문서·분석·검증은 이 두 작업자에게 배정한다. 통합·커밋·푸시는 계속 현재 PM만 한다. 위 줄들의 옛 Codex 세션(codex-review 포함)은 지금 없다.
+- [이력] 2026-11-27 사용자 직접 지시로 오케스트레이터를 codex-worker(`w3:pJ`)에게 임시 이관했다. main `docs/pm-control.json`의 `pm-20261127-codex-01`·`active`·`owner_pane=w3:pJ`가 현재 권한 기준이다. 작업자는 Codex인 codex-worker-2(`w3:pK`)만 쓰고 claude-worker(`w3:pH`)에게 새 일을 주지 않는다. 위 Claude 위임과 작업자 표는 당시 이력이며, 현재 인계와 운영은 `docs/operations/pm-handoff-2026-11-27.md`를 따른다.
+- 위 [이력] 줄의 지시 가운데 지금도 유효한 규칙: 어떤 Git trailer도 넣지 않는다(2026-11-15 사용자 추가 지시, 아래 커밋과 푸시 절). 구현자와 검토자는 서로 다른 세션으로 한다(2026-11-22). PM 자신의 구현은 다른 세션이 검토한다(2026-11-27).
 - 기존 작업자 pane(당시 Codex, D06부터 Claude Code)에 작업 명령을 전달할 때 사용자에게 재확인하지 않는다. Herdr 사용법과 실제 pane을 확인하고 전달한다. 세션의 사용 한도·크레딧 선택에는 답하지 않는다.
-- 2026-11-27 추가 사용자 지시로 같은 workspace의 Codex 두 세션을 확인했다: codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). PM의 사전 교육·보고 ACK 이후 기존 codex-worker-2와 함께 배정한다. 위 작업자 한 명이라는 문장은 추가 전 이력이다. 주기적 상태 감시로 READY 회수·독립 검토·후속 배정을 이어가며, PM 회수/위임 불일치·선택 화면·미승인 경계에서는 자동 입력하지 않는다. 새 worktree는 만들지 않는다.
+- 2026-11-27 추가 사용자 지시로 같은 workspace의 Codex 두 세션(당시, D06부터 Claude Code)을 확인했다: codex-worker-3(`w3:pM`), codex-worker-4(`w3:pN`). PM의 사전 교육·보고 ACK 이후 기존 codex-worker-2와 함께 배정한다. 위 작업자 한 명이라는 문장은 추가 전 이력이다. 주기적 상태 감시로 READY 회수·독립 검토·후속 배정을 이어가며, PM 회수/위임 불일치·선택 화면·미승인 경계에서는 자동 입력하지 않는다. 새 worktree는 만들지 않는다.
 - 각 작업에는 전문 페르소나, 작업 목적, 소유 파일, 작업 worktree와 브랜치, 완료 기준을 명시한다.
 - 결정적 장애나 범위 변경은 관리자에게 보고한다. 이미 승인된 범위의 일상적인 구현 판단을 사용자에게 반복 확인하지 않는다.
 
@@ -64,7 +66,7 @@
 - 작성자는 gangdonggil, 이메일은 gangdonggilstudy@gmail.com으로 설정한다.
 - 커밋 메시지에 Git trailer를 붙이지 않는다. Co-authored-by, Signed-off-by, Claude-Session, Reviewed-by, 기타 자동 귀속 문구를 추가하지 않는다.
 - --signoff와 --trailer를 사용하지 않는다. Claude의 자동 커밋 귀속은 .claude/settings.json에서 비활성화한다.
-- 논리적으로 완결된 변경 단위로 커밋한다. 담당 worktree 커밋은 관리자(현재 active 위임의 PM)가 검토하며, 원격 푸시는 그 PM만 통합과 검증 후 수행한다.
+- 논리적으로 완결된 변경 단위로 커밋한다. D08(2026-12-22) 뒤에는 지시가 허용하면 진행 중 작업도 의미 있는 체크포인트마다 task 브랜치에 커밋한다. 담당 worktree 커밋은 관리자(현재 active 위임의 PM)가 검토하며, 원격 푸시는 그 PM만 한다. main은 통합과 검증 후 푸시한다. task 브랜치는 PM이 작업자 단위가 끝날 때와 약 3시간마다 `node scripts/check-secrets.mjs --range main...<브랜치>`로 따로 검사하고 결과를 읽은 뒤 강제 없이 백업 푸시한다(D08, [PM 상태](docs/pm-status.md) CP-107). 작업자는 푸시하지 않는다.
 - 푸시 전 새 커밋의 작성자와 메시지를 검사한다. 사용자 변경이나 기존 이력을 임의로 재작성하지 않고 force push를 하지 않는다.
 - 현재 사용자 지시에 따라 보고 전 커밋도 amend·이력 재작성을 하지 않으며 --no-verify를 쓰지 않는다. 코드·문서 내용 오류는 새 수정 커밋으로 바로잡는다. 기존 커밋의 작성자·trailer 오류는 추가 커밋으로 고쳐졌다고 처리하지 않고 해당 해시를 PM에게 보고한다.
 

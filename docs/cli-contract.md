@@ -1026,7 +1026,7 @@ codaryn models [--provider <이름>] [--config <config.json>] [--vars-file <경�
 ### 17.2 설정 필드 추가 (N-3, N-4, N-8)
 
 - `model`의 자리표시자(N-3): 앞뒤 공백을 뗀 값이 빈 문자열이거나 `MODEL_PLACEHOLDER_PATTERN_SOURCE`(`<...>` 모양)이면 그 단계에서 설정되지 않은 것으로 본다. task `model.model`, `CODARYN_MODEL`, 설정 `model` 모두 같다. 다음 단계로 넘어가고, 남은 것이 없으면 `run`은 `provider_not_configured`(전송 없음), `doctor`의 `model`은 `fail`이다. `init`은 키가 없으면 `MODEL_PLACEHOLDER`(`<model id>`)를 쓴다.
-- `language`(N-4): `"ko"` 또는 `"en"`. 그 밖은 `invalid_config`. 선택 순서는 `CODARYN_LANG`(ko·en만, 대소문자 무시, 그 밖의 값은 무시) → 설정 `language` → 런타임의 기본 로캘(Node `Intl`의 기본 로캘, `src/i18n/language.ts`의 `runtimeLocale`. Windows에서는 표시 언어가 아니라 지역 형식을 따를 수 있다. 주 태그가 `ko`면 ko) → en.
+- `language`(N-4): `"ko"` 또는 `"en"`. 그 밖은 `invalid_config`. 선택 순서는 `CODARYN_LANG`(ko·en만, 대소문자 무시, 그 밖의 값은 무시) → 설정 `language` → 런타임의 기본 로캘(Node `Intl`의 기본 로캘, `src/i18n/language.ts`의 `runtimeLocale`. Windows에서는 표시 언어가 아니라 지역 형식을 따를 수 있다. 주 태그가 `ko`면 ko) → en. CLI는 설정 `language`를 `run`의 사람용 글(진행 줄, 끝 요약, 명령 권한 질문, 설정 파일을 읽은 뒤의 오류 설명)과 실행 계획을 적용하는 `apply`의 진행 줄·끝 요약에만 넘긴다. 다른 명령의 글은 `null`을 넘겨 `CODARYN_LANG` → 런타임의 기본 로캘 → en이다(DR-77, `src/cli/main.ts`). GUI 창 글은 설정 `language`를 넘긴다(`gui/src/engine-host/main.ts`). `doctor`의 `language` 점검은 설정 `language`까지 넘겨 `run`이 쓸 언어와 그 출처를 알린다(`src/app/doctor.ts`).
 - `profiles`(N-8): 이름 → `ConfigProfile`(`policy`, `verifiers`, `limits`, 모두 선택). 이름은 `PROFILE_NAME_PATTERN_SOURCE`, 최대 `MAX_PROFILES`(32)개. 모르는 필드는 `invalid_config`다.
   - `--profile <이름>`(run의 모든 형식과 doctor): 프로필의 `policy`·`verifiers`가 있으면 설정의 것을 대신한다(간편 형식과 한 줄 실행에서만 쓰인다). `limits`는 설정 `limits` 위에 필드별로 덮는다.
   - 한도 상한(S-7) 그대로: 프로필의 한도 필드는 설정 최상위의 같은 필드보다 클 수 없고, 최상위가 숫자인데 `null`일 수 없다. 파일을 읽을 때 모든 프로필을 검사해 `invalid_config`로 거부한다. 합친 한도는 task의 상한이 되고 절대 상한과 anthropic의 토큰 규칙도 그대로 적용한다.
@@ -1082,7 +1082,7 @@ codaryn doctor [...기존] [--profile <이름>]
   - `apply`(G-A): 진행 줄 `HumanOutput.applyProgressLine`, 끝 요약 `HumanOutput.applySummary`
     - 시작 기록(`plan_item_started`, R-9 I-4)은 저장만 하고 진행 줄로 넘기지 않는다.
   - 터미널 질문: `apply`의 승인, `apply`·`revert`의 위험한 이동 동의(18.4, 18.10), `run`의 명령 권한 질문(18.17)은 `[y/N]`(기본 아니오)이다. `init`의 예/아니오 질문 셋은 `INIT_QUESTION_DEFAULTS`를 따른다(만들기·보호 경로 `[Y/n]`, 명령 허용 `[y/N]`). 제공자·모델·언어 고르기는 Enter의 기본을 따른다(제공자는 `INIT_DEFAULT_PROVIDER`, 모델은 나중에 고름, 언어는 운영체제를 따름).
-- 언어는 `SelectMessageLanguage`로 정한다. 오류 코드, JSON 필드, 종료 코드, 명령 이름은 영어로 고정한다.
+- 언어는 `SelectMessageLanguage`로 정한다. CLI에서 설정 `language`는 `run`(과 실행 계획을 적용하는 `apply`의 실행 글)에만 넘기고, 다른 명령은 `null`을 넘긴다(위 `language`(N-4) 항목). 오류 코드, JSON 필드, 종료 코드, 명령 이름은 영어로 고정한다.
 - 문구는 `MESSAGE_IDS`의 id로만 만든다. 두 카탈로그는 모든 id를 가지고, 템플릿은 `FIXED_MESSAGES`가 정한 매개변수를 모두 쓰고 다른 것은 쓰지 않는다.
 - **매개변수 타입(N-14, 검토 H1)**: `MessageCatalog.format(id, params)`의 `params`는 id마다 타입이 정해진다(`MessageParamsOf`). 종류(`MessageParamTypeByKind`)와 타입:
   - 숫자(`count`): 개수, 턴, 회차, 줄·열, 시간(ms)

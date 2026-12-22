@@ -514,7 +514,7 @@ run id (UTC)               started (local)      changes  result
 | `policy`, `verifiers` | 간편 형식과 한 줄 실행에서만 쓴다. task 파일은 자기 값을 쓴다. 명령 규칙에 묻고 실행하는 `confirm: true`를 둘 수 있다(13절). 예외: `policy.writablePaths`는 task 파일 실행에도 걸린다(13절 "쓰기 허용 경로") |
 | `secretEnv` | 가릴 값으로 등록할 환경 변수 이름. task의 것에 더해진다 |
 | `integrity.paths` | 작업 공간 밖 검증 자료(기준 테스트 등)의 절대 경로. 실행 중 바뀌면 `needs-input`/`protected_changed`([계약 15절](cli-contract.md#15-단계-3-계약-u-1u-3-u-5-u-6)) |
-| `language` | 사람용 글의 언어 `"ko"` 또는 `"en"`(8절) |
+| `language` | 사람용 글의 언어 `"ko"` 또는 `"en"`. CLI에서는 `run`의 글(과 실행 계획을 적용하는 `apply`의 진행 줄·끝 요약)에만, GUI에서는 창 글에 쓰인다(8절 "언어") |
 | `profiles` | 이름 → `provider`·`policy`·`verifiers`·`limits`·`workflowRef` 묶음. `--profile <이름>`으로 고른다(아래) |
 | `workflows` | 사용자 정의 작업 종류. id → 정의(18.1절) |
 
@@ -669,7 +669,7 @@ doctor: failed (exit code 1). No network access was made and nothing was changed
 
   - 한국어는 `ANTHROPIC_API_KEY 값에 출력 가능한 ASCII(0x21-0x7E, 공백 없음)가 아닌 글자가 있어 보낼 수 없습니다. 변수 값을 확인하세요`다. `--json`의 점검은 `"status":"fail"`, 글 id `doctor.api_key.unusable`이다.
   - 확인: main `bc3305d`의 실제 CLI, 공백이 든 합성 값.
-- `message language`는 언어가 어디서 정해졌는지 알린다. `CODARYN_LANG`이 `ko`·`en`이 아니면 `warn`이다(8절).
+- `message language`는 설정 파일의 `language`까지 보고 `run`이 쓸 언어와 그 출처를 알린다. `doctor` 자신의 글은 설정의 `language`를 읽지 않고 `CODARYN_LANG` → OS 로캘로 고른다. `CODARYN_LANG`이 `ko`·`en`이 아니면 `warn`이다(8절).
 - `workspace lock`은 `.codaryn/lock.json`을 바꾸지 않고 읽는다. 살아 있는 프로세스가 쥐고 있으면 `[warning]`이고 `doctor`는 종료 3이다(17절 `workspace_locked`).
 
 ## 8. 실행
@@ -766,7 +766,7 @@ codaryn: error — the model provider is not fully configured (key, model, outpu
 
 - **`--quiet`**: `run`, `revert`, `apply`가 받는다. 진행 줄, 끝 요약, 오류 설명을 모두 생략한다. stdout의 JSON 한 줄은 그대로이고, 콘솔에서도 나온다(10절 "터미널에서").
 
-**언어:** 사람용 글(위 출력, 도움말, `doctor`)은 한국어와 영어다. 고르는 순서는 `CODARYN_LANG`(`ko`·`en`, 대소문자 무시) → 설정 파일 `language` → OS 로캘(Node `Intl` 기본 로캘, 언어가 한국어면 ko. Windows에서는 표시 언어가 아니라 지역 형식을 따를 수 있다, 16절 "OS 언어 판단") → en이다. `CODARYN_LANG`이 그 밖의 값이면 무시하고 `doctor`의 메시지 언어 항목이 `[warning]`으로 알린다. 오류 코드, JSON 필드, 종료 코드, 명령 이름, `--json` 출력은 영어로 고정이다. 같은 오류의 한국어 출력 예:
+**언어:** 사람용 글(위 출력, 도움말, `doctor`)은 한국어와 영어다. 고르는 순서는 `CODARYN_LANG`(`ko`·`en`, 대소문자 무시) → OS 로캘(Node `Intl` 기본 로캘, 언어가 한국어면 ko. Windows에서는 표시 언어가 아니라 지역 형식을 따를 수 있다, 16절 "OS 언어 판단") → en이다. 설정 파일 `language`는 CLI에서 `run`의 글(진행 줄, 끝 요약, 명령 권한 질문, 설정 파일을 읽은 뒤의 오류 설명)과 실행 계획을 적용하는 `apply`의 진행 줄·끝 요약에만 쓰이고, 그때 순서는 `CODARYN_LANG` → 설정 `language` → OS 로캘 → en이다. 다른 명령(`doctor`, `report`, `plan`, `apply`의 질문 등)의 글은 설정 파일을 읽지 않으므로 `CODARYN_LANG`으로 바꾼다(DR-77). GUI 창 글은 `CODARYN_LANG` → 설정 `language` → OS(Electron `app.getLocale()`) 순서다. `doctor`의 메시지 언어 항목은 설정 `language`까지 보고 `run`이 쓸 언어와 그 출처를 알린다. `CODARYN_LANG`이 그 밖의 값이면 무시하고 그 항목이 `[warning]`으로 알린다. 오류 코드, JSON 필드, 종료 코드, 명령 이름, `--json` 출력은 영어로 고정이다. 같은 오류의 한국어 출력 예:
 
 ```
 codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 않습니다 (invalid_config)
@@ -1445,7 +1445,7 @@ node --test dist/tests/live/openai-live.js
   - 모든 명령의 도움말 설명, 옵션 설명, 종료 코드 설명(U-35, U-53)
 - 이번에 다시 재지 못한 것:
   - 하드 링크가 없는 드라이브의 동의 질문. DR-59는 그 영어 글이 바뀌었다고 적었다.
-- **OS 언어 판단:** `CODARYN_LANG`과 설정의 `language`가 없으면 Node의 `Intl` 기본 로캘로 언어를 고른다. Windows에서는 이것이 표시 언어가 아니라 지역 형식을 따를 수 있다. 원하는 언어가 아니면 `CODARYN_LANG`이나 설정의 `language`로 고정한다(8절). Linux·macOS에서는 확인하지 않았다.
+- **OS 언어 판단:** CLI는 `CODARYN_LANG`이 없으면(`run`의 글은 설정의 `language`도 없으면) Node의 `Intl` 기본 로캘로 언어를 고른다. Windows에서는 이것이 표시 언어가 아니라 지역 형식을 따를 수 있다. 원하는 언어가 아니면 `CODARYN_LANG`으로 고정한다. 설정의 `language`는 `run`의 글에만 쓰인다(8절 "언어"). Linux·macOS에서는 확인하지 않았다.
 - **잠금 판정:** 프로세스 id는 다시 쓰일 수 있어서, 잠금을 쥔 프로세스가 같은 프로세스인지 시작 시각으로 함께 확인한다(5초 안으로 맞으면 같은 프로세스로 본다). 끝난 실행의 잠금은 다음 실행이 회수한다. 시작 시각이 없는 잠금(이 확인이 생기기 전의 판이 쓴 것)은 프로세스 id만으로 판정하므로, 그 id를 다른 프로그램이 다시 쓰면 그 프로그램이 끝날 때까지 쥔 것으로 보인다(17절 "멈춘 실행의 잠금이 남아 막힐 때"). 생존 조회가 실패했을 때는 `ESRCH`(그런 프로세스 없음)만 종료로 보고, 권한 거부 등 다른 오류는 잠금을 쥔 것으로 보므로 `workspace_locked`(종료 6)로 끝날 수 있다.
 - **심한 부하에서의 잠금:** 시작 시각 조회(Windows PowerShell)가 5초 안에 답하지 않으면 그 잠금을 "쥐고 있음"으로 본다. 그래서 컴퓨터가 몹시 바쁠 때는 이미 끝난 실행의 잠금인데도 `workspace_locked`(종료 6)로 끝날 수 있다. 두 실행이 함께 작업 공간을 쓰지 않게 하려고 안전한 쪽으로 끝내는 것이다. 잠시 뒤 다시 실행하고, 계속되면 `doctor`의 작업 공간 잠금 항목을 본다(17절).
 
@@ -1500,7 +1500,7 @@ node --test dist/tests/live/openai-live.js
 | 도구 `invalid_args` | 인자 형식 오류. `run_command.timeoutMs`가 600000을 넘는 경우도 여기다 |
 | 도구 `spawn_failed` | `PATH`에서 찾지 못함(`ENOENT`), 지원하지 않는 형식, 작업 공간 안의 실행 파일(`executable_refused`)이나 스크립트·허용 문자 밖 인자(`script_refused`) |
 | `codaryn`이 PowerShell에서 막힘 | 실행 정책이 npm의 `.ps1` 실행 파일을 막았다. `codaryn.cmd`로 부른다(2절) |
-| 사람용 글이 원하는 언어가 아님 | `$env:CODARYN_LANG = "ko"` 또는 `"en"`, 또는 설정 파일의 `language`. `doctor`의 메시지 언어 항목이 출처를 알려 준다(8절) |
+| 사람용 글이 원하는 언어가 아님 | `$env:CODARYN_LANG = "ko"` 또는 `"en"`. 설정 파일의 `language`는 CLI에서 `run`의 글에만, GUI에서는 창 글에 쓰인다. `doctor`의 메시지 언어 항목은 `run`이 쓸 언어와 그 출처를 알려 준다(8절) |
 | PowerShell에서 `2>`로 stderr를 돌릴 때 `NativeCommandError` | PowerShell 5.1이 네이티브 명령의 stderr 줄을 오류 레코드로 감싸 보여 주는 것이다. 종료 코드(`$LASTEXITCODE`)와 stdout JSON은 영향받지 않는다 |
 | 콘솔에서 결과나 오류의 JSON 줄이 보이지 않음 | 정상이다. stdout과 stderr가 둘 다 터미널이면 `run`·`apply`·`revert`의 결과 JSON 줄과 오류 JSON 줄을 내지 않고 stderr의 글만 보인다. JSON이 필요하면 `--json`을 주거나 파이프로 받는다(`| ConvertFrom-Json`). 오류 `message`의 안내(예: `--workspace .`)도 이때만 보인다(10절 "터미널에서") |
 

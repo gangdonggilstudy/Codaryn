@@ -10,6 +10,7 @@ import type { ContentHash, MaskedText } from "./text.js";
 import type { Workspace } from "./workspace.js";
 import type { InventoryChecker, InventoryManifest, VerifierConfig, VerifierResult, VerifierRunner } from "./verify.js";
 import type { PlanActionKind, ResolvedPlanAction, MaskedPlanAction, StoredPlan, ApprovalChannel, UnsafeMoveConsent } from "./plan-core.js";
+import type { PolicyNarrowing } from "./workflow.js";
 
 /**
  * Why the apply's preflight or an action cannot go on.
@@ -131,6 +132,12 @@ export type ApplyJournalEvent =
        * Absent in journals written before DR-21 (no consent).
        */
       readonly unsafeMoveConsent?: ApprovalChannel | null;
+      /**
+       * R-36 L-2 (PM, DR-41, DR-43 (a)): what the task type's rules left out of the apply task's
+       * given policy and verifiers (ResolvedTaskSpec.policyNarrowings), as `run_started` keeps it.
+       * Kinds and counts only. Absent when nothing was left out (and in every journal written before).
+       */
+      readonly policyNarrowings?: readonly PolicyNarrowing[];
     }
   | {
       /**
@@ -325,6 +332,11 @@ export interface ApplyDeps {
   readonly maxDurationMs: number;
   /** The task's verifiers, run after the inventory check. */
   readonly verifierConfigs: readonly VerifierConfig[];
+  /**
+   * R-36 L-2: the apply task's ResolvedTaskSpec.policyNarrowings, recorded in `apply_started`
+   * (only listed kinds with a positive count; absent or empty records nothing).
+   */
+  readonly policyNarrowings?: readonly PolicyNarrowing[];
   readonly executor: PlanExecutor;
   /** Created from the apply task's policy (DR-5). */
   readonly policy: PolicyGate;

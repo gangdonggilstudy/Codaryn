@@ -396,6 +396,8 @@ export async function applyLife(io: ApplyLifeEnvironment, args: ApplyLifeArgs, v
         taskId: task.id,
         maxDurationMs: task.limits.maxDurationMs,
         verifierConfigs: task.verifiers,
+        // R-36 L-2: what the task type's rules left out, for apply_started (as a run's start).
+        ...(task.policyNarrowings === undefined ? {} : { policyNarrowings: task.policyNarrowings }),
         executor: createPlanExecutor({ workspace, workspaceRoot, runId }),
         // U-182 (DR-69 B-4), U-210 (A-6): the apply's task's writable lists and unreadable paths.
         policy: guards.gate(),

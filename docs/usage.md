@@ -1127,14 +1127,13 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
     한국어로는 `거부된 호출: 1건`, `확인을 받게 된 명령의 호출 1건을 사람이 거부했습니다.`다.
   - 답 없이 입력이 끝나면(Ctrl+D 등) 기본 거부다. 끝 요약은 `Denied with no answer: 1 call(s) whose rule asks first (the input ended or time ran out).`다.
   - 질문을 기다리는 시간도 실행 시간 한도(`maxDurationMs`)에 든다. 한도에 닿으면 답 없이 거부되고 실행은 끝난다(코드 기준).
-- **질문 중의 Ctrl+C:** 그 호출만이 아니라 실행 전체를 취소한다(`cancelled`, 종료 5). 모델은 다시 부르지 않는다. 실제 출력(stderr):
+- **질문 중의 Ctrl+C:** 그 호출만이 아니라 실행 전체를 취소한다(`cancelled`, 종료 5). 모델은 다시 부르지 않는다. 취소된 실행의 끝 요약에는 검증 줄이 없다(검증을 둔 task여도 같다, U-295). 실제 출력(stderr, 끝 요약은 거부 줄까지만 옮겼다):
 
   ```
   codaryn: permission question — denied: the run was cancelled while it waited
   codaryn: run command — denied (command/confirmation_required)
   codaryn: finished — cancelled (cancelled)
   ── Result: cancelled — cancellation was requested (cancelled/cancelled) ──
-  Checks: none configured
   Files changed: 0
   Denied calls: 1
   Denied because the run was cancelled while it waited: 1 call(s) whose rule asks first.

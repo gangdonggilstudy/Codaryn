@@ -151,7 +151,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 - 작업 공간 고지(R-1 L-5): 홈에 늘 한 줄을 둔다. "이 폴더의 파일 내용은 작업 중 모델 제공자의 API로 보내질 수 있습니다. 가려지는 것은 설정에 등록한 가릴 값뿐입니다."(`home.notice`). 새 작업 화면에는 실행이 쓸 제공자 이름을 넣은 한 줄을 둔다. "이 폴더의 파일 내용은 작업 중 {provider} API로 보내질 수 있습니다."(`task.notice`, 제공자를 정하지 못하면 `task.noticeAny`). 제공자는 고른 프로필의 것, 없으면 설정의 것, 없으면 기본값이다(DR-22, SP-D10, `renderer/run/new-task.ts`).
   - 자료 분석(`analyze`, 작업 종류나 프로필의 작업 종류)의 안내(U-61, 현재 `task.analyzeNotice`/`task.privateNotice`)는 일반 읽기로 읽은 표·문서 내용이 그대로 모델에 가며 등록한 가릴 값만 가린다는 점을 알린다. 개인정보 표는 읽기 제외 경로(`unreadablePaths`) 아래에 두고 `analyze-private`/`query_table`로 집계만 보낸다([사용 안내 18.7절](../usage.md#187-개인정보가-든-자료-읽기-제외와-analyze-private), [18.12절](../usage.md#1812-개인정보-표의-집계-분석-analyze-private-query_table), [민감정보 처리 15절](../privacy.md#15-범용-작업-자료-분석과-파일-정리)). 개인정보 자동 탐지는 없고 보장은 행을 보내지 않는다는 것뿐이며, 여러 질의의 차로 작은 묶음을 추정할 위험 등 기존 한계는 남는다.
   - 처음 설계의 “개인정보 원자료 행을 모델로 보내지 않는다는 안내(DR-23)”는 당시 집계 도구(GT-D8, P1) 구현 뒤로 미뤘다. 현재 일반 자료 분석(`analyze`)에서 표를 그대로 읽으면 행이 모델에 가며, 읽기 제외 경로 아래의 표는 `analyze-private`/`query_table`로 집계만 보낸다(위 안내와 같은 상세 절 참조). 화면은 현재 있는 보호만 말한다(M-8).
-- 작업 공간을 바꾸면 이전 작업 공간의 핸들, 파일 항목 id, 미리보기 토큰을 모두 버린다(6.5).
+- 작업 공간을 바꿔도 이전 작업 공간의 핸들과 파일 항목 id는 바로 버리지 않는다. 개수 상한을 넘으면 오래된 것부터 버리고, 창을 닫으면 모두 버린다. 항목 id는 설정을 쓸 때도 버린다. 미리보기 토큰은 시간 한도와 한 번 쓰기로 끝난다(6.5).
 
 ### 3.3 파일 트리
 
@@ -283,7 +283,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
   - 질문 글은 엔진이 준 가림본뿐이다.
     - 실행 파일(`subject`): 엔진 호스트가 키 모양·키 값을 한 번 더 가린다.
     - 인자 개수. 인자 글은 없다.
-    - 메인이 꼴을 다시 본다: 1000자 이하, 제어·방향·보이지 않는 글자 없음. 아니면 묻지 않고 답이 없는 것으로 친다.
+    - 엔진 호스트가 꼴을 먼저 본다: 1000자 이하, 제어·방향·보이지 않는 글자 없음. 아니면 묻지 않고 답이 없는 것(`dismissed`)으로 친다(`engine-host/runs.ts`). 메인도 같은 꼴을 다시 보고, 맞지 않는 `question` 줄은 프로토콜 위반이다(4.2).
   - 글의 뜻은 CLI의 `confirm.question.command`와 같다: "명령 하나를 이번 호출에만 허용할까요? 답하지 않으면 거부합니다. 보이는 것은 실행 파일 이름과 인자 개수뿐이며, 인자 자체는 보이지 않습니다."
   - 단추는 "이번 호출에만 허용"과 "거부"다. 기본과 Esc는 "거부"다. "항상 허용"은 없다.
   - 답과 기록:
@@ -516,7 +516,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
     - 핸들과 id를 풀어(`TreeIds`) 상대 경로를 얻는다. 모르는 id면 `unknown_entry`다.
     - 엔진 호스트에 읽기를 부른다.
     - 답을 다시 본다: 글은 문자열이고 `MAX_READ_BYTES` 이하, 해시는 64자 16진, 까닭은 허용 목록 안.
-    - 화면에는 보이는 이름, 가린 글, 읽기 전용 여부와 까닭, 보호 여부, 줄 수만 준다. 해시·줄 끝·BOM은 메인이 가진다(편집 단위의 편집 토큰에 묶을 값).
+    - 화면에는 보이는 이름, 가린 글, 읽기 전용 여부와 까닭, 보호 여부, 줄 수만 준다. 해시는 메인이 편집 토큰에 묶어 가진다. 줄 끝·BOM은 메인이 꼴만 보고 화면에 주지 않는다(`shared/ipc/text.ts`).
     - 설정이 바뀌면(U-123의 `treeReset`) 연 보기의 id도 버린다. 화면은 "다시 읽기"를 권한다.
   - 엔진 호스트(`engine-host/text.ts`, 호출 `readText`): 앱 계층 읽기를 트리 형식으로 부르고 값의 꼴만 맞춘다. 글은 호스트의 `shownText`(키 모양·제어 문자)를 한 번 더 지난다. 그것이 글을 바꾸면 바뀐 글을 주고 `masked`로 편집할 수 없게 한다.
   - 메인의 다시 보기(`toTextReply`): 앱 계층이 바꿨어야 할 문자(제어·CR·양방향·줄 구분)가 글에 있으면 `host_error`다. 편집 가능 여부와 까닭이 맞지 않아도 같다.
@@ -611,15 +611,17 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
   - UTF-8, 한 줄에 JSON 객체 하나, 줄 끝 LF(앞의 CR은 버린다). 모든 메시지에 `"v": 1`.
   - 한 줄의 상한은 8 MiB다. 넘는 줄은 끝까지 건너뛰고 일부도 전달하지 않는다.
   - 호스트는 형식이 틀린 요청에 id가 있으면 오류로 답하고, 없으면 stderr에 한 줄 남기고 버린다. 요청 내용은 남기지 않는다.
-  - 메인은 호스트가 보낸 잘못된 줄, 두 번째 준비 메시지, 기다리는 요청이 없는 응답을 프로토콜 위반으로 본다. 그때 호스트를 끝내고 기다리던 요청을 모두 실패시킨다.
+  - 메인은 호스트가 보낸 잘못된 줄, 두 번째 준비 메시지, 메인이 낸 적 없는 id의 응답, 준비 전의 응답과 실행 메시지를 프로토콜 위반으로 본다. 이미 끝난 요청(시간 초과 등)에 늦게 온 응답은 버린다(`main/engine-client.ts`). 그때 호스트를 끝내고 기다리던 요청을 모두 실패시킨다.
 
 | 종류 | 방향 | 모양 |
 | --- | --- | --- |
 | 준비 | 호스트 → 메인, 처음 한 번 | `{v, type: "ready", node: "<process.versions.node>"}` |
 | 요청 | 메인 → 호스트 | `{v, id, call, args}`. `id`는 메인이 정하는 양의 정수, `call`은 정해진 이름 |
 | 응답 | 호스트 → 메인 | `{v, id, ok: true, value}` 또는 `{v, id, ok: false, error: {code, message}}`. `value`는 앱 계층의 `AppCallOutcome` 그대로 |
-| 이벤트 | 호스트 → 메인 | `{v, type: "events", runToken, events: [...]}`(100 ms 묶음, GU-3에서 더함) |
-| 실행 끝 | 호스트 → 메인 | `{v, type: "done", runToken, outcome}`(GU-3에서 더함) |
+| 이벤트 | 호스트 → 메인 | `{v, type: "events", run, items, counts}`(100 ms 묶음, GU-3에서 더함. `counts`는 턴·도구 수와 한도) |
+| 실행 끝 | 호스트 → 메인 | `{v, type: "done", run, outcome}`(GU-3에서 더함) |
+| 질문 | 호스트 → 메인 | `{v, type: "question", run, question}`(U-124, 실행 중 권한 확인) |
+| 질문 끝 | 호스트 → 메인 | `{v, type: "questionEnded", run, id}`(U-124, 취소나 시간 끝으로 질문이 사라짐) |
 
 - 호출 이름: GU-1은 `doctor`(앱 계층 `doctor`)와 `messages`(공용 문구 카탈로그, 11절) 둘이다. 그 뒤 단위가 5절의 함수를 하나씩 더한다. 모르는 이름은 `unknown_call`이다.
 - 통로 오류 코드: `invalid_message`, `unknown_call`, `invalid_args`, `host_error`(앱 함수의 예외. 예외 글은 넘기지 않는다), `adapter_host_exited`, `adapter_timeout`. 앱 계층 자신의 오류는 `value` 안의 `AppError`로 온다.
@@ -644,7 +646,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
   - 개발: 설치된 Node 26 이상. 메인은 `npm start`가 넘기는 `npm_node_execpath`(절대 경로이고 파일이 있을 때)를 먼저 쓰고, 없으면 `PATH`의 절대 경로 항목에서 `node`를 찾는다. 판은 준비 메시지로 확인한다.
   - 꾸러미(GU-9, D-7 `9c373178`, D-5b): Windows 꾸러미는 `resources/node/node.exe`(Node 26.13.1, 공식판과 같은 SHA-256)로 `resources/engine/build/src/engine-host/main.js --engine-dir resources/engine/dist/src`를 띄운다. 그 전에 app.asar 안 목록과 파일을 대조하고, 다르면 `engine_integrity_failed`로 엔진을 띄우지 않는다. Windows가 아닌 꾸러미는 지금처럼 `node_not_found`다. 서명·갱신은 GUI-D9(승인 전)다.
 - 실행: `node <gui>/build/src/engine-host/main.js --engine-dir <엔진 디렉터리>`. 셸을 거치지 않고(`shell: false`) 창 없이(`windowsHide`) 띄운다.
-  - 엔진 디렉터리는 개발 중에는 루트 빌드 산출 `dist/src`다. 호스트는 그 안의 `app/index.js`와 `i18n/index.js`가 있고 필요한 함수를 내보낼 때만 시작한다.
+  - 엔진 디렉터리는 개발 중에는 루트 빌드 산출 `dist/src`다. 호스트는 그 안의 `app/index.js`, `i18n/index.js`, `cli/text-safety.js`, `cli/human/output.js`, `contracts/index.js` 다섯 파일이 있고 앞의 넷이 필요한 함수를 내보낼 때만 시작한다(`engine-host/main.ts`).
   - 작업 디렉터리는 사용자 홈이다.
 - 환경: 메인이 자기 환경을 복사해 넘긴다. `NODE_OPTIONS`, `NODE_PATH`, `ELECTRON_RUN_AS_NODE`를 대소문자를 가리지 않고 뺀다(Windows 환경 이름은 대소문자를 가리지 않는다). VX-D13 (a)의 기준에 Electron 변수를 더한 것이다.
 - `AppEnvironment`(AC 4절): 호스트가 앱 계층의 `createNodeAppEnvironment()`로 만든다. CLI와 같은 규칙이다.
@@ -670,9 +672,9 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
   - 실행 중이면 3.6의 순서(취소 → `done` 대기)를 먼저 한다(GU-3).
 - 호스트가 끝나면(비정상 종료, 프로토콜 위반)
   - 진행 중 호출과 그 뒤 호출은 `adapter_host_exited`로 끝난다(AC 5.8의 어댑터 쪽 오류).
-  - 자동으로 다시 띄우지 않는다. 오류 카드의 "엔진 다시 시작" 단추로만 띄운다(U-64). 호스트가 끝나면 메인이 창에 알리고(`engineState`), 창은 위쪽에 카드(진행 중이던 실행의 결과는 알 수 없고 실행 목록이 보여 준다는 글과 단추)를 보인다. 메인은 앞 호스트가 정말 끝났을 때만 새로 띄운다(돌고 있으면 `engine_running`, 띄우는 중이면 `engine_starting`, 앱을 끝내는 중이면 `app_closing`). 처음 시작에 실패해도 같은 카드다. 메인이 가진 토큰(미리보기·계획·제안)은 한 번만, 짧은 시간만 쓰이고 앱 계층이 다시 확인하므로 그대로 둔다.
+  - 자동으로 다시 띄우지 않는다. 오류 카드의 "엔진 다시 시작" 단추로만 띄운다(U-64). 호스트가 끝나면 메인이 창에 알리고(`engineState`), 창은 위쪽에 카드(진행 중이던 실행의 결과는 알 수 없고 실행 목록이 보여 준다는 글과 단추)를 보인다. 메인은 앞 호스트가 정말 끝났을 때만 새로 띄운다(돌고 있으면 `engine_running`, 띄우는 중이면 `engine_starting`, 앱을 끝내는 중이면 `app_closing`). 처음 시작에 실패해도 같은 카드다. 메인이 가진 토큰(미리보기·계획·제안)은 짧은 시간만 쓰이고(미리보기·제안은 10분에 한 번, 계획 승인은 30분, 6.5) 앱 계층이 다시 확인하므로 그대로 둔다.
   - 잠금은 다음 실행이 회수한다(P-4, N-25 (b)).
-- 호출마다 시간 상한을 둔다: 점검 60초, 문구 10초. 넘으면 그 호출만 `adapter_timeout`으로 끝나고 호스트는 그대로 둔다. 실행(`startRun`)은 시간 상한 대신 실행 한도와 취소를 쓴다(GU-3).
+- 호출마다 시간 상한을 둔다: 점검 60초, 문구 10초 등 호출 종류마다 정한다(`main/ipc-context.ts`). 넘으면 그 호출만 `adapter_timeout`으로 끝나고 호스트는 그대로 둔다. 실행(`startRun`)은 시작 답에만 상한(120초)을 두고, 실행 자체는 시간 상한 대신 실행 한도와 취소를 쓴다(GU-3).
 
 ### 4.5 GUI 전용 상태
 
@@ -688,7 +690,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 ## 5. 앱 계층 연결
 
-[코드] `CodarynApp`(`src/app/types.ts`)이 내는 함수와, GUI가 쓰는 곳이다. 상태 열은 U-60에서 맞추고 U-271에서 지금 코드에 다시 맞췄다.
+[코드] `CodarynApp`(`src/contracts/app.ts`, `src/app/types.ts`가 다시 내보낸다)이 내는 함수와, GUI가 쓰는 곳이다. 상태 열은 U-60에서 맞추고 U-271에서 지금 코드에 다시 맞췄다.
 
 | 화면 동작 | 앱 계층 함수 | 상태 |
 | --- | --- | --- |
@@ -697,7 +699,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 | 변경 비교 | `changes`(DR-7, DR-29, 기록 변경 표시 U-43, 적용 실행의 `applyRun` U-16) | 있음. 적용 실행은 변경 화면을 열지 않아 `applyRun`은 쓰지 않는다(3.4, U-61) |
 | 점검(작업 공간 미리 검사 포함) | `doctor` | 있음. 작업 공간을 열 때, 실행이 끝날 때, F5 때 부른다(U-68, 3.2) |
 | 되돌리기 | `revert`(`dryRun` 미리보기, DR-25 동의) | 있음(GU-4) |
-| 실행 목록 | `listRuns`, `resolveRun` | 있음(GU-4). GUI는 `latest`를 쓰지 않는다. 계획 실행 줄에 적용이 어떻게 됐는지를 계약의 한 규칙(`planApplyStateOf`, U-16)으로 보인다. 엔진 호스트가 판정하고 메인이 검사하며 글은 CLI `runs`와 같다(U-61) |
+| 실행 목록 | `listRuns`(계약의 `resolveRun`은 GUI가 쓰지 않는다) | 있음(GU-4). GUI는 `latest`를 쓰지 않는다. 계획 실행 줄에 적용이 어떻게 됐는지를 계약의 한 규칙(`planApplyStateOf`, U-16)으로 보인다. 엔진 호스트가 판정하고 메인이 검사하며 글은 CLI `runs`와 같다(U-61) |
 | 계획 보기, 적용, 사람의 검토 | `plan`, `applyPlan`, `review` | 있음(GU-5) |
 | 적용 전 점검과 DR-21 동의 | `checkApply`(U-91, 어댑터 계약 5.14), `ApplyPlanRequest`의 동의 필드 | 있음(U-119). 계획 화면이 승인 토큰으로 점검을 부르고 행별 문제와 동의가 필요한 이동을 보인다. 동의는 적용 때 따로 묻는다 |
 | 작업 공간 목록(파일 트리) | `listWorkspaceDir`(U-89, 어댑터 계약 5.12: 디렉터리 하나, 쪽 나눔, 가린 이름) | 있음(U-103). 엔진 호스트는 디렉터리를 직접 읽지 않는다(3.3) |
@@ -709,7 +711,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 | 실행의 사건 목록(결과의 기록 탭, 3.7) | `listRunEvents`(U-90, 어댑터 계약 5.13) | 있음(U-118). 엔진 호스트가 진행 목록의 줄로 바꾸고 메인이 쪽을 검사한다 |
 | 권한 확인 질문 | `RunObserver.confirm`(U-108) | 있음(U-124). 엔진 호스트가 중계하고 메인의 OS 대화상자가 묻는다(3.6) |
 
-- 엔진 호스트가 앱 계층 밖에서 읽는 모듈(기존 관행, R-59 (4)): CLI의 순수 표시 함수 `cli/text-safety.js`(`cleanText`, `hideKeys`)와 `cli/human/output.js`(진행 줄). 임시 트리의 `workspace`는 U-103에서 뺐다(트리는 앱 계층의 `listWorkspaceDir`). 모델 글의 줄은 U-48부터 앱 계층의 `modelTextRows`를 쓴다(3.9, 14.4).
+- 엔진 호스트가 앱 계층 밖에서 읽는 모듈(기존 관행, R-59 (4)): CLI의 순수 표시 함수 `cli/text-safety.js`(`cleanText`, `hideKeys`)와 `cli/human/output.js`(진행 줄), 계약의 표 `contracts/index.js`(`API_PROVIDERS`, `API_KEY_ENVS`). 임시 트리의 `workspace`는 U-103에서 뺐다(트리는 앱 계층의 `listWorkspaceDir`). 모델 글의 줄은 U-48부터 앱 계층의 `modelTextRows`를 쓴다(3.9, 14.4).
 - GUI가 앱 계층 대신 `src/store`, `src/cli`를 직접 부르지 않는다. 함수가 아직 없는 화면은 그 함수가 생길 때까지 열지 않는다(단추를 보이지 않는다).
 - 같은 의미 유지[설계]
   - 기록: 같은 `<작업 공간>/.codaryn/`. GUI 실행을 CLI `report`·`revert`로 다룰 수 있고 반대도 된다.
@@ -801,11 +803,11 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 ### 6.5 핸들과 토큰
 
-- **작업 공간 핸들**: 메인이 발급하는 임의 값(128비트, 16진수). 발급하는 곳은 폴더 대화상자, 최근 목록, 명령줄 인자뿐이다. 메인의 표가 핸들 → 절대 경로를 갖는다. 앱을 끝내면 사라진다.
-- **항목 id**: 작업 공간 목록과 `changes` 응답의 파일마다 메인이 발급한다. (작업 공간 핸들, 엔진이 준 상대 경로)에 묶인다. 이름이나 경로가 가려진 항목(`masked_path` 포함)에는 발급하지 않는다. "폴더에서 보기"는 이 id만 받는다. 작업 공간을 바꾸면 버린다. 개수 상한(예: 10만)을 두고 넘으면 오래된 것부터 버린다[설계].
-- **미리보기·계획·제안 토큰**: 미리보기(`revertPreview`, `cleanupPreview`), 계획(`plan`), 설정 변경 제안의 응답에 메인이 붙인다. (작업 공간, 실행 id, 다이제스트 또는 제안 내용)에 묶이고 한 번 쓰면 버린다. 실행 동작(`revert`, `applyPlan`, `applyChange`, `cleanup`)은 이 토큰만 받는다. 화면이 실행 id나 다이제스트를 바꿔 넣을 수 없다.
-- **실행 토큰**: `startRun`·`applyPlan`이 성공하면 메인이 발급한다. 취소와 이벤트 짝짓기에만 쓴다.
-- **편집 토큰**(DR-72, 편집 단위): 텍스트 보기를 열 때 편집할 수 있는 파일에만 메인이 발급한다. (작업 공간, 상대 경로, 열 때의 해시, 줄 끝, BOM)에 묶인다. 저장은 이 토큰만 받는다. 저장하면 새 해시로 바뀌고, 설정이 바뀌면 버린다.
+- **작업 공간 핸들**: 메인이 발급하는 임의 값(128비트, 16진수). 발급하는 곳은 폴더 대화상자, 최근 목록, 명령줄 인자뿐이다. 메인의 표가 핸들 → 절대 경로를 갖는다. 개수 상한(1,000)을 넘으면 오래된 것부터 버리고, 창을 닫거나 앱을 끝내면 사라진다(`main/handles.ts`).
+- **항목 id**: 작업 공간 목록과 `changes` 응답의 파일마다 메인이 발급한다. (작업 공간 핸들, 엔진이 준 상대 경로)에 묶인다. 이름이나 경로가 가려진 항목(`masked_path` 포함)에는 발급하지 않는다. "폴더에서 보기"는 이 id만 받는다. 창을 닫거나 설정을 쓰면(U-123의 `treeReset`) 버린다. 개수 상한(10만)을 두고 넘으면 오래된 것부터 버린다(`main/tree-ids.ts`).
+- **미리보기·계획·제안 토큰**: 미리보기(`previewRevert`, `previewCleanup`), 계획(`plan`), 설정 변경 제안의 응답에 메인이 붙인다. (작업 공간, 실행 id, 다이제스트 또는 제안 내용)에 묶인다. 미리보기와 제안 토큰은 10분 안에 한 번만 쓴다. 계획 승인 토큰은 30분 동안 적용 전 점검(`checkPlan`)과 적용에 여러 번 쓰고, 적용 실행이 `consent_required` 말고 다른 까닭으로 끝나면 버린다(`main/plans.ts`). 실행 동작(`revert`, `applyPlan`, `applySettings`, `applyCleanup`)은 이 토큰만 받는다. 화면이 실행 id나 다이제스트를 바꿔 넣을 수 없다.
+- **실행 토큰**: `startRun`·`startTaskRun`·`applyPlan`이 성공하면 엔진 호스트가 발급하고(128비트) 메인이 꼴을 보고 받는다. 취소, 이벤트 짝짓기, 질문 답(`answerQuestion`)에만 쓴다.
+- **편집 토큰**(DR-72, 편집 단위): 텍스트 보기를 열 때 편집할 수 있는 파일에만 메인이 발급한다. (작업 공간, 상대 경로, 열 때의 해시, 저장 동의)에 묶인다(`main/text-edits.ts`). 저장은 이 토큰만 받는다. 저장하면 새 해시의 새 토큰으로 바뀌고, 설정이 바뀌거나 창을 닫으면 버린다. 토큰은 32개까지 두고 오래된 것부터 버린다.
 
 ### 6.6 메인 확인
 
@@ -921,7 +923,7 @@ DR-20의 "플러그인과 같은 편의성"을 다음처럼 옮긴다. 출처는
 
 ```
 gui/                          (U-60에서 실제에 맞추고 U-271에서 다시 맞춤)
-  package.json                private, "type": "module", devDependencies만(electron 45.3.1)
+  package.json                private, "type": "module", devDependencies만(electron 45.3.1, @electron/packager 20.3.0, @electron/fuses 2.1.3)
   package-lock.json
   tsconfig.base.json          루트와 같은 엄격 옵션, rootDir ".", outDir "build"
   tsconfig.main.json          src/main, src/preload(.cts), tests/smoke → Electron 형, Node 24 형
@@ -952,7 +954,8 @@ gui/                          (U-60에서 실제에 맞추고 U-271에서 다시
                               environment.ts, node-path.ts, cli-args.ts, workspaces.ts, gui-state.ts,
                               runs.ts, history.ts, plans.ts, cleanup-previews.ts, settings-proposals.ts,
                               model-entries.ts, save-file.ts, dialog-texts.ts(메인 확인 대화상자의 글),
-                              on-disk.ts(U-123), window-bounds.ts(U-70), text-files.ts·text-edits.ts(3.14)
+                              on-disk.ts(U-123), window-bounds.ts(U-70), text-files.ts·text-edits.ts(3.14),
+                              packaged-engine.ts(GU-9 꾸러미의 Node·엔진 위치와 파일 대조)
                               ipc.ts(IPC 등록 root: 보낸 쪽 검사, 41채널 등록, 그때의 상태를 쓰는 처리기)
                               ipc-context.ts(deps 계약·시간 한도·texts), 처리기 본문 ipc-workspace.ts·
                               ipc-settings.ts·ipc-history.ts(IR-26 G, main 05cbedf0. 6.4, 8.3)
@@ -996,7 +999,7 @@ gui/                          (U-60에서 실제에 맞추고 U-271에서 다시
 | 층 | 무엇 | 실행 |
 | --- | --- | --- |
 | 유닛 | `shared`(통로, 인자 검사, 보기, IPC 구조 지킴 `ipc-guards.test.ts`: `shared/` 밖 직접 import 0·의존 방향·같은 보안 문자 집합), `main`의 순수 부분(환경 걸러내기, Node 찾기, 핸들, 앱 URL, 보안 값)과 주 프로세스 IPC 분할 지킴 `ipc-main-split.test.ts`(41채널 등록 순서, 처리기 factory의 만들 때 무동작과 `deps`를 부를 때 읽음, 분야 모듈의 `ipcMain`·`ipc.ts`·서로 import 0, 등록 래퍼 하나), 엔진 호스트(가짜 앱), 실제 Node 26 호스트와 실제 엔진, 가짜 엔진·가짜 호스트의 실패, preload 채널 일치, 화면의 `*-model.ts`(`run-model.ts`, `tree-model.ts`) | `gui`에서 `npm test`(빌드, lock 검사, `node --test build/tests/unit/**/*.test.js`). Electron 없이 루트 Node 26 |
-| 연기(smoke) | 실제 Electron과 실제 엔진 호스트로 창의 점검 표시, 핸들로 다시 점검, 경로·모르는 핸들 거부, 화면에 Node 객체 없음, 바깥 요청·`file://`·새 창·탐색 막힘, 앱 프로세스의 TCP 대기 소켓과 UDP 끝점 0, 맞춤법 사전 받지 않음 | `npm run test:smoke`: `scripts/build/smoke.mjs`가 키 없는 환경, 없는 설정 파일, 새 Chromium 프로필로 `build/tests/smoke/smoke.js`를 Electron에서 실행하고 판정한다. 제품 진입(`main.ts`)에는 들어가지 않는다 |
+| 연기(smoke) | 실제 Electron과 실제 엔진 호스트로 창의 점검 표시, 핸들로 다시 점검, 경로·모르는 핸들 거부, 화면에 Node 객체 없음, 바깥 요청·`file://`·새 창·탐색 막힘, 앱 프로세스의 TCP 대기 소켓과 UDP 끝점 0, 맞춤법 사전 받지 않음 | `npm run test:smoke`: `scripts/build/smoke.mjs`가 이 기계의 키·Codaryn 변수를 뺀 환경에 시험용 가짜 키를 넣고, 이 기계의 가짜 API를 가리키는 시험 설정 파일(`CODARYN_CONFIG`), 시험 폴더로 돌린 `APPDATA`·`XDG_CONFIG_HOME`, 새 Chromium 프로필로 `build/tests/smoke/smoke.js`를 Electron에서 실행하고 판정한다. 제품 진입(`main.ts`)에는 들어가지 않는다 |
 | 계약 | 같은 대본 사례를 CLI와 엔진 호스트로 각각 실행해 `EngineResult`와 기록 사건이 같은지 | Node 기본 러너, 대본 제공자(GU-3 뒤) |
 | 보안 | 6.10 GS-1~GS-17 | 연기 시험(실행기 `scripts/build/smoke.mjs`와 `tests/smoke`, 번호가 적힌 것은 GS-1·3·4·11·15·17)과 Node 유닛 `tests/unit/gsec-*`(U-274, GS-2·7·8·9). 다른 번호는 시험 파일에 번호가 적혀 있지 않다. PM 결정은 연기 시험에 두는 것이었다(8.1). 보강은 구현자가 아닌 세션(G-sec) |
 | 화면 코드 검사 | `src/renderer`에서 6.2의 금지 API 사용을 찾는다 | `build.mjs`와 유닛(새 의존성 없음) |

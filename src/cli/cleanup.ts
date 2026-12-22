@@ -77,7 +77,7 @@ import { createMessageCatalog } from "../i18n/index.js";
 import { lockReleaseFailedLine } from "./human/index.js";
 import { jsonLine } from "./guard.js";
 import type { CommandOutcome } from "./guard.js";
-import { ENV_FILE_REFUSED_MESSAGE, RUN_ID_PATTERN } from "./args.js";
+import { ENV_FILE_REFUSED_MESSAGE, RUN_ID_PATTERN, refusesEnvFile } from "./args.js";
 import type { ArgsFailure } from "./args.js";
 import { argumentsError, cliError } from "../app/prepare.js";
 import { knownKeyValues } from "../app/input/settings.js";
@@ -127,8 +127,6 @@ type ValueOption = (typeof VALUE_OPTIONS)[number];
 const SWITCHES = ["--reverted", "--delete-discarded", "--include-not-reverted", "--json"] as const;
 type CleanupSwitch = (typeof SWITCHES)[number];
 const DIGEST_PREFIX = /^[0-9a-f]+$/;
-/** Same names args.ts refuses in every command (T-15, V-3; PM decision N2). */
-const NODE_ENV_FILE_FLAG = /^--env-file(-if-exists)?(=|$)/;
 const DAYS = /^(0|[1-9][0-9]{0,5})$/;
 
 /** A parse failure with the usage line; U-37: with the reason's hint (and unknown_option's place). */
@@ -146,8 +144,9 @@ function runIdsOf(value: string, flag: string): readonly string[] | { message: s
 export function parseCleanupArgs(argv: readonly string[]): { ok: true; args: CleanupArgs } | ArgsFailure {
   const [command, ...rest] = argv;
   if (command !== "cleanup") return usage("not the cleanup command", { hint: "unknown_command" });
-  // As every other command: the shared message alone, no usage line and no hint.
-  if (rest.some((item) => NODE_ENV_FILE_FLAG.test(item))) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  // As every other command (T-15, V-3, PM decision N2; matched in args.ts, refusesEnvFile): the
+  // shared message alone, no usage line and no hint.
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const values = new Map<ValueOption, string>();
   const switches = new Set<CleanupSwitch>();
   for (let index = 0; index < rest.length; index += 1) {

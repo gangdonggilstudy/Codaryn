@@ -6,7 +6,7 @@ Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루�
 
 이력(2026-11-27, D01 전): PM은 codex-worker(`w3:pJ`)였다. 권한 기준은 `pm-20261127-codex-01`·`active`·`owner_pane=w3:pJ`, 인계는 [2026-11-27 인계](operations/pm-handoff-2026-11-27.md)였다. 작업자는 Codex인 codex-worker-2(`w3:pK`)·codex-worker-3(`w3:pM`)·codex-worker-4(`w3:pN`)였다. 새 작업자 3·4는 PM이 사전 교육 보고를 읽고 수동 ACK하여 교육을 통과했다(2026-11-27 추가 배정 지시). 그때는 Claude에 새 일을 배정하지 않았다.
 
-현재 상태(CP-58 기준, GU-9는 CP-64로 보완. 판정은 [임시 PM 상태](pm-status.md)의 최신 체크포인트가 우선한다):
+현재 상태(CP-58 기준, GU-9는 CP-64로 보완. 판정은 [PM 상태](pm-status.md)의 최신 체크포인트가 우선한다):
 - 2026-11-15 사용자 결정으로 새 저장소에서 다시 시작했다. 그 전의 커밋 해시는 private `Codaryn-archive`의 이력을 가리킨다.
 - 실제 Anthropic API와 실제 OpenAI API는 아직 호출하지 않았다. 키 없는 Windows 수동 점검 12항목은 모두 NOT_RUN이다. GUI는 이 PC에서 만든 로컬 zip 꾸러미가 있고(GU-9, CP-64, 2026-11-24), 코드 서명·설치 파일·외부 게시(GUI-D9, DR-67)는 승인되지 않았다.
 
@@ -17,7 +17,7 @@ Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루�
 - 사용성 개선 N-1~N-28은 main에 들어 있다(N-28은 시험 수정). N-11은 단계 5로 미뤘고, N-13은 DR-20이 대체했다.
 - 단계 4는 P0와 P1 묶음 가운데 Markdown 규칙까지 구현했다. 단계 5는 독립 GUI를 구현했지만 완료가 아니다(CLI의 앱 계층 이행과 설치 패키지가 없다). 단계별 판정은 [설계 대조 조사](reviews/2026-11-13-design-gap-survey.md) 3절에 있다.
 
-세부는 [개발 진행 현황](progress.md)과 [임시 PM 상태](pm-status.md), 단계별 완료 기준은 [단계별 계획](roadmap.md)을 따른다.
+세부는 [개발 진행 현황](progress.md)과 [PM 상태](pm-status.md), 단계별 완료 기준은 [단계별 계획](roadmap.md)을 따른다.
 
 ## 문서 목록
 
@@ -56,7 +56,7 @@ Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루�
 | [전문 페르소나](personas.md) | 설계, 구현, 보안, 검증 역할과 제출 기준 |
 | [개발 절차](development-workflow.md) | worktree 분리, 작업 배분, 커밋, 검토, 통합과 보고 |
 | [개발 진행 현황](progress.md) | 작업 배분, 검토 단계와 실제 검증 결과 |
-| [임시 PM 상태](pm-status.md) | PM 체크포인트, 세션 현황, 사용자 확인 대기, 회수 시 인계 방법 |
+| [PM 상태](pm-status.md) | PM 체크포인트, 세션 현황, 사용자 확인 대기, 회수 시 인계 방법 |
 | [임시 PM 인수인계](pm-handoff.md), `pm-control.json` | 위임 범위, 작업 상태와 PM 회수 절차 |
 | [단계 1a 기능 작업 지시서](work-orders/phase-1a.md) | 단계 1a의 기능 범위와 수용 기준 A1~A12(채택 완료) |
 | [단계 1a 작업 배분](work-orders/phase-1a-assignments.md) | 세션별 worktree·브랜치·소유 파일, 통합 순서, PM 결정 P |

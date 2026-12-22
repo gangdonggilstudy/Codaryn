@@ -10,7 +10,8 @@
  * 4. Y-4: a 404 from the API adds its line after the last progress line, before the end summary.
  * 5. N-1: the default config location's line comes right after "run started", and in the summary.
  * 6. The config's language (ko) for a refusal of a held lock and for a script file that is not JSON.
- * One case is a todo: a cancelled run whose task has a check says "Checks: none configured".
+ * A cancelled run whose task has a check said "Checks: none configured" (a todo until the U-295 fix):
+ * it now has no checks line, as a plan run (PM option A).
  */
 
 import assert from "node:assert/strict";
@@ -188,8 +189,9 @@ test("U-295 시작 전부터 있는 취소 파일: 첫 턴 전에 멈추고, 기
   assert.ok(summary.includes("Changes already made are kept. codaryn revert undoes them."));
   assert.ok(!summary.some((line) => line.startsWith("Revert:")), "nothing changed, so no revert command");
 
-  await t.test("todo: 검증을 둔 task의 취소된 실행이 \"Checks: none configured\"라고 한다", { todo: "U-295 finding for nc-human: the summary says no check is configured when the checks did not run (output.ts: result.verifiers is empty)" }, () => {
+  await t.test("검증을 둔 task의 취소된 실행은 \"Checks: none configured\"라고 하지 않고 검증 줄이 없다(U-295 결함, PM 방식 A)", () => {
     assert.ok(!summary.includes("Checks: none configured"), JSON.stringify(summary));
+    assert.ok(!summary.some((line) => line.startsWith("Checks:")), JSON.stringify(summary));
   });
 });
 

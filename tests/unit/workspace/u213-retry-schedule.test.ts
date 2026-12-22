@@ -13,7 +13,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import type { TestContext } from "node:test";
 
 import type { EffectiveWorkflowToolCall } from "../../../src/contracts/index.js";
 import { createToolRunner } from "../../../src/tools/index.js";
@@ -24,6 +23,7 @@ import type { RetryClock } from "../../../src/workspace/guard.js";
 import { createWorkspace } from "../../../src/workspace/index.js";
 import { createWorkspaceWithFileLayer } from "../../../src/workspace/workspace.js";
 import { createFakePrivacy } from "../tools/doubles.js";
+import { abortAtFirstWait, waitsSeen } from "../../support/guard-waits.js";
 
 /** A clock whose time moves only by the test's tries and by the waits retried asks for. */
 function fakeClock(onSleep?: () => void): RetryClock & { time: number; slept: number[] } {
@@ -262,41 +262,6 @@ function burstReads(folder: string, burst: number): { layer: FileLayer; opens: (
     },
   };
 }
-
-/** A guard wait (GUARD_PAUSES_MS above zero: 50, 200 and 500 ms) as the host's scheduler saw it. */
-interface GuardWait { readonly ms: number; fired: boolean; cleared: boolean; handle?: ReturnType<typeof setTimeout> }
-
-/**
- * No wall clock (review u213-exact-review-codex2-01 L-1): records the guard's waits and aborts `controller`
- * as soon as the first one is registered, in a microtask, so that the wait has added its abort listener.
- * Every timer stays the host's own; the test's other timers (a burst's 20 ms) pass through. `restore` puts
- * setTimeout and clearTimeout back (node:test does too at the test's end).
- */
-function abortAtFirstWait(t: TestContext, controller: AbortController): { readonly waits: readonly GuardWait[]; restore(): void } {
-  const nativeSetTimeout = globalThis.setTimeout;
-  const nativeClearTimeout = globalThis.clearTimeout;
-  const guardMs = new Set(GUARD_PAUSES_MS.filter((ms) => ms > 0));
-  const waits: GuardWait[] = [];
-  const setTimer = t.mock.method(globalThis, "setTimeout", (callback: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
-    if (ms === undefined || !guardMs.has(ms)) return nativeSetTimeout(callback, ms, ...args);
-    const wait: GuardWait = { ms, fired: false, cleared: false };
-    wait.handle = nativeSetTimeout((...inner: unknown[]) => {
-      wait.fired = true;
-      callback(...inner);
-    }, ms, ...args);
-    waits.push(wait);
-    if (waits.length === 1) queueMicrotask(() => controller.abort());
-    return wait.handle;
-  });
-  const clearTimer = t.mock.method(globalThis, "clearTimeout", (handle: Parameters<typeof clearTimeout>[0]) => {
-    for (const wait of waits) if (wait.handle === handle) wait.cleared = true;
-    nativeClearTimeout(handle);
-  });
-  return { waits, restore: () => { setTimer.mock.restore(); clearTimer.mock.restore(); } };
-}
-
-/** The waits as [ms, fired, cleared]: the signal cut the first wait when this is [[50, false, true]]. */
-const waitsSeen = (waits: readonly GuardWait[]): [number, boolean, boolean][] => waits.map((wait) => [wait.ms, wait.fired, wait.cleared]);
 
 test("U-213: a read whose folder changed on its first three tries is read on the fourth (three tries alone refused it)", async () => {
   const { layer, opens } = burstReads(path.join(root, "parent"), 3);

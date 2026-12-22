@@ -40,7 +40,7 @@ Codaryn CLI를 실제 작업에 쓰는 방법이다. 설명은 현재 코드 동
 
 ### 소스 준비 점검 v1
 
-- 저장소 루트에서 `node scripts/check-readiness.mjs --purpose build` 또는 `node scripts/check-readiness.mjs --purpose run`을 실행한다. `build`는 런타임과 빌드 의존성을 확인하고 진입 파일 상태도 보여 준다. `run`은 실행 전 세 항목을 보고, 선언된 런타임 의존성이 없으면 `node_modules`를 읽지 않는다.
+- 저장소 루트에서 `node scripts/check-readiness.mjs --purpose build` 또는 `node scripts/check-readiness.mjs --purpose run`을 실행한다. `build`는 런타임과 빌드 의존성을 확인하고 진입 파일 상태도 보여 준다. `run`은 실행 전 세 항목을 보고 `node_modules`는 읽지 않는다. 선언된 런타임 의존성이 없으면 의존성 항목은 `not_applicable`, 있으면 `unknown`이다.
 - 점검은 설치, 빌드, CLI 기동, 네트워크 접속, 사용자 홈·설정·키 조회 없이 진행한다. 파일이 있어도 판본 결속을 확인할 수 없으므로 `executableBinding`은 `unknown`이다. `launch`는 `not_checked`이며 사용자가 위 블록의 `--version`으로 기동을 확인한다.
 - 점검기는 소스 전용이다. npm 배포의 `files`에는 `scripts/`가 없다. 점검기 자체의 최소 Node는 정해지지 않았다. Node가 없거나 점검기를 띄울 수 없으면 위 수동 절차에서 런타임부터 확인한다. 빌드 뒤 설정·작업 공간 점검은 `doctor`를 쓴다.
 - 사람용 출력은 기본 영어이며 `--lang ko`로 한국어를 고른다. `--json`은 `kind:"readiness"`, `schemaVersion:1`의 한 줄이다. 종료는 0 `ready`, 1 `blocked`, 2 `invalid_arguments`, 3 `unknown`이다. 출력 수신 쪽이 파이프를 먼저 닫으면 계산한 종료 코드를 유지하고, 다른 stdout 쓰기 실패는 stderr의 고정 한 줄과 종료 1로 알린다. [출력 계약](cli-contract.md#준비-점검-v1-소스-전용)
@@ -264,10 +264,10 @@ node dist/src/cli/main.js init
 - 이미 파일이 있으면 아무것도 쓰지 않고 `config_exists`(종료 2)로 끝난다. 덮어쓰지 않는다.
 - 키를 묻지도 읽지도 쓰지 않는다. 키가 있는지와 등록 방법만 알린다.
 - 터미널에서 실행하면(stdin과 stderr가 모두 터미널, `--json` 없음) 차례로 묻는다(U-26, UXM-11):
-  1. 그 위치에 만들지(기본 예)
+  1. 그 위치에 만들지(기본 예). 아니오면 더 묻지 않고 아무것도 쓰지 않으며 `Nothing was created.`(한국어 `아무것도 만들지 않았습니다.`)로 끝난다(`declined`, 종료 3).
   2. **제공자**(번호나 이름. Enter나 목록에 없는 답이면 anthropic). 파일, 키 안내, 모델 목록이 그 제공자의 것이 된다. openai를 고르면 최상위 `provider`와 `providers.openai` 아래에 모델·출력 한도를 쓴다(6절).
   3. 모델(그 제공자의 키가 있을 때 목록을 받아 고름. 없으면 자리표시자)
-  4. 명령 허용과 보호 경로 제안(`--workspace`를 줄 때. 명령 허용 제안의 기본 답은 "아니오")
+  4. 명령 허용과 보호 경로 제안(`--workspace`를 줄 때. 명령 허용 제안의 기본 답은 "아니오", 보호 경로 제안의 기본 답은 "예")
   5. 언어
 - 터미널 대화의 실제 예(main `bc3305d`, 키 없음, `--config <파일>`, 답은 `y`, `2`, Enter). stderr의 질문이다. 터미널 제어 문자는 뺐고, 줄 끝의 `y`와 `2`는 친 답이 보인 것이다. 터미널은 시험과 같은 방식(미리 읽기로 stdin·stderr의 `isTTY`를 참으로 둠)으로 흉내 냈다:
 
@@ -344,10 +344,10 @@ Next: codaryn doctor
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Anthropic API 키 |
 | `CODARYN_MODEL` | Anthropic 모델 ID. 우선순위는 task `model.model` → 이 변수 → 설정 파일 `model`. 코드 기본값은 없다 |
-| `CODARYN_API_BASE_URL` | Anthropic API 주소. 기본은 공식 주소(`https://api.anthropic.com`). `https`만 허용하며 `http`는 루프백 시험용이다 |
+| `CODARYN_API_BASE_URL` | Anthropic API 주소. 기본은 공식 주소(`https://api.anthropic.com`). `https`만 허용하며 `http`는 루프백(`localhost`, `127.0.0.1`, `[::1]`) 시험용이다. 사용자 정보, `?`, `#`, 공백, 역슬래시가 있거나 `/v1`·`/v1/messages`로 끝나면 `invalid_config`다(API 경로는 Codaryn이 붙인다) |
 | `OPENAI_API_KEY` | OpenAI API 키 |
 | `CODARYN_OPENAI_MODEL` | OpenAI 모델 ID. 우선순위는 task `model.model` → 이 변수 → 설정 파일 `providers.openai.model`. 코드 기본값은 없다 |
-| `CODARYN_OPENAI_API_BASE_URL` | OpenAI API 주소. 기본은 `https://api.openai.com/v1`(버전 경로 포함). 규칙은 위와 같고, `/responses`나 `/models`로 끝나면 안 된다 |
+| `CODARYN_OPENAI_API_BASE_URL` | OpenAI API 주소. 기본은 `https://api.openai.com/v1`(버전 경로 포함). 규칙은 위와 같되 `/v1` 대신 `/responses`나 `/models`로 끝나면 안 된다 |
 | `CODARYN_CONFIG` | 설정 파일 경로. `--config`가 없을 때 쓴다 |
 | `CODARYN_LANG` | 사람용 글의 언어(`ko`, `en`). 8절 |
 
@@ -387,12 +387,12 @@ node dist/src/cli/main.js models --use 2
 
   - 영어로는 머리 줄이 `Models this key can use (5):`, 확인 줄이 `Written: cdy-listed-model-beta is now the config file's model.`이다.
   - 터미널 질문(stdout)은 `Number or id to write into the config file's model (Enter to skip): `, 한국어로 `설정 파일의 model에 쓸 번호나 id(Enter면 건너뜀): `다. 질문은 터미널을 흉내 내어 보았다(답은 넣지 않았다).
-- **`--use <번호|id>`**: 설정 파일에서 그 제공자의 모델 한 곳만 바꾼다. anthropic은 최상위 `model`, openai는 `providers.openai.model`이다. 다른 필드와 값, 순서는 그대로이고, 줄 안의 공백 배치는 다시 쓴다(한 줄에 쓴 배열이 여러 줄로 펼쳐진다).
+- **`--use <번호|id>`**: 설정 파일에서 그 제공자의 모델 한 곳만 바꾼다. anthropic은 최상위 `model`(설정에 `providers.anthropic`이 있으면 `providers.anthropic.model`), openai는 `providers.openai.model`이다. 다른 필드와 값, 순서는 그대로이고, 줄 안의 공백 배치는 다시 쓴다(한 줄에 쓴 배열이 여러 줄로 펼쳐진다).
   - `--config`나 `CODARYN_CONFIG`로 준 파일, 또는 기본 위치에 있는 파일이 필요하다. 기본 위치에 파일이 없으면 요청을 보내기 전에 `invalid_arguments`(종료 2)다. 먼저 `init`을 한다.
-  - `--config`로 준 파일이 없으면 `schemaVersion`과 `model`만 있는 파일을 새로 만든다.
+  - `--config`나 `CODARYN_CONFIG`로 준 파일이 없으면 새로 만든다. anthropic은 `schemaVersion`과 `model`만, openai는 `schemaVersion`과 `providers.openai.model`만 있는 파일이다.
   - 목록에 없는 번호나 id는 `invalid_arguments`이고 아무것도 쓰지 않는다.
   - 그 제공자의 모델 변수(`CODARYN_MODEL`, `CODARYN_OPENAI_MODEL`)가 설정돼 있으면 실행은 그 값을 쓴다.
-- 터미널에서 `--use`와 `--json` 없이 실행하면 번호를 묻는다. 빈 줄이면 쓰지 않는다(터미널 대화는 확인하지 않았다).
+- `--use`와 `--json` 없이, stdin과 stdout이 모두 터미널이고, 읽은 설정 파일이 있고(`--config`, `CODARYN_CONFIG`, 기본 위치), 목록에 모델이 하나 이상이면 번호를 묻는다. 빈 줄이면 쓰지 않는다(터미널 대화는 확인하지 않았다).
 - 오류: API 요청 실패는 `model_list_failed`(종료 8, 메시지에 종류), 설정 파일을 쓰지 못하면 `config_write_failed`(종료 2, 파일은 그대로)다.
 - 확인 범위: 실제 API로는 실행하지 않았다. 로컬 가짜 서버와 가짜 키로 확인했다. Anthropic은 1차 문서 작성 때 `CODARYN_API_BASE_URL`에 루프백 `http` 주소로 표, `--json`, `--use`를 봤다. OpenAI는 main `3e36b1b`에서 `CODARYN_OPENAI_API_BASE_URL`로 같은 것을 봤다(아래).
 
@@ -404,7 +404,7 @@ node dist/src/cli/main.js models --use 2
 
 **고르기:** 간편 형식과 한 줄 실행은 프로필 `provider` → 설정 파일 `provider` → anthropic 순으로 고른다. task 파일 실행은 task의 `model.provider`만 쓴다. 제공자를 고르는 환경 변수는 없다.
 
-**설정:** OpenAI의 설정은 설정 파일의 `providers.openai` 아래에 둔다(`model`, `maxOutputTokens`, 필요하면 `apiBaseUrl`, `requestTimeoutMs`, `maxRetries`). 최상위의 `model`·`maxOutputTokens`·`apiBaseUrl`은 Anthropic 몫이다. 그래서 `init`이 만든 파일에 `"provider": "openai"`만 더하면 출력 상한이 없어 실행이 멈춘다:
+**설정:** OpenAI의 설정은 설정 파일의 `providers.openai` 아래에 둔다(`model`, `maxOutputTokens`(16~200,000), 필요하면 `apiBaseUrl`, `requestTimeoutMs`, `maxRetries`). 최상위의 `model`·`maxOutputTokens`·`apiBaseUrl`은 Anthropic 몫이다. 그래서 `init`이 만든 파일에 `"provider": "openai"`만 더하면 출력 상한이 없어 실행이 멈춘다:
 
 ```
 {"schemaVersion":1,"kind":"error","code":"provider_not_configured","exitCode":7,"message":"not set: maxOutputTokens (task model.maxOutputTokens or config providers.openai.maxOutputTokens). Nothing was sent"}
@@ -508,6 +508,8 @@ run id (UTC)               started (local)      changes  result
 | `maxOutputTokens` | 요청당 출력 토큰 상한(1~200,000) |
 | `requestTimeoutMs`, `maxRetries` | HTTP 요청 시간 제한(기본 600000)과 재시도 횟수(0~10, 기본 2) |
 | `apiBaseUrl` | API 주소. 보통 비워 둔다 |
+| `provider` | 간편 형식·한 줄 실행·`models`의 제공자(`anthropic`, `openai`). 없으면 anthropic이다. task 파일은 자기 `model.provider`를 쓴다(4절 "두 번째 제공자: OpenAI") |
+| `providers` | 제공자 이름 → 그 제공자의 `model`·`maxOutputTokens`·`apiBaseUrl`·`requestTimeoutMs`·`maxRetries`. 위 최상위 다섯 필드는 Anthropic 몫이고 `providers.anthropic`과 함께 쓰면 `invalid_config`다 |
 | `limits` | 한도의 **상한**. task가 비운 필드에는 이 값을 쓴다 |
 | `policy`, `verifiers` | 간편 형식과 한 줄 실행에서만 쓴다. task 파일은 자기 값을 쓴다. 명령 규칙에 묻고 실행하는 `confirm: true`를 둘 수 있다(13절). 예외: `policy.writablePaths`는 task 파일 실행에도 걸린다(13절 "쓰기 허용 경로") |
 | `secretEnv` | 가릴 값으로 등록할 환경 변수 이름. task의 것에 더해진다 |
@@ -527,7 +529,7 @@ run id (UTC)               started (local)      changes  result
 }
 ```
 
-- `--profile <이름>`은 `run`(모든 형식)과 `doctor`가 받는다. 이름은 영문·숫자·`.`·`_`·`-` 1~64자이며, 형식이 틀리면 `invalid_arguments`다.
+- `--profile <이름>`은 `run`(모든 형식)과 `doctor`, 그리고 `plan`·`apply`·`review`·`changes`의 `--workspace` 형식이 받는다. 이름은 영문·숫자·`.`·`_`·`-` 1~64자이고 첫 글자는 영문이나 숫자이며, 형식이 틀리면 `invalid_arguments`다.
 - 간편 형식과 한 줄 실행에서는 프로필의 `provider`·`policy`·`verifiers`가 설정의 것을 대신하고, `limits`는 설정 `limits` 위에 필드별로 덮인다. task 파일 실행에서는 프로필의 한도만 상한으로 쓴다(그리고 프로필의 `policy.writablePaths`가 task 파일 실행에도 걸린다, 13절). 프로필의 명령 규칙에도 `confirm: true`를 둘 수 있다(13절).
 - 프로필의 한도는 설정 최상위 `limits`보다 클 수 없다. 파일을 읽을 때 모든 프로필을 검사하므로, 고르지 않은 프로필 하나가 넘어도 `invalid_config`다. 오류는 이름 대신 순번으로 위치를 말한다(`profiles[1].limits.maxModelTurns`).
 - 프로필을 쓴 실행은 끝 요약에 `A profile was applied (--profile).`가 붙는다. 이름은 나오지 않는다.
@@ -548,11 +550,11 @@ run id (UTC)               started (local)      changes  result
 - 이미 받은 응답은 토큰 한도를 넘긴 응답도 처리한다. 그 안의 도구 호출도 다른 권한·한도·취소 규칙 안에서 처리하며, 최종 답이면 검증을 거쳐 끝날 수 있다. 마지막 허용 턴의 응답을 처리하는 `maxModelTurns`와 같다. 따라서 실제 누적 사용량이 토큰 한도보다 클 수 있고, 응답을 받은 즉시 중단하거나 사용한 토큰을 되돌리는 상한은 아니다.
 - 재수정 한도 둘(9절): `maxRepairAttempts`(0 이상, 기본 0)와 `maxSameFailures`(1 이상, 기본 2). 두 파일 모두에서 생략할 수 있다.
 - **설정 파일의 한도는 상한이다.** task는 필드마다 그 값 이하만 정할 수 있고, 넘으면 `invalid_task`다. 설정이 숫자인데 task가 `maxTotalTokens: null`을 주어도 `invalid_task`다. 예산 한도가 어디에도 없으면 task 형식은 `invalid_task`, 간편 형식은 `invalid_config`다. 모델과 검증기를 돌리지 않는 `plan`·`review`·`changes`의 간편 형식은 한도를 요구하지 않는다(18.1절 "간편 형식").
-- **anthropic에서는 총 토큰 한도가 필수다.** `maxTotalTokens: null`은 task에 있으면 `invalid_task`, 설정에 있으면 `invalid_config`다.
+- **API 제공자(anthropic, openai)에서는 총 토큰 한도가 필수다.** `maxTotalTokens: null`은 task에 있으면 `invalid_task`, 설정에 있으면 `invalid_config`다. 키 없는 시험용 `scripted`만 `null`을 허용한다.
 - **절대 상한(코드):** 턴 1000, 도구 호출 5000, 총 토큰 50,000,000, 실행 시간 86,400,000ms(24시간), `maxRepairAttempts` 20, `maxSameFailures` 10. 넘으면 그 값을 적은 파일의 오류다.
 - 다른 시간 값(`requestTimeoutMs`, 검증기 `timeoutMs`)은 2,147,483,647ms 이하다. 모델이 `run_command`에 주는 `timeoutMs`는 600000ms 이하이며, 넘으면 그 호출이 `invalid_args`로 거부된다.
 
-**검증기(`verifiers`):** `command`(`executable`, `args`, 선택 `cwd`, `timeoutMs` 기본 60000, `expectExitCode` 기본 0), `file_rules`(`exists`, `absent`, `contains`, `not_contains`), 표를 확인하는 `data_checks`(아래 "자료 검증기의 규칙"). 모든 검증기가 통과해야 `done`이다. 모델의 완료 선언만으로는 성공하지 않고, 검증기가 없으면 `needs-input`으로 끝난다.
+**검증기(`verifiers`):** `command`(`executable`, `args`, 선택 `cwd`, `timeoutMs` 기본 60000, `expectExitCode` 기본 0), `file_rules`(`exists`, `absent`, `contains`, `not_contains`, Markdown 규칙 `markdown_headings`·`markdown_links`), 표를 확인하는 `data_checks`(아래 "자료 검증기의 규칙"). 모든 검증기가 통과해야 `done`이다. 모델의 완료 선언만으로는 성공하지 않고, 검증기가 없으면 `needs-input`으로 끝난다.
 
 **자료 검증기의 규칙(`data_checks`):** 작업 공간의 표를 글자 그대로 확인한다. 형식은 `src/contracts/verify.ts`의 `DataChecksVerifierConfig`이고, 아래는 그것을 옮긴 것이다(코드 기준).
 
@@ -657,7 +659,7 @@ node dist/src/cli/main.js doctor --task D:\codaryn-settings\tasks\fix-sum.json
 doctor: failed (exit code 1). No network access was made and nothing was changed.
 ```
 
-- 위 출력은 main `bc3305d`의 실제 CLI다(`init` 직후, 키 없음).
+- 위 출력은 main `bc3305d`의 실제 CLI다(`init` 직후, 키 없음). 그 뒤 판에서는 stdout이 터미널이면 끝 줄 다음에 아직 안 한 설정과 다음에 할 일이 붙는다(U-115, cli-contract.md "처음 시작 안내"). 위 예에는 그 줄이 없다. 터미널이 아니거나 `--json`이면 이 안내가 없다.
 - **키가 없을 때**(U-100): `API key` 줄 아래에 이 OS에서 키 변수를 등록하는 방법 한 줄이 붙는다. `init`의 안내와 같은 글이고, 명령에 값을 넣지 않는다. 한국어는 `Windows: rundll32 sysdm.cpl,EditEnvironmentVariables 로 환경 변수 창을 열어 사용자 변수 ANTHROPIC_API_KEY를 더하고 새 터미널을 여세요.`다. `--json`은 예전과 같다(이 줄이 없다). Windows에서만 확인했다.
 - **키는 있지만 보낼 수 없을 때**(U-87): 값에 출력 가능한 ASCII(0x21~0x7E)가 아닌 글자(공백 포함)가 있으면 `API key`가 `[failed]`다. 실행하면 아무것도 보내지 않고 `model_error`(`not_configured`)로 끝나기 때문이다. 값은 출력하지 않는다(값과 그 10자 조각이 stdout·stderr·`--json` 어디에도 없음을 확인).
 
@@ -687,14 +689,14 @@ node dist/src/cli/main.js run --task D:\codaryn-settings\tasks\fix-sum.json --va
   - 확인 범위: 이 문서 작성 때 한 줄 실행은 키 없음·자리표시자 모델의 `provider_not_configured`(종료 7, 전송 없음)와 설치 위치 거부까지 실제로 확인했다. 실제 모델로 끝까지 실행하지는 않았다(실제 API 미검증).
 - 제공자는 anthropic과 openai다(키 없는 시험용 `scripted` 제외). 간편 형식과 한 줄 실행은 설정 파일의 `provider`를 쓰고, 없으면 anthropic이다(4절 "두 번째 제공자: OpenAI").
 - 예시를 직접 돌릴 때는 `examples` 폴더를 저장소 밖에 복사한 뒤 그 사본의 task를 실행한다. 모델이 예시 파일을 실제로 고치고, 작업 공간에 `.codaryn/`가 생긴다.
-- 옵션은 `--config`, `--vars-file`, `--cancel-file`, `--profile`, `--quiet`이다.
+- 옵션은 `--config`, `--vars-file`, `--cancel-file`, `--profile`, `--workflow <id>`(간편 형식과 한 줄 실행만. task 파일과 함께 주면 거부된다), `--quiet`, `--json`이다. `--json`은 터미널에서도 stdout에 JSON 한 줄을 내게 할 뿐 다른 것은 바꾸지 않는다.
 - 취소는 Ctrl+C로 하거나, `--cancel-file`로 지정한 파일(작업 공간 밖)을 만들어서 한다. 상태는 `cancelled`(5)가 되고 이미 적용한 변경은 남는다. 실행이 끝을 정한 뒤 마지막 안전 점검(보호 대상 무결성·상태 폴더) 도중에 취소하면 이미 정한 끝(예: `done`)은 그대로이고, 그 점검이 변경을 찾을 때만 바뀐다(무결성은 `done`이 `protected_changed`로, 상태 폴더는 `state_changed`로; IR-E3).
 - 모델은 허용 명령 목록을 따로 받지 않는다. 실행할 명령을 `goal`에 정확히 적는다(예: `code-task.json`).
 
 **사람용 출력(stderr):** 사람이 읽는 글은 stderr에 나온다. stdout에는 결과 JSON 한 줄이 나온다. 다만 콘솔처럼 stdout과 stderr가 둘 다 터미널이면, `--json`이나 `--quiet`가 없는 한 그 줄을 내지 않는다(10절 "터미널에서").
 
 - 진행 줄: `codaryn: `로 시작한다. 실행 시작, 턴 번호, 도구 허용·거부(사람 말 뒤 괄호에 `권한/코드`), 허용됐지만 실패한 호출과 명령의 종료 코드·시간 초과(아래 "실패한 호출"), 만들거나 바꾼 파일, 검증 결과(검증기 순번), 재수정 회차, 보호 대상 확인, 종료 상태. 모델 응답과 도구 결과의 내용은 쓰지 않는다.
-- 끝 요약: 상태와 이유, 통과한 검증 수, 바뀐 파일 수와 목록(5개까지), 거부된 호출 수, 실패한 호출 수(있을 때), 허용 방법, 사용량(턴, 도구 호출, 초), 가림 개수(가릴 값을 등록한 실행), 에이전트의 마지막 답(있을 때), 기본 설정·프로필 사용 여부, 실행 id, 다음 명령(`report`, `revert`). 예시는 3절.
+- 끝 요약: 상태와 이유, 통과한 검증 수(계획 실행과 취소된 실행에는 이 줄이 없다, U-295), 보호 대상 확인이 모두 바뀐 것을 찾지 않았으면 그 확인 수, 바뀐 파일 수와 목록(5개까지), 거부된 호출 수, 실패한 호출 수(있을 때), 허용 방법, 사용량(턴, 도구 호출, 초), 가림 개수(가릴 값을 등록한 실행), 기본 설정·프로필 사용 여부, 에이전트의 마지막 답(있을 때), 실행 id, 다음 명령(`report`, `revert`). 예시는 3절.
 - **다음 명령의 작업 공간 경로**(DR-51, DR-60, U-38): `--workspace`로 친 경로를 그대로 큰따옴표에 넣어 보인다. 복사해 쓸 수 있게 하려는 것이다. `run`과 `apply`의 끝 요약이 그렇다.
   - 큰따옴표로 보이는 조건: 모든 글자가 글자·숫자·결합 부호, 공백, `\ / : . _ - ( ) , + = @` 가운데 하나다. 그리고 80자 이하이고, 끝이 역슬래시가 아니며, 등록한 가릴 값·키 모양·토큰 모양이 들어 있지 않다.
   - 그 밖이면 예전처럼 `<workspace>`다. 예: 작은따옴표가 든 경로, 둥근 따옴표가 든 경로.
@@ -747,7 +749,7 @@ node dist/src/cli/main.js run --task D:\codaryn-settings\tasks\fix-sum.json --va
   - 머리말 그대로 에이전트의 말이며 검증된 사실이 아니다. "다 고쳤다"고 써도 검증을 통과했다는 뜻이 아니다. 판정은 검증 결과와 `report`로 한다.
   - 글은 줄마다 `  | `로 시작한다. 탭과 이어진 공백은 공백 하나로 보이고, 긴 줄은 접힌다.
   - 글은 가린 기록에서 만든다. 가릴 값은 토큰(`[[CODARYN_SECRET:…]]`)으로, 키 모양은 `[key]`로 보인다. 제어 문자와 보이지 않는 문자(양방향 제어, 영폭 공백 등)는 빠진다(개인정보 문서 5절).
-  - 2,000자(코드 포인트)까지다. 넘으면 앞 2,000자만 보이고 그 아래에 `(cut: only the first 2000 characters are shown)`(한국어 `(잘림: 앞 2000자만 보입니다)`)가 붙는다.
+  - 끝 요약에는 최대 20줄(`FINAL_MESSAGE_MAX_LINES`)이 보이고, 남은 줄은 그 아래 `  … (+<줄 수>)` 한 줄로 센다. 줄은 76칸(터미널이면 그 폭보다 한 칸 좁게) 안에서 접힌다. 결과에 담는 답(`finalMessage`)은 2,000자(코드 포인트)까지다. 넘으면 앞 2,000자만 남고, 끝 요약에는 `(cut: only the first 2000 characters are shown)`(한국어 `(잘림: 앞 2000자만 보입니다)`)가 붙는다.
   - 없는 경우: 계획 실행(`plan_pending`, 그 자리는 계획의 요약이다. 18.3절 "계획 보기"), 한도에 걸리는 등 모델의 답 없이 끝난 실행, 답이 비었거나 공백뿐인 실행.
   - 같은 글이 나오는 곳: stdout JSON(터미널이 아닐 때와 `--json`·`--quiet`일 때, 10절 "터미널에서")과 `result.json`의 `finalMessage`(10절), `report`의 `## The agent's last message` 절(머리말 `The agent's last message. These are the agent's own words, not a verified fact.`, 3절), `report --json`의 `result.finalMessage`, GUI의 실행 결과 화면과 보고서 화면(같은 뜻의 머리말. GUI는 코드로만 확인했고 화면은 띄우지 않았다).
   - **journal에는 모델이 보낸 글이 그대로 남는다.** `journal.jsonl`의 `model_response` 기록마다 `text`에 그 턴의 모델 글이 있다. 등록한 가릴 값만 토큰으로 바뀌어 있고(가림본), 위의 처리(키 모양을 `[key]`로, 제어 문자와 보이지 않는 문자 빼기, 2,000자 자르기)는 거치지 않는다. 마지막이 아닌 답도 남는다. 3절 체험의 journal에는 4턴의 `요약을 만들었다.`와 6턴의 `빠진 '## 할 일' 절을 더했다.`가 둘 다 있고, 끝 요약에는 6턴의 것만 나온다. journal을 열어 보거나 남에게 줄 때는 이 점을 생각한다([민감정보 처리](privacy.md) 5절).
@@ -760,7 +762,7 @@ codaryn: error — the model provider is not fully configured (key, model, outpu
   Check: codaryn doctor
 ```
 
-- 이 예는 키도 모델도 없는 상태(`init` 직후)의 `run --workspace … --goal …`이다(main `3e36b1b`, `CODARYN_LANG=en`). 빠진 것(어느 키 변수인지 포함)은 stdout JSON의 `message`와 `doctor`가 알린다(`not set: ANTHROPIC_API_KEY; the model …`). 콘솔에서 `message`를 보려면 `--json`을 준다.
+- 이 예는 키도 모델도 없는 상태(`init` 직후)의 `run --workspace … --goal …`이다(main `3e36b1b`, `CODARYN_LANG=en`). 그 뒤 판에서는 이 세 줄 아래에 빠진 설정이 더 나온다(U-37): `Of the model provider's settings, these are not set; …` 한 줄과 빠진 것마다 `    - ` 줄(예: `key: ANTHROPIC_API_KEY is not set; …`)이다. 터미널이면 끝에 `To try the flow without a key: …` 한 줄도 붙는다(U-115). 이 줄들은 코드 기준이며 위 예는 다시 재지 않았다. 빠진 것은 stdout JSON의 `message`와 `doctor`도 알린다(`not set: ANTHROPIC_API_KEY; the model …`). 콘솔에서 `message`를 보려면 `--json`을 준다.
 
 - **`--quiet`**: `run`, `revert`, `apply`가 받는다. 진행 줄, 끝 요약, 오류 설명을 모두 생략한다. stdout의 JSON 한 줄은 그대로이고, 콘솔에서도 나온다(10절 "터미널에서").
 

@@ -20,7 +20,7 @@ async function fixture(t, options = {}) {
   const pm = path.join(temp, 'project'), worker = path.join(pm, '.worktrees/check');
   await fs.mkdir(worker, { recursive: true });
   const agents = Object.fromEntries(Object.entries(PANES).map(([name, pane]) => [name, {
-    agent: name === 'claude-worker' ? 'claude' : 'codex', name,
+    agent: name === 'codex-review' ? 'codex' : 'claude', name,
     ...(name === 'claude-worker' ? { agent_session: { agent: 'claude', kind: 'id', source: 'herdr:claude', value: 'claude-session-one' } } : {}),
     pane_id: pane, terminal_id: 'terminal-' + name, agent_status: 'idle', cwd: pm }]));
   const calls = [], config = { getError: null, promptError: null, visibleError: null, visibleText: '› Ask Codex to do anything\n? for shortcuts', checkout: { head: 'c'.repeat(40), branch: 'ops/test' }, gitCalls: 0 };
@@ -77,8 +77,8 @@ async function historicalRecord(f, name, { id = 'archived-job', closed = true, c
 
 const addedCodexWorkers = [['codex-worker-2', 'w3:pK'], ['codex-worker-3', 'w3:pM'], ['codex-worker-4', 'w3:pN']];
 
-for (const [worker, pane, kind] of [['codex-worker', 'w3:pJ', 'codex'], ['claude-worker', 'w3:pH', 'claude'],
-  ...addedCodexWorkers.map(([worker, pane]) => [worker, pane, 'codex'])]) {
+for (const [worker, pane, kind] of [['codex-worker', 'w3:pJ', 'claude'], ['claude-worker', 'w3:pH', 'claude'],
+  ...addedCodexWorkers.map(([worker, pane]) => [worker, pane, 'claude'])]) {
   test('current worker ' + worker + ' completes file-only STARTED/READY/ACK with its expected agent kind', async t => {
     const f = await fixture(t); assert.equal(f.agents[worker].agent, kind);
     await f.register('job', { worker, pane }); await f.dispatch();
@@ -128,6 +128,99 @@ test('Claude --send is refused even when its visible screen quotes a normal Code
   await f.author.worker('STARTED', f.pm, f.worker, 'job', 'claude-worker');
   await f.author.worker('READY', f.pm, f.worker, 'job', 'claude-worker', '# File-only still works\n');
   assert.equal((await f.api.poll(f.pm))[0].state, 'READY');
+});
+
+// COM-D6 (D06): the four worker slots keep their fixed names and panes but are Claude Code sessions.
+const claudeSlots = [['codex-worker', 'w3:pJ'], ['codex-worker-2', 'w3:pK'], ['codex-worker-3', 'w3:pM'], ['codex-worker-4', 'w3:pN']];
+const claudeSession = worker => ({ agent: 'claude', kind: 'id', source: 'herdr:claude', value: worker + '-session-one' });
+for (const [worker, pane] of claudeSlots) {
+  test('COM-D6: Claude slot ' + worker + ' with its exact name passes register, dispatch, poll and ACK identity checks', async t => {
+    const f = await fixture(t), agent = f.agents[worker];
+    agent.agent = 'claude'; agent.agent_session = claudeSession(worker);
+    await f.register('job', { worker, pane });
+    const job = await f.read(f.pm, '.codaryn/pm-comms/registry/job.json');
+    assert.deepEqual([job.identity.name, job.identity.pane, job.identity.terminal], [worker, pane, 'terminal-' + worker]);
+    assert.match(job.identity.sessionSHA, /^[a-f0-9]{64}$/);
+    assert.deepEqual(await f.dispatch(), { id: 'job', state: 'ASSIGNED', delivery: 'not-requested' });
+    await f.author.worker('STARTED', f.pm, f.worker, 'job', worker);
+    const ready = await f.author.worker('READY', f.pm, f.worker, 'job', worker, '# Claude slot\n');
+    const row = (await f.api.poll(f.pm))[0];
+    assert.equal(row.state, 'READY'); assert.equal(row.identityVerified, true);
+    assert.equal(row.acceptanceReady, true); assert.equal(row.sessionBound, true);
+    assert.equal((await f.api.ack(f.pm, 'job', ready.reportSHA, true)).state, 'ACK');
+    assert.equal((await f.api.poll(f.pm))[0].closed, true);
+    assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 0);
+  });
+
+  test('COM-D6: Claude slot ' + worker + ' --send stays queued without a screen read, claim or prompt; READY still notifies only the Codex PM', async t => {
+    const f = await fixture(t), agent = f.agents[worker];
+    agent.agent = 'claude'; agent.agent_session = claudeSession(worker);
+    await f.register('job', { worker, pane });
+    for (const visible of ['> Ask Claude', '› Ask Codex to do anything\n? for shortcuts']) {
+      f.config.visibleText = visible;
+      assert.deepEqual(await f.dispatch('job', { send: true }), { id: 'job', state: 'ASSIGNED', delivery: 'queued', error: 'VISIBLE_UNCONFIRMED' });
+    }
+    assert(!f.calls.some(call => (call[0] === 'visible' || call[0] === 'prompt') && call[1] === worker));
+    await assert.rejects(fs.stat(path.join(f.pm, pmRel('job', 'dispatch.claim'))), error => error.code === 'ENOENT');
+    await f.author.worker('STARTED', f.pm, f.worker, 'job', worker);
+    await f.author.worker('READY', f.pm, f.worker, 'job', worker, '# Claude slot notify\n');
+    f.config.visibleText = '> Ask Claude';
+    assert.equal((await f.api.poll(f.pm, { notify: true }))[0].error, 'VISIBLE_UNCONFIRMED');
+    f.config.visibleText = '› Ask Codex to do anything\n? for shortcuts';
+    assert.equal((await f.api.poll(f.pm, { notify: true }))[0].notification, 'accepted');
+    assert.deepEqual(f.calls.filter(call => call[0] === 'prompt').map(call => call[1]), ['codex-review']);
+  });
+
+  for (const change of ['codex-kind', 'missing-name', 'empty-name', 'other-pane', 'other-terminal']) {
+    test('COM-D6: Claude slot ' + worker + ' refuses ' + change + ' at registration and after it', async t => {
+      const f = await fixture(t), agent = f.agents[worker];
+      agent.agent = 'claude'; agent.agent_session = claudeSession(worker);
+      const original = { ...agent };
+      const apply = () => {
+        if (change === 'codex-kind') agent.agent = 'codex';
+        else if (change === 'missing-name') delete agent.name;
+        else if (change === 'empty-name') agent.name = '';
+        else if (change === 'other-pane') agent.pane_id = 'w3:p9';
+        else agent.terminal_id = 'other-terminal';
+      };
+      // A registration pins the terminal it sees, so a different terminal is only detectable afterwards.
+      if (change !== 'other-terminal') {
+        apply();
+        await assert.rejects(f.register('job', { worker, pane }), failure('IDENTITY_MISMATCH'));
+        await assert.rejects(fs.stat(path.join(f.pm, '.codaryn/pm-comms/registry/job.json')), error => error.code === 'ENOENT');
+        Object.assign(agent, original);
+      }
+      await f.register('job', { worker, pane }); await f.dispatch();
+      await f.author.worker('STARTED', f.pm, f.worker, 'job', worker);
+      const ready = await f.author.worker('READY', f.pm, f.worker, 'job', worker, '# Pinned Claude slot\n');
+      assert.equal((await f.api.poll(f.pm))[0].acceptanceReady, true);
+      apply();
+      await assert.rejects(f.dispatch(), failure('IDENTITY_MISMATCH'));
+      await assert.rejects(f.dispatch('job', { send: true }), failure('IDENTITY_MISMATCH'));
+      assert.deepEqual(await f.api.poll(f.pm, { notify: true }), [{ id: 'job', state: 'REJECTED', error: 'IDENTITY_MISMATCH' }]);
+      await assert.rejects(f.api.ack(f.pm, 'job', ready.reportSHA, true), failure('IDENTITY_MISMATCH'));
+      assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 0);
+      await assert.rejects(fs.stat(path.join(f.pm, '.codaryn/pm-comms/ack/job.' + ready.reportSHA + '.json')), error => error.code === 'ENOENT');
+    });
+  }
+}
+
+test('COM-D6: names, panes, the codex-review PM gate and the claude-worker entry are unchanged', async t => {
+  assert.deepEqual({ ...PANES }, { 'codex-review': 'w3:p3', 'codex-worker': 'w3:pJ', 'claude-worker': 'w3:pH',
+    'codex-worker-2': 'w3:pK', 'codex-worker-3': 'w3:pM', 'codex-worker-4': 'w3:pN' });
+  const f = await fixture(t);
+  assert.deepEqual(await f.api.checkPM(f.pm), { inheritedMismatch: false, explicitOverride: false });
+  f.agents['codex-review'].agent = 'claude';
+  await assert.rejects(f.api.checkPM(f.pm), failure('IDENTITY_MISMATCH'));
+  f.agents['codex-review'].agent = 'codex';
+  await assert.rejects(f.register('pm-job', { worker: 'codex-review', pane: 'w3:p3' }), failure('WORKER_NOT_ALLOWED'));
+  assert(normalCodexPrompt('› Ask Codex to do anything')); assert(!normalCodexPrompt('> Ask Claude'));
+  f.agents['claude-worker'].agent = 'codex';
+  await assert.rejects(f.register('job', { worker: 'claude-worker', pane: 'w3:pH' }), failure('IDENTITY_MISMATCH'));
+  f.agents['claude-worker'].agent = 'claude';
+  await f.register('job', { worker: 'claude-worker', pane: 'w3:pH' });
+  assert.equal((await f.read(f.pm, '.codaryn/pm-comms/registry/job.json')).identity.pane, 'w3:pH');
+  assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 0);
 });
 
 for (const [worker, pane] of [...Object.entries(historicalWorkers), ['codex-review', 'w3:p3']]) {
@@ -198,7 +291,7 @@ for (const [worker, pane] of [['claude-worker', 'w3:pJ'], ['codex-worker', 'w3:p
 
 for (const [worker, pane] of addedCodexWorkers) {
   for (const screen of ['› Ask Codex to do anything\n? for shortcuts', '› Ask\n Codex to do anything\n? for shortcuts']) {
-    test(worker + ' dispatch and full lifecycle accept the normal Codex footer ' + JSON.stringify(screen), async t => {
+    test(worker + ' --send stays queued as a Claude slot even with the normal Codex footer ' + JSON.stringify(screen) + '; the file lifecycle completes', async t => {
       const f = await fixture(t);
       f.agents[worker].agent_session = { agent: 'codex', kind: 'id', source: 'herdr:codex', value: 'new-worker-session-one' };
       f.config.visibleText = screen;
@@ -207,9 +300,9 @@ for (const [worker, pane] of addedCodexWorkers) {
       assert.deepEqual([job.identity.name, job.identity.pane, job.identity.terminal, job.identity.cwd],
         [worker, pane, 'terminal-' + worker, await fs.realpath(f.pm)]);
       assert.match(job.identity.sessionSHA, /^[a-f0-9]{64}$/);
-      assert.equal((await f.dispatch('job', { send: true })).delivery, 'accepted');
-      assert(f.calls.some(call => call[0] === 'visible' && call[1] === worker));
-      assert.deepEqual(f.calls.filter(call => call[0] === 'prompt').map(call => call[1]), [worker]);
+      assert.deepEqual(await f.dispatch('job', { send: true }), { id: 'job', state: 'ASSIGNED', delivery: 'queued', error: 'VISIBLE_UNCONFIRMED' });
+      assert(!f.calls.some(call => call[0] === 'visible' && call[1] === worker));
+      assert.deepEqual(f.calls.filter(call => call[0] === 'prompt').map(call => call[1]), []);
       await f.author.worker('STARTED', f.pm, f.worker, 'job', worker);
       const ready = await f.author.worker('READY', f.pm, f.worker, 'job', worker, '# New Codex worker\n');
       const row = (await f.api.poll(f.pm))[0];
@@ -327,23 +420,24 @@ test('notify PermissionDenied and ambiguous timeout retain collected data, never
   }
 });
 
-test('dispatch admission is not STARTED; timeout claim survives restart with no resubmission', async t => {
+test('dispatch admission is not STARTED; a Claude worker --send makes no claim or prompt across a restart', async t => {
   const f = await fixture(t); await f.register(); f.config.promptError = Object.assign(new Error('not recorded'), { code: 'ETIMEDOUT' });
-  assert.equal((await f.dispatch('job', { send: true })).delivery, 'unknown');
+  assert.equal((await f.dispatch('job', { send: true })).delivery, 'queued');
   f.config.promptError = null;
-  assert.equal((await f.make(f.pm).dispatch(f.pm, 'job', { send: true })).delivery, 'unknown');
+  assert.equal((await f.make(f.pm).dispatch(f.pm, 'job', { send: true })).delivery, 'queued');
+  await assert.rejects(fs.stat(path.join(f.pm, pmRel('job', 'dispatch.claim'))), error => error.code === 'ENOENT');
   assert.equal((await f.api.poll(f.pm))[0].state, 'ASSIGNED');
   await f.started(); assert.equal((await f.api.poll(f.pm))[0].state, 'STARTED');
-  assert.equal(f.calls.filter(x => x[0] === 'prompt').length, 1);
+  assert.equal(f.calls.filter(x => x[0] === 'prompt').length, 0);
 });
 
-test('successful dispatch means accepted only and a blocked worker is never prompted', async t => {
+test('a blocked or idle Claude worker is never prompted by --send and the job stays ASSIGNED', async t => {
   const f = await fixture(t); await f.register(); f.agents['codex-worker'].agent_status = 'blocked';
-  assert.equal((await f.dispatch('job', { send: true })).delivery, 'queued');
+  assert.deepEqual(await f.dispatch('job', { send: true }), { id: 'job', state: 'ASSIGNED', delivery: 'queued' });
   f.agents['codex-worker'].agent_status = 'idle';
-  assert.equal((await f.dispatch('job', { send: true })).delivery, 'accepted');
+  assert.deepEqual(await f.dispatch('job', { send: true }), { id: 'job', state: 'ASSIGNED', delivery: 'queued', error: 'VISIBLE_UNCONFIRMED' });
   assert.equal((await f.api.poll(f.pm))[0].state, 'ASSIGNED');
-  assert.equal(f.calls.filter(x => x[0] === 'prompt').length, 1);
+  assert.equal(f.calls.filter(x => x[0] === 'prompt').length, 0);
 });
 
 test('unacknowledged READY is rediscovered after a fresh controller instance', async t => {
@@ -400,7 +494,7 @@ test('report tampering or stale task digest cannot be collected or ACKed', async
   await f.write(f.pm, '.codaryn/pm-tools/job.md', 'changed'); assert.equal((await f.api.poll(f.pm))[0].error, 'STALE_TASK');
 });
 
-for (const [field, value] of [['pane_id', 'w3:p9'], ['agent', 'claude'], ['terminal_id', 'replacement'], ['name', 'other']]) {
+for (const [field, value] of [['pane_id', 'w3:p9'], ['agent', 'codex'], ['terminal_id', 'replacement'], ['name', 'other']]) {
   test('changed live identity ' + field + ' is rejected without messaging', async t => {
     const f = await fixture(t); await f.completed(); f.agents['codex-worker'][field] = value;
     assert.equal((await f.api.poll(f.pm, { notify: true }))[0].error, 'IDENTITY_MISMATCH');
@@ -668,10 +762,10 @@ test('normal completion body words and numbered answers do not block the last re
   const screen = '1. 승인화면은 건드리지 않는다.\n2. 한도 질문에는 답하지 않는다.\nWould you like / usage limit are documented states.\n› Ask\n Codex to do anything\n? for shortcuts';
   assert(normalCodexPrompt(screen));
   const f = await fixture(t); await f.register(); f.config.visibleText = screen;
-  assert.equal((await f.dispatch('job', { send: true })).delivery, 'accepted');
+  assert.equal((await f.dispatch('job', { send: true })).delivery, 'queued');
   await f.started(); await f.ready();
   assert.equal((await f.api.poll(f.pm, { notify: true }))[0].notification, 'accepted');
-  assert.equal(f.calls.filter(x => x[0] === 'prompt').length, 2);
+  assert.deepEqual(f.calls.filter(x => x[0] === 'prompt').map(x => x[1]), ['codex-review']);
 });
 
 test('quoted footer followed by the actual approval menu never permits dispatch or notification', async t => {
@@ -741,16 +835,18 @@ test('active jobs reject switching between allowed TUI directories and missing c
   assert.equal((await f.api.poll(f.pm))[0].closed, true);
 });
 
-test('checkout is rechecked after visible readiness before the send claim', async t => {
+test('a Claude worker --send never reaches the visible read, the post-visible checkout recheck or the send claim', async t => {
   const f = await fixture(t); await f.register('job', { checkout: { ...f.config.checkout } });
+  let visibleReads = 0;
   const transport = {
     async get(name) { return { result: { type: 'agent_info', agent: { ...f.agents[name] } } }; },
-    async visible() { f.config.checkout.head = 'e'.repeat(40); return '› Ask Codex to do anything'; },
+    async visible() { visibleReads++; f.config.checkout.head = 'e'.repeat(40); return '› Ask Codex to do anything'; },
     async prompt() { assert.fail('stale checkout must never be prompted'); },
   };
   const api = createComms({ projectRoot: f.pm, cwd: f.pm, context: { herdr: '1', pane: 'w3:p3' }, transport,
     git: async () => ({ ...f.config.checkout }) });
-  await assert.rejects(api.dispatch(f.pm, 'job', { send: true }), failure('CHECKOUT_MISMATCH'));
+  assert.deepEqual(await api.dispatch(f.pm, 'job', { send: true }), { id: 'job', state: 'ASSIGNED', delivery: 'queued', error: 'VISIBLE_UNCONFIRMED' });
+  assert.equal(visibleReads, 0);
   await assert.rejects(fs.stat(path.join(f.pm, pmRel('job', 'dispatch.claim'))), error => error.code === 'ENOENT');
 });
 
@@ -767,7 +863,9 @@ for (const route of ['dispatch-worker', 'notify-worker', 'notify-pm']) test('fin
     async prompt(name) { prompts.push(name); return { result: { type: 'agent_prompt' } }; },
   };
   const api = createComms({ projectRoot: f.pm, cwd: f.pm, context: { herdr: '1', pane: 'w3:p3' }, transport });
-  if (route === 'dispatch-worker') await assert.rejects(api.dispatch(f.pm, 'job', { send: true }));
+  // A Claude worker is never read for dispatch, so the drift cannot happen and nothing is claimed.
+  if (route === 'dispatch-worker') assert.deepEqual(await api.dispatch(f.pm, 'job', { send: true }),
+    { id: 'job', state: 'ASSIGNED', delivery: 'queued', error: 'VISIBLE_UNCONFIRMED' });
   else {
     const row = (await api.poll(f.pm, { notify: true }))[0];
     assert.equal(row.state, 'READY'); assert.equal(row.notification, 'queued');

@@ -40,6 +40,12 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-107, 2026-12-22) — D08 주기적 커밋·푸시
+
+- **지시 D08:** 총괄 지휘관이 사용자 지시 "적절한 주기로 커밋 푸시 하면서 작업 진행"을 전했다(기록 `D:/project/Maestryn/directives/D08-2026-12-22-regular-commit-push.md`). 게이트(검토 통과·시험)를 지난 단위는 쌓아 두지 않고 바로 통합·커밋·푸시한다. 진행 중 작업도 의미 있는 체크포인트마다 task 브랜치에 커밋하고, 작업자 단위가 끝날 때와 몇 시간에 한 번은 task 브랜치를 원격에 올려 백업한다(main 병합은 게이트 뒤). 안전 규칙은 그대로다.
+- **적용:** 작업자는 지시가 허용한 task 브랜치에만 커밋하고 푸시는 PM이 한다(CLAUDE.md). PM은 작업자 단위가 끝나 보고를 읽을 때와 약 3시간마다, 새 커밋이 있는 task 브랜치를 `node scripts/check-secrets.mjs --range main...<브랜치>`로 따로 검사하고 결과를 읽은 뒤 `git push origin <브랜치>`(강제 없음)로 올리고 `ls-remote`로 원격 SHA를 확인한다. main은 기존 절차(`--check`·링크·`--staged` 검사를 따로, trailer 없음, 강제 없음, ls-remote)다. 저장소에는 원격 CI 설정(`.github/workflows`)이 없어 프로젝트 CI는 단위별 시험과 병합 보드다. 앞으로의 배정에는 체크포인트 커밋과 작성자·trailer 규칙을 넣는다.
+- **남은 위험:** `.codaryn/`(PM 감시기·전송 도구, 지시서, 작업자 보고·수신, 검토 패킷)은 Git 추적 밖이라 원격에 백업되지 않는다. 재부팅·PC 상실 때 운영 근거가 사라질 수 있다. 올릴지와 올릴 곳은 공개 범위가 걸린 결정이라 지휘관·사용자 확인 전에는 바꾸지 않는다.
+
 ## 진행 요약 (CP-106, 2026-12-22) — D07 작업자 전원 가동, 교육 통과와 첫 배정
 
 - **지시 D07:** 총괄 지휘관이 사용자 지시 "한도 여유 충분하니 작업자 다 돌려", "subagent 까지 돌려서 작업 속도 극대화하도록 명령전달해줘", "토큰은 많아"를 전했다(기록 `D:/project/Maestryn/directives/D07-2026-12-22-run-all-workers.md`). 사용량 때문에 아끼지 않고, 교육을 마친 작업자 전원에게 배정하며, 하위 에이전트 제한(D04 3항·D05 3항)을 푼다. 배정에도 하위 에이전트 병렬 사용을 넣는다. 배정할 일이 없으면 그 사실을 기록한다. `pm-control.json`의 `operating_directive`에 더했다.

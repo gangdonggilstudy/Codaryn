@@ -44,9 +44,9 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 
 - **CP-112 뒤 병합(모두 작성자가 아닌 세션 검토, 보드 통과 뒤 푸시):** M-4.6 낮음 셋(`6fd4d6b5`), N2 `runs`·`cleanup` env-file 거부(`400dfc9a`, 문서 `71f9178c`), U-213 도우미 하나로·정확한 14(`5aeaa16e`, 주석 `3671bc02`), 문서 단위 C(`ea2633fd`, privacy·README 둘). 마지막 보드(판 `3671bc02`): unit 4,979건 4,965 통과·실패 0·건너뜀 14·TODO 0, integration 692건 691 통과·실패 0·건너뜀 1. GUI는 `gui/node_modules`가 없어 생략.
 - **멈춘 단위와 재개 순서(정식 통신, 각 작업자 worktree):**
-  1. codex-worker-4 `n1-language-fix-codex4-01`(branch `docs/n1-language`): N1 검토 M1·L1·L2·빠진 곳 반영. 커밋이 있으면 PM이 차이를 보고 병합(n01·n10). PM 판단: PM 주석도 "run의 글과 실행 계획을 적용하는 apply의 실행 글"로 맞춘다.
-  2. codex-worker-3 `env-file-shared-review-codex3-01`(review/env-file-shared, 대상 `fix/env-file-shared` `72b85491`): 통과하면 병합 + 보드 + 푸시.
-  3. codex-worker-2 `cp108-lows-sort-codex2-01`(읽기 전용): CP-108 낮음 다섯과 T-3 계약 문장의 PM/사용자 결정 분류 제안 → 사용자 결정이면 결정 문서에 옮김.
+  1. (끝남) N1 문서 반영은 검토자 반영·PM 차이 확인 뒤 병합했다(멈춤 직전, docs만). PM 주석은 "run의 글과 실행 계획을 적용하는 apply의 실행 글"로 맞췄다.
+  2. `fix/env-file-shared` `72b85491`(공용 env-file 검사 + 모든 명령 표 시험): codex-worker-3 검토 통과(High·Medium 0, 504·84사례 바이트 같음, 보고 `2ee1b4a4…` ACK). 한도로 보드를 미뤄 아직 병합하지 않았다. **재개 첫 일:** 병합 → 보드 → 푸시. 낮음 L1(표 시험 주석을 HELP_COMMANDS로 좁힘)·L2(implementation-map.md:62에 `cli/env-file-every-command`, 위치 `app/input/args`)는 PM이 병합 뒤 고친다. L3(`<명령> --help --env-file`은 도움말이 먼저, cli-contract.md:57과 :855)은 PM 판단 거리.
+  3. CP-108 분류(codex-worker-2, 보고 `f29b1f34…` ACK, 근거 codex-verify `.codaryn/session-comms/cp108-lows-sort-codex2-01/evidence/`): R-33 L1 동작안·R-12 L-1 이름 표시는 사용자 결정 제안(초안 있음) → 결정 문서 20·21번 후보. R-36 L-2 적용 시작 알림은 PM 범위(구현 단위). §14.1·R-13 L-2·T-3은 할 것 없음. 같이 나온 N1 손질 후보(등록부 :162·:369·:388–389, usage.md:1352)는 재개 뒤 PM이 본다.
   4. codex-worker `docs-audit2-codex1-01`(읽기 전용): architecture·testing·adapter-contract·implementation-map·standalone-gui·development-workflow 사실 점검 → 고침 단위로 나눔.
 - **재개 방법:** 끝나지 않은 단위는 READY가 없다. 작업자 창을 확인하고(한도 화면이면 응답하지 않음), 남은 일을 같은 ID로 잇거나 새 ID로 다시 배정한다. 멈춤 전 작업 브랜치는 원격에 백업했다.
 - **메모리 기준(지휘관 03:5x):** 새 하위 에이전트·무거운 작업·새 배정은 사용 가능 RAM 6 GB 미만이거나 커밋 여유 2 GB 미만이면 보류하고, RAM 8 GB·커밋 3 GB 이상에서 재개한다. 무거운 작업은 프로젝트당 하나(PM 보드).

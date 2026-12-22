@@ -1708,7 +1708,7 @@ Revert: codaryn revert --workspace <workspace> --run 20261112T200121Z-da084c3e
 
 - 검증 1번은 적용이 늘 돌리는 파일 목록 확인(`inventory`)이다. 계획에 있던 이동·폐기만 일어났는지 본다. 2번은 task의 `file_rules`다.
 - 적용은 새 실행(적용 실행)이다. stdout은 `kind:"apply"` JSON 한 줄이고(`planRunId`, `digest`, `applied` 등. 콘솔에서는 `--json`이나 `--quiet`일 때만, 10절 "터미널에서"), 같은 내용이 그 실행의 `result.json`이 된다.
-- 폐기한 파일은 `.codaryn\discarded\<적용 실행 id>\` 아래에 동작 번호 이름(`2`)으로 있다.
+- 폐기한 파일은 `.codaryn\discarded\<적용 실행 id>\` 아래에 0부터 센 동작 순번 이름으로 있다(동작 3이면 `2`).
 - `runs`에는 적용 실행이 맨 위에 `3 actions  done (done/verified) · applies the plan of run <계획 실행 id>`로 나온다(한국어는 결과 칸 끝이 `· 실행 <계획 실행 id>의 계획 적용`). 적용 실행의 변경 칸은 바꾼 파일 수가 아니라 적용한 동작 수이고, 그렇다고 낱말로 말한다(한국어 `동작 3개`). `runs --json`의 `changes`는 수(`3`) 그대로다. `plan`을 다시 보면 상태가 `applied`이고 `Applied by run <적용 실행 id> (<지역 시각>)` 줄이 붙는다(예: `Applied by run 20261112T235227Z-ff199ffc (2026-11-13 08:52:27)`, main `76c5280`, DR-59). 한국어는 `적용 실행 <id>에서 적용함 (<지역 시각>)`이다.
 - **실행 목록의 계획 실행 줄(U-16):** 결과 칸이 그 계획의 적용이 어떻게 되었는지 말한다. 판정은 적용 실행의 기록으로 한다(계약의 `planApplyStateOf`).
 
@@ -1882,11 +1882,11 @@ node dist/src/cli/main.js revert --workspace <작업 공간> --run <적용 실�
 - 원래 자리에 다른 파일이 생겼으면 덮어쓰지 않고 건너뛴다(`original_path_taken`). 옮긴 파일이 그 뒤 바뀌었으면 `changed_since_run`이다. 하나라도 건너뛰면 `partial`(종료 3)이다.
 - 적용이 동작 도중 멈췄으면, 시작 기록만 있는 동작도 실제 파일 상태를 보고 되돌린다. 상태가 분명하지 않으면 건드리지 않고 `changed_since_run`으로 알린다.
 - **계획 실행의 폴더가 필요하다.** 실제 경로는 계획 실행의 `plan.json`에서 읽는다.
-  - 그 폴더나 `plan.json`을 지웠으면 아무것도 바꾸지 않고 `plan_run_missing`(종료 2)으로 끝난다. 실제 출력(stderr):
+  - 그 폴더나 `plan.json`을 지웠으면 아무것도 바꾸지 않고 `plan_run_missing`(종료 2)으로 끝난다. 출력(stderr, 코드 기준):
 
     ```
-    codaryn: error — the plan run this apply used has no record (plan.json) any more, so nothing was changed (plan_run_missing)
-      To fix: An apply can be reverted only while its plan run is kept. Restore that run's folder if you removed it.
+    codaryn: error — the plan run's record (plan.json) is gone, so nothing was changed (plan_run_missing)
+      To fix: To show or apply a plan, make it again with a new codaryn run. To revert an apply, its plan run must be kept; restore that run's folder if you removed it.
     ```
 
   - `plan.json`이 승인한 다이제스트와 다르게 바뀌었으면 `invalid_run_record`로 끝나고 아무것도 바꾸지 않는다. 18.8을 본다.
@@ -2727,7 +2727,7 @@ error (policy_denied): denied by policy: path/unreadable_path. Files here may no
 ```
 
 - 새 작업 화면의 작업 종류 목록에 `analyze-private`가 있다(내장 id에서 만든다). `analyze`를 고르면 안내 글이 읽기 제외와 `analyze-private`를 권한다(`task.analyzeNotice`, 코드 기준).
-- 설정 화면에는 읽기 제외와 k를 보이거나 고치는 칸이 없다. 설정 파일을 손으로 고친다.
+- 설정 화면의 "개인정보 자료(읽기 제외)" 칸에서 설정 파일의 읽기 제외 경로를 보고 더하거나("읽기 제외 경로 추가") 뺄 수 있고("빼기"), k를 5부터 1,000까지의 정수로 정하거나("정하기") 기본값으로 되돌릴 수 있다("기본값으로")(U-247, 코드 기준). 설정 파일이 있을 때만 보이고, 프로필이나 작업 종류 정의의 읽기 제외와 k는 여기 보이지 않는다.
 - 앱 계층의 설정 변경 판정은 항목 빼기와 k 낮추기를 넓히기로 본다. GUI의 넓히기 확인이 그 이름을 보인다(`an unreadable path removed (the model may read those files)`, `the minimum group size k lowered (…)`, 코드 기준).
 
 **10. 알려진 한계.**
@@ -2744,7 +2744,7 @@ error (policy_denied): denied by policy: path/unreadable_path. Files here may no
 
 독립 GUI에서 작업 공간의 텍스트 파일을 열어 보고, 고칠 수 있는 파일이면 고쳐 저장하는 화면이다(사용자 요청 DR-71, PM 판단 DR-72. U-174 읽기 전용 보기, U-184 편집·저장, 병합 `111e25d`). 사람이 직접 고치는 화면이며 모델은 관여하지 않는다.
 
-- **근거:** 이 절은 main `c0afedb`의 코드와 카탈로그 기준이다. 화면을 띄워 보지 않았다. 화면의 글은 카탈로그(`gui/src/renderer/i18n/ko.ts`, OS 대화상자는 `gui/src/main/dialog-texts.ts`)에서 그대로 옮겼고, 영어 화면의 글은 같은 키의 `en.ts`에 있다.
+- **근거:** 이 절은 main `c0afedb`의 코드와 카탈로그 기준이고, 화면의 글은 main `9725840`의 카탈로그와 다시 대조했다. 화면을 띄워 보지 않았다. 화면의 글은 카탈로그(`gui/src/renderer/i18n/ko.ts`, OS 대화상자는 `gui/src/main/dialog-texts.ts`)에서 그대로 옮겼고, 영어 화면의 글은 같은 키의 `en.ts`에 있다.
 - GUI를 띄우는 법은 [수동 점검](manual-checks.md) 3절 "준비"에 있다. 로컬 zip 꾸러미를 만드는 법은 2절 끝에 있다. 서명과 설치 파일은 없다.
 - 화면은 앱 계층의 작업 공간 글 읽기·쓰기(`readWorkspaceText`·`writeWorkspaceText`, U-172, [어댑터 계약](design/adapter-contract.md) 5.15)를 쓴다. 설계는 [독립 GUI 설계](design/standalone-gui.md) 3.14다.
 
@@ -2755,14 +2755,14 @@ error (policy_denied): denied by policy: path/unreadable_path. Files here may no
 - 트리의 안내 줄: "읽기 전용 보기입니다. 파일은 "열기"로 내용을 볼 수 있고, 여기서는 바꾸지 않습니다."
 - 위 단추 줄의 마지막 "파일 보기"가 이 화면이다. 고른 파일이 없으면 "파일 트리의 "열기"나 변경 화면의 "이 파일 열기"로 파일을 고르면 여기에 보입니다."
 - 화면 머리는 "파일 보기 · {name}"이다. `{name}`은 트리와 같은 가린 이름이다. 보호 경로의 파일이면 "보호"가 붙는다.
-- 단추: "다시 읽기", "탐색기에서 보기", "닫기"(연 화면으로 돌아감).
+- 단추: "다시 읽기", "폴더에서 보기", "닫기"(연 화면으로 돌아감).
 - "긴 줄 바꿈" 스위치는 기본으로 켜져 있다. 끄면 줄 번호가 글 옆에 선다(낭독기는 읽지 않는다). 상태 줄은 "{line}번째 줄 · 모두 {lines}줄"이다.
 - 화면의 글은 앱 계층이 지금 등록된 가릴 값과 키 모양으로 가린 글이다(12절). 줄 끝은 LF로 보인다. OS 기본 앱으로는 열지 않는다.
 - 화면은 파일 경로를 메인 프로세스에 보내지 않는다. 메인이 트리와 변경 화면에서 준 항목 id로 연다.
 
 ### 19.2 열지 않는 파일
 
-글 없이 까닭과 "탐색기에서 보기"만 보인다.
+글 없이 까닭과 "폴더에서 보기"만 보인다.
 
 | 경우 | 화면의 글 |
 | --- | --- |
@@ -2795,8 +2795,8 @@ error (policy_denied): denied by policy: path/unreadable_path. Files here may no
 ### 19.4 고치기와 저장
 
 - 고칠 수 있는 파일이면 머리에 "이 파일은 여기서 고칠 수 있습니다. "저장" 단추나 Ctrl+S로 저장합니다."가 나오고 입력란의 이름은 "파일 내용(고칠 수 있음)"이다.
-- 그 머리에는 늘 이 글이 있다: "저장한 고침은 실행 기록에 남지 않고 Codaryn의 되돌리기로 되돌릴 수 없습니다. 실행이 바꾼 파일이면, 그 실행을 되돌릴 때 이 파일은 건너뜁니다."
-- 단추는 "저장"와 "연 때로 되돌리기"이다. 둘 다 고친 것이 있을 때만 눌린다. 상태는 "저장하지 않은 고침 있음" 또는 "고친 것 없음"로 나온다. 고쳤다가 연 때의 글로 돌려놓으면 고친 것이 없는 것으로 본다.
+- 그 머리에는 늘 이 글이 있다: "저장한 고친 글은 실행 기록에 남지 않고 Codaryn의 되돌리기로 되돌릴 수 없습니다. 실행이 바꾼 파일이면, 그 실행을 되돌릴 때 이 파일은 건너뜁니다."
+- 단추는 "저장"과 "연 때로 되돌리기"이다. 둘 다 고친 것이 있을 때만 눌린다. 상태는 "저장하지 않은 고친 글 있음" 또는 "고친 것 없음"으로 나온다. 고쳤다가 연 때의 글로 돌려놓으면 고친 것이 없는 것으로 본다.
 - 입력란에서 Ctrl+S로도 저장한다. 한글 입력기가 글자를 조합하는 동안에는 Ctrl+S를 무시한다.
 - **첫 저장의 확인(OS 대화상자):** 연 파일마다 첫 저장에서 한 번 메인 프로세스가 묻는다. 기본 단추와 Esc는 "저장하지 않음"이다. 대화상자에는 경로를 넣지 않는다.
   - 제목 "Codaryn", 물음 "파일 보기에서 연 파일에 고친 글을 저장할까요?"
@@ -2821,7 +2821,7 @@ error (policy_denied): denied by policy: path/unreadable_path. Files here may no
 | `workspace_locked` | 실행·적용·되돌리기가 이 작업 공간을 쓰는 중이라 저장하지 않았습니다. 끝난 뒤 다시 저장하세요. | |
 | `not_editable` | 지금 다시 보니 여기서 고칠 수 없는 파일이라 저장하지 않았습니다: + 19.3의 까닭 | 읽기만 된다 |
 | `text_refused` | 고친 글을 저장하지 않았습니다: + 아래의 문제 | |
-| `path_changed` | 저장하는 동안 경로의 폴더가 바뀌어, 글이 어디에 쓰였는지 말할 수 없습니다. 탐색기에서 확인하세요. | 읽기만 된다. 16절 DR-73 |
+| `path_changed` | 저장하는 동안 경로의 폴더가 바뀌어, 글이 어디에 쓰였는지 말할 수 없습니다. 파일 관리자에서 확인하세요. | 읽기만 된다. 16절 DR-73 |
 | `write_failed` | 파일을 쓰지 못해 저장하지 않았습니다. | |
 | `not_found` | 파일이 없어져 저장하지 않았습니다. | |
 | `not_file` | 일반 파일이 아니게 되어 저장하지 않았습니다. | |
@@ -2839,7 +2839,7 @@ error (policy_denied): denied by policy: path/unreadable_path. Files here may no
 | `control_characters` | 제어 문자나 방향 문자(CR 포함)가 들어 있습니다. |
 | `too_large` | 줄 끝과 BOM을 되돌리면 256 KiB를 넘습니다. |
 
-- 저장 뒤 잠금을 풀지 못했으면 이 글이 붙는다: "저장 뒤 작업 공간 잠금을 풀지 못했습니다. 그동안 실행은 거부됩니다. 이 작업 공간에서 도는 Codaryn이 없으면 .codaryn/lock.json을 지우세요." 지우기 전에 확인할 것은 17절 "멈춘 실행의 잠금이 남아 막힐 때"에 있다.
+- 저장 뒤 잠금을 풀지 못했으면 이 글이 붙는다: "저장 뒤 작업 공간 잠금을 풀지 못했습니다. Codaryn을 모두 닫으면 다음 실행이 정리합니다. 그 전에 실행이 거부되면 점검 화면에서 확인하세요." 남은 잠금 때문에 실행이 계속 막히면 17절 "멈춘 실행의 잠금이 남아 막힐 때"를 본다.
 - 편집 토큰은 고칠 수 있는 파일을 열 때와 저장할 때마다 하나씩 생기고 32개까지 남는다. 넘으면 가장 오래된 것부터 버린다. 설정을 쓰거나 새로 만들면 모두 버린다. 토큰이 버려진 보기에서 저장하면 "그 항목은 더 이상 쓸 수 없습니다. 목록을 다시 가져오세요. (unknown_entry)"가 나온다. 파일을 다시 연다(코드 기준).
 
 ### 19.6 저장하지 않고 떠날 때
@@ -2862,6 +2862,7 @@ codaryn: 되돌릴 파일 1개(미리보기, 아무것도 바꾸지 않음) (par
   other.md — 실행 전 내용으로 되돌림
 건너뛰는 파일 1개:
   notes.md — 실행 뒤에 다시 바뀜 (changed_since_run)
+되돌리려면 --dry-run 없이 다시 실행하세요.
 ```
 
   이어서 한 `revert`는 `other.md`만 되돌렸고, 실행 밖에서 고친 `notes.md`의 글은 그대로 남았다.

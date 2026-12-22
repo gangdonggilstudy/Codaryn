@@ -191,7 +191,8 @@ test("U-295 시작 전부터 있는 취소 파일: 첫 턴 전에 멈추고, 기
 
   await t.test("검증을 둔 task의 취소된 실행은 \"Checks: none configured\"라고 하지 않고 검증 줄이 없다(U-295 결함, PM 방식 A)", () => {
     assert.ok(!summary.includes("Checks: none configured"), JSON.stringify(summary));
-    assert.ok(!summary.some((line) => line.startsWith("Checks:")), JSON.stringify(summary));
+    // "Checks" also catches the counts line, "Checks passed: …" (summary.verifiers).
+    assert.ok(!summary.some((line) => line.startsWith("Checks")), JSON.stringify(summary));
   });
 });
 

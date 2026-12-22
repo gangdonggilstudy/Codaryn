@@ -5,7 +5,7 @@
 - 선택지 이름(가·나·다)은 [사용자 결정 대기 항목](pending-user-decisions.md)의 1·2·3·5번과 같다. "가(유지)"는 지금 문구 그대로라 후보가 없다.
 - 꼴은 둘로 나눴다. **같은 id 꼴**은 문구 id를 지키고 글만 바꾼다(출력 줄 수와 JSON은 그대로). **새 줄 꼴**은 새 hint 줄이나 새 문구 id를 더한다(JSON의 `hint`, 계약, 시험 목록이 늘어난다).
 - 출력 예는 렌더러의 틀(`src/cli/human/output-errors.ts:116–130`, `src/cli/doctor.ts:125–166`)과 카탈로그 글을 맞춰 적은 것이다. 실행해 얻은 출력이 아니다. 오류 출력의 틀 글은 접두 `codaryn: `(`src/cli/human/output-layout.ts:14`), 영어 `error`·`To fix`·`Check: codaryn doctor`(`src/i18n/en.ts:12–14`), 한국어 `오류`·`고치는 법`·`점검: codaryn doctor`(`src/i18n/ko.ts:11–13`)다. `Check: codaryn doctor` 줄은 `invalid_config`·`invalid_task` 같은 일부 코드에만 붙는다(`src/contracts/human.ts:397–405`).
-- 길이 비교의 기준(지금 카탈로그, 글자 수): 오류 `fix` 영어 중앙값 61·최대 166, 한국어 38·119. `what` 영어 53·175, 한국어 28·91. hint 영어 105·230, 한국어 62·151. doctor 문구 영어 58·198, 한국어 35·136.
+- 길이 비교의 기준(지금 카탈로그): 빌드한 카탈로그(`MESSAGE_TEXTS`)의 실제 글을 코드 포인트로 셌다. 묶음은 `error.<code>.fix` 27개, `error.<code>.what` 27개, `error.hint.*` 27개, `doctor.*` 130개이고, 중앙값은 정렬한 뒤 n/2번째(짝수면 위쪽) 값이다. `fix` 영어 중앙값 66·최대 166, 한국어 45·119. `what` 영어 53·175, 한국어 28·91. hint 영어 105·226, 한국어 62·151. doctor 영어 58·198, 한국어 35·132. 후보 글의 길이도 코드 포인트다.
 
 <a id="item-1"></a>
 ## 1. IR21-1·IR21-2 — 입력 오류의 사람용 안내
@@ -38,7 +38,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
   점검: codaryn doctor
 ```
 
-  나-A는 셋째 줄만 다르다: `  To fix: Check that the config file and any --vars-file file exist and can be read (a --vars-file file without a BOM). If a field is named, fix that field. Without a config file, codaryn init creates one.`
+  나-A는 셋째 줄만 다르다: `  고치는 법: 설정 파일과 --vars-file로 준 파일이 있는지, 읽을 수 있는지 확인하세요(--vars-file 파일은 BOM 없이). 필드를 알려 주었으면 그 필드를 고치세요. 설정 파일이 없으면 codaryn init으로 만들 수 있습니다.`
 
 IR21-2 `error.hint.task_file_unreadable` 후보 하나:
 
@@ -80,7 +80,7 @@ codaryn: error — the config file cannot be read or has an invalid value (inval
 
 - 나(IR21-1): `tests/unit/cli/human/real-catalog.test.ts:151`. 지금 기대값 `"  고치는 법: 설정 파일에서 알려 준 필드를 고치세요. 설정 파일이 없으면 codaryn init으로 만들 수 있습니다."`. 영어 fix를 글자 그대로 고정한 시험은 없다.
 - 나(IR21-2): 글자 그대로 고정한 시험은 없다. 후보는 hint 형식 시험(한 줄, 원인과 조치 두 부분, 마침표, 자리표시자 없음: `tests/unit/i18n/u37-error-hints.test.ts:31, 42, 43, 53`)을 지킨다.
-- 다: `tests/unit/contracts/g-u37-error-hints.test.ts:75`(hint 목록 `PLAIN`, 지금 기대값은 같은 파일 :30부터의 목록으로 `CLI_ERROR_HINTS`와 같다). 새 hint 셋도 위 형식 시험을 지킨다. `tests/unit/cli/config.test.ts:582–589`는 코드만 보므로 그대로다.
+- 다: `tests/unit/contracts/g-u37-error-hints.test.ts:75`(hint 목록 `PLAIN`, 지금 기대값은 같은 파일 :30부터의 목록으로 `CLI_ERROR_HINTS`와 같다)와 `tests/unit/cli/g-u166-axm-cli.test.ts:81`(모든 hint가 `docs/cli-contract.md:305`의 hint 표에 한 번씩 있는지 본다, 지금 기대값은 `ALL_CLI_ERROR_HINTS`와 같은 표). 그래서 계약 문서의 hint 표에도 새 hint 셋의 행이 늘어난다. 새 hint 셋도 위 형식 시험을 지킨다. `tests/unit/cli/config.test.ts:582–589`는 코드만 보므로 그대로다.
 - 시험은 아니지만 사용 안내 예시(`docs/usage.md:595, 602, 772, 1603`)가 함께 바뀐다(나). 이 줄들은 integration n01(3절)·n10(18.9·18.10절)이 대조하는 절 밖이다.
 
 **점검:** 나-A는 지금 어떤 fix 줄보다 길다(영어 195자, 한국어 131자). 나-B는 영어 144·한국어 100자로 최대 안이다. IR21-2 후보는 영어 133·한국어 68자, 새 hint 셋은 영어 100~138·한국어 53~73자로 지금 hint 범위 안이다. 어조(영어 문장형, 한국어 "-세요")와 용어(`--vars-file`, BOM, `codaryn init`, "옵션으로 준 파일")는 지금 카탈로그를 따랐다.
@@ -179,7 +179,7 @@ codaryn: error — the config file could not be written and was left as it was (
 **바뀌는 고정 시험**
 
 - JSON `message`를 바꾸면: `tests/unit/app/ir19-4-config-partial.test.ts:90`(지금 기대값 "the config file could not be written at --config; nothing was changed"), :126("the config file could not be written, or it changed while models ran; it was left as it was"), :153(:90과 같은 값).
-- 카탈로그 `what`·`fix`와 GUI 문구를 글자 그대로 고정한 시험은 없다. 나-B는 hint 목록 `tests/unit/contracts/g-u37-error-hints.test.ts:75`도 바뀐다.
+- 카탈로그 `what`·`fix`와 GUI 문구를 글자 그대로 고정한 시험은 없다. 나-B는 hint 목록 `tests/unit/contracts/g-u37-error-hints.test.ts:75`와 계약 hint 표 대조 `tests/unit/cli/g-u166-axm-cli.test.ts:81`도 바뀌고, `docs/cli-contract.md:305`의 hint 표에 행이 하나 늘어난다.
 - 시험은 아니지만 문서 `docs/cli-contract.md:288`, `docs/usage.md:396, 1465`가 같은 뜻을 적는다.
 
 **점검:** 나-A1 `what`은 영어 73·한국어 30자, `fix`는 영어 115·한국어 56자, 나-A2 `what`은 영어 36·한국어 15자, 새 hint는 영어 113·한국어 55자로 모두 지금 범위 안이다. `what`의 소문자 시작(영어)과 마침표 없음, `fix`·hint의 문장형은 지금 카탈로그와 같다.
@@ -196,9 +196,18 @@ codaryn: error — the config file could not be written and was left as it was (
 
 인자는 `major`·`required` 둘 다 수(`src/contracts/human-messages.ts:632–633`)이고, doctor 메시지는 파일이나 환경에서 읽은 값을 내지 않는다(`docs/cli-contract.md:796`). 그래서 아래 후보도 관측한 버전 글을 넣지 않는다. doctor 사람 출력은 `[상태]`를 10칸, 항목 이름을 가장 긴 이름만큼 채운 뒤 두 칸 띄고 글을 쓴다(`src/cli/doctor.ts:150`). 지금 판의 전체 항목이면 이름 칸은 영어 24칸, 한국어 14칸이다. 지금 안정판 출력의 고정값은 `tests/unit/cli/sp0-expected.ts:301–302`다(`[ok]      Node.js version           Node.js 26 meets the requirement (26 or later)`).
 
+**지금 동작(연결 전)**
+
+지금 doctor는 버전의 첫 마디 숫자만 본다(`src/app/doctor.ts:59–60`). 그래서 시험판 `26.0.0-nightly.1`·`26.0.0-rc.1`과 `26x.0.0`·`026.0.0`도 첫 마디 26으로 읽혀 지금은 `ok`다. 첫 마디가 숫자로 시작하지 않거나(`not-a-version`) 26보다 작을 때(`24.1.0`)만 `fail`이다. 예(`26.0.0-nightly.1`, 지금, 영어·한국어):
+
+```text
+[ok]      Node.js version           Node.js 26 meets the requirement (26 or later)
+[정상]    Node.js 버전    Node.js 26: 요구 조건(26 이상)을 만족합니다
+```
+
 **나-A — 같은 id 꼴(새 문구 없음)**
 
-시험판·불명 버전도 지금 `doctor.node_version.fail`을 쓴다. 예(`26.0.0-nightly.1`, 영어·한국어):
+연결하면 시험판과 확인할 수 없는 버전이 기존 `doctor.node_version.fail` 글로 `fail`이 된다. 그 항목만 나쁘면 doctor 전체도 `ok`·종료 0에서 `fail`·종료 1로 바뀐다(`docs/cli-contract.md:795`). 예(`26.0.0-nightly.1`, 연결 뒤, 영어·한국어):
 
 ```text
 [failed]  Node.js version           Node.js 26 or later is required
@@ -216,14 +225,14 @@ codaryn: error — the config file could not be written and was left as it was (
 | `doctor.node_version.requirement_unknown` (없음) | "the Node.js requirement could not be confirmed" / "Node.js 요구 버전을 확인할 수 없습니다" | "the Node.js requirement of this installation could not be read" / "이 설치의 Node.js 요구 버전을 읽을 수 없습니다" |
 
 - 차이: B1은 준비 점검의 말(`scripts/readiness/output.mjs:9–10, 26–27`)과 같은 낱말("unsupported", "could not be confirmed", "확인할 수 없습니다")을 써서 두 도구가 같은 상태를 같게 부른다. B2는 doctor의 "ok" 문장처럼 이 Node.js를 주어로 쓰고 "정식"·"읽을 수 없습니다"를 쓴다.
-- 출력 예(B1, `26.0.0-nightly.1`, 영어·한국어):
+- 출력 예(B1, `26.0.0-nightly.1`, 연결 뒤, 영어·한국어):
 
 ```text
 [failed]  Node.js version           prerelease Node.js versions are unsupported; Node.js 26 or later is required
 [실패]    Node.js 버전    Node.js 시험판은 지원하지 않습니다. Node.js 26 이상이 필요합니다
 ```
 
-  JSON의 항목은 `{"id":"node_version","status":"fail","message":"prerelease Node.js versions are unsupported; Node.js 26 or later is required","text":{"id":"doctor.node_version.prerelease","params":{"required":26}}}` 꼴이 되고, doctor 전체는 `fail`·종료 1이다(`docs/cli-contract.md:795`).
+  JSON의 항목은 `{"id":"node_version","status":"fail","message":"prerelease Node.js versions are unsupported; Node.js 26 or later is required","text":{"id":"doctor.node_version.prerelease","params":{"required":26}}}` 꼴이 되고, 그 항목만 나쁘면 doctor 전체는 `fail`·종료 1이다(지금은 `ok`·종료 0, `docs/cli-contract.md:795`).
 
 **바뀌는 고정 시험:** 지금 고정값 가운데 바뀌는 것은 없다. 안정판 입력의 고정값(`tests/unit/cli/sp0-expected.ts:301–302`, `tests/unit/cli/k-report-doctor.test.ts:413–414`의 낮은 판 `fail`, `tests/unit/scripts/readiness-v1.test.ts:121–139`의 경계 일치)은 그대로이고, 지금 doctor에 시험판·불명 버전을 넣는 시험은 없다. 대신 시험판·불명 사례를 두 언어로 새로 고정해야 한다. 나-B는 새 id의 인자 계약(`src/contracts/human-messages.ts:632–633` 옆)과 두 언어 글이 함께 들어가야 한다.
 

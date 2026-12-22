@@ -64,7 +64,12 @@ test("V-10b: a file whose read saw its folder change on every try makes the sear
       return handle;
     },
   };
-  const payload = await search(await createWorkspaceWithFileLayer({ root }, layer));
+  // The search's reads share its 2 s limit (U-213), and on a busy machine six tries need not fit in it, as
+  // the design allows; that limit is tested in tests/unit/workspace/u213-retry-schedule.test.ts. Here the
+  // reads get an ample limit of the contract's own (GuardedCallOptions.retryUntil), so the count alone decides.
+  const real = await createWorkspaceWithFileLayer({ root }, layer);
+  const workspace: typeof real = { ...real, readText: (target, options) => real.readText(target, { ...options, retryUntil: performance.now() + 600_000 }) };
+  const payload = await search(workspace);
   // U-213: as many tries as the guard makes (six since ne-verify's measurement).
   assert.equal(opens, GUARD_ATTEMPTS, "tried every time the guard tries");
   assert.deepEqual(payload.entries, []);

@@ -292,16 +292,19 @@ test("U-213: a read whose folder changes on every try is io_error after six; abo
   assert.ok(cut.opens() <= 3, `${cut.opens()} tries`);
 });
 
-test("U-213: a listing's tries are limited in time: by the caller's time, or else 2 s from the call", async () => {
+test("U-213: a listing's tries are limited in time: by the caller's time, or else 2 s from the call", async (t) => {
   const flat = path.join(root, "flat");
   let reads = 0;
   let slowMs = 0;
+  // For the slow tries the guard's clock (performance.now, REAL_CLOCK) is the test's own and moves only by
+  // each try's `slowMs`, so the count does not hang on the machine's speed; the guard's waits stay real.
+  let now = 0;
   const layer: FileLayer = {
     ...nodeFileLayer,
     readdir: async (target) => {
       if (target !== flat) return nodeFileLayer.readdir(target);
       reads += 1;
-      if (slowMs > 0) await sleep(slowMs);
+      now += slowMs;
       const entries = await nodeFileLayer.readdir(target);
       await touch(flat);
       return entries;
@@ -313,9 +316,18 @@ test("U-213: a listing's tries are limited in time: by the caller's time, or els
   const past = await workspace.list(dir.path, { retryUntil: performance.now() });
   assert.deepEqual([past.ok ? "listed" : past.code, reads], ["io_error", 1], "a time already reached: one try");
   reads = 0;
+  // The caller's time far off: the count alone decides, whatever the machine's speed.
+  const ample = await workspace.list(dir.path, { retryUntil: performance.now() + 600_000 });
+  assert.deepEqual([ample.ok ? "listed" : ample.code, reads], ["io_error", GUARD_ATTEMPTS], "an ample time of the caller's: six tries");
+  reads = 0;
   slowMs = 700;
+  now = 0;
+  const clock = t.mock.method(performance, "now", () => now);
   const slow = await workspace.list(dir.path);
-  assert.deepEqual([slow.ok ? "listed" : slow.code, reads], ["io_error", 3], "tries of over 700 ms: none starts after 2 s");
+  clock.mock.restore();
+  // Its own limit, 2 s from the call on the guard's clock: tries end at 700, 1400 and 2100 ms, so a third
+  // starts and a fourth does not; a limit already passed would give one, none at all six.
+  assert.deepEqual([slow.ok ? "listed" : slow.code, reads], ["io_error", 3], "tries of 700 ms: none starts after 2 s");
 });
 
 test("U-213: a search's listing and reads share one time limit, so files that change on every read do not add up", async () => {
@@ -337,11 +349,15 @@ function inspectCall(dir: string): EffectiveWorkflowToolCall {
   return { id: "c1", name: "inspect_files", args: { path: dir } } as unknown as EffectiveWorkflowToolCall;
 }
 
-test("U-213: inspect_files is limited in time and ends with the signal, in its own words", async () => {
+test("U-213: inspect_files is limited in time and ends with the signal, in its own words", async (t) => {
   const insp = path.join(root, "insp");
   const file = path.join(insp, "x.txt");
   let tries = 0;
   let slowMs = 0;
+  // inspect_files takes its limit from the guard's clock (performance.now, REAL_CLOCK) and offers no option for
+  // it, so for the counts the clock is the test's own and moves only by each try's `slowMs`: the counts do not
+  // hang on the machine's speed. The guard's waits stay real; the signal case below uses the real clock.
+  let now = 0;
   const workspace = await createWorkspace({ root });
   // Each entry's lstat runs once per try: the folder changes there on every try.
   const tools = createToolRunner({
@@ -351,7 +367,7 @@ test("U-213: inspect_files is limited in time and ends with the signal, in its o
       lstat: async (target) => {
         if (target === file) {
           tries += 1;
-          if (slowMs > 0) await sleep(slowMs);
+          now += slowMs;
           await touch(insp);
         }
         return fs.promises.lstat(target, { bigint: true });
@@ -359,12 +375,17 @@ test("U-213: inspect_files is limited in time and ends with the signal, in its o
     },
   });
   assert.ok(tools.executeWorkflowTool !== undefined);
+  const clock = t.mock.method(performance, "now", () => now);
+  // Quick tries: the 2 s limit is never reached on the guard's clock, so the count alone decides.
   const kept = await tools.executeWorkflowTool(inspectCall("insp"), new AbortController().signal);
   assert.deepEqual([kept.ok ? "listed" : kept.code, tries], ["io_error", GUARD_ATTEMPTS]);
   tries = 0;
   slowMs = 700;
+  now = 0;
+  // Tries of 700 ms end at 700, 1400 and 2100 ms on the guard's clock: a third starts, a fourth does not.
   const slow = await tools.executeWorkflowTool(inspectCall("insp"), new AbortController().signal);
   assert.deepEqual([slow.ok ? "listed" : slow.code, tries], ["io_error", 3], "tries of 700 ms: none starts after 2 s");
+  clock.mock.restore();
   tries = 0;
   slowMs = 0;
   const controller = new AbortController();

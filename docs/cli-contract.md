@@ -50,7 +50,7 @@ node dist/src/cli/main.js --help | help <명령> | <명령> --help | --version
 - `report`, `doctor`, 도움말, 버전, `--quiet`은 15절이다. `npm run build` 뒤 `npm link`를 하면 `node dist/src/cli/main.js` 대신 `codaryn`으로 실행할 수 있다.
 
 - task 파일 형식은 1a와 같다. scripted 모델은 키 없이 실행된다.
-- 간편 형식(`--workspace`, `--goal`)은 task 파일 없이 설정 파일의 기본값으로 실행한다. 제공자는 설정 파일의 `provider`이고, 없으면 anthropic이다(11절, `quickProvider`).
+- 간편 형식(`--workspace`, `--goal`)은 task 파일 없이 설정 파일의 기본값으로 실행한다. 제공자는 `--profile`의 `provider`, 없으면 설정 파일의 `provider`, 없으면 anthropic이다(11절, 19.2, `quickProvider`, SP-D10).
 - `--task`와 간편 형식은 함께 쓸 수 없다. `--workspace`와 `--goal`은 함께 써야 한다. 같은 옵션을 두 번 쓰거나 모르는 옵션을 쓰면 `invalid_arguments`다.
 - task 파일과 설정 파일에는 비밀 값이나 API 키를 넣지 않는다.
 - 취소는 `SIGINT`/`SIGTERM`, 또는 `--cancel-file`로 지정한 파일이 생기는 것으로 받는다(P-2). 둘 다 `EngineDeps.signal`을 abort한다. 취소 파일은 작업 공간 밖이어야 한다. 실행이 그 파일을 만들어 스스로 취소하지 못하게 하기 위해서이며, 안이면 `invalid_arguments`다(T-12).
@@ -81,7 +81,7 @@ node dist/src/cli/main.js --help | help <명령> | <명령> --help | --version
 - `privacy.secretEnv`에는 환경 변수 이름만 적는다(`^[A-Za-z_][A-Za-z0-9_]*$`, S-3). 값은 실행 시 환경에서 읽어 가릴 값으로 등록한다. 오류 메시지는 `privacy.secretEnv[i]`처럼 위치만 적고 항목을 적지 않는다.
 - 권한은 경로, 명령(`executable`과 `args`), 네트워크, 파괴적 동작을 각각 판정한다. `network`와 `destructive`는 1a에서 `"deny"`만 있다. 네트워크 차단이 아니라 네트워크를 쓰는 도구가 없다는 뜻이다.
 - `model.provider`가 `"anthropic"`이면 `model`에 선택 필드 `model`(모델 ID)과 `maxOutputTokens`(요청당 출력 토큰 상한, `MAX_OUTPUT_TOKENS_LIMIT` 200,000 이하, T-14)를 둘 수 있다. scripted에는 이 필드를 쓸 수 없다. 키, 모델, 출력 상한 중 하나라도 정해지지 않으면 `provider_not_configured`로 전송 없이 끝난다(11절).
-- `limits`와 그 필드는 설정 파일이 채울 수 있으면 생략해도 된다. 설정 파일의 한도는 상한이다. task는 필드마다 그 값 이하로만 정할 수 있다(11절 "한도", S-7). 예산 한도 넷(`maxModelTurns`, `maxToolCalls`, `maxTotalTokens`, `maxDurationMs`) 중 어디에도 없는 필드가 있으면 `invalid_task`다. scripted가 아닌 제공자(anthropic, openai)에서는 `maxTotalTokens: null`을 쓸 수 없다.
+- `limits`와 그 필드는 설정 파일이 채울 수 있으면 생략해도 된다. 설정 파일의 한도는 상한이다. task는 필드마다 그 값 이하로만 정할 수 있다(11절 "한도", S-7). 한도 필드 여섯(예산 한도 넷 `maxModelTurns`, `maxToolCalls`, `maxTotalTokens`, `maxDurationMs`와 아래 재수정 한도 둘) 밖의 필드가 있으면 `invalid_task`다. scripted가 아닌 제공자(anthropic, openai)에서는 `maxTotalTokens: null`을 쓸 수 없다.
 - 재수정 한도 `maxRepairAttempts`(0 이상 정수)와 `maxSameFailures`(1 이상 정수)는 두 파일 모두에서 생략할 수 있고, 그때는 0과 2다(`DEFAULT_MAX_REPAIR_ATTEMPTS`, `DEFAULT_MAX_SAME_FAILURES`). 0이면 단계 1과 같이 첫 검증 실패에서 끝난다(12절).
 - `policy.protectedPaths`는 선택이다(13절).
 - `policy.writablePaths`는 선택이다(13.1절, U-182).
@@ -170,7 +170,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 - 명령 밖으로 새어 나온 예외는 최상위(`src/cli/guard.ts`의 `runGuardedCommand`, `src/cli/main.ts`가 부름)에서 잡아 `internal_error`(종료 70) 한 줄로 바꾼다. 예외 문구와 스택은 경로·파일 내용·비밀 값을 담을 수 있으므로 stdout과 stderr 어디에도 출력하지 않는다(S-6).
 
 - 실행 결과 `EngineResult`: `schemaVersion`, `kind:"run"`, `runId`, `taskId`, `status`, `reason`, `exitCode`, `provider`, `verifiers`, `changes`, `usage`, `journalPath`, `notices`.
-  - DR-47(U-21, AXM-1): 선택 `finalMessage`(`{text, truncated}`): 에이전트의 마지막 답. 실행의 마지막 모델 응답이 도구 호출 없는 마지막 답(`stop: "final"`)일 때만 있다. 자리는 `stateChanged`(있으면) 다음이고, 그 뒤에 사유에 따라 `review`·`modelError`·`planRunId`·`planDigest`가 올 수 있다. 등록된 가릴 값은 가려지고 키 모양은 `[key]`, 줄 바꿈은 LF, 탭 말고 제어·보이지 않는 문자는 빠진다. `MAX_FINAL_MESSAGE_CHARS`(2000자)를 넘으면 잘리고 `truncated`가 true다. 계획 실행(`plan_pending`)과 답 없이 끝난 실행, DR-47 전에 쓴 결과에는 없다. 모델의 말이지 검증된 사실이 아니며, 사람용 끝 요약은 `summary.final_message` 머리말 뒤에 인용 줄로 보인다. 필드를 더하기만 한다(DR-48).
+  - DR-47(U-21, AXM-1): 선택 `finalMessage`(`{text, truncated}`): 에이전트의 마지막 답. 실행의 마지막 모델 응답이 도구 호출 없는 마지막 답(`stop: "final"`)일 때만 있다. `run`의 stdout과 `result.json`에서 자리는 `stateChanged`(있으면) 다음이고, 그 뒤에 사유에 따라 `review`·`modelError`, 승인된 계획을 수행한 실행이면 `planRunId`·`planDigest`가 올 수 있다. `report --json`의 `result`에서는 `review` 다음, `masking` 앞이다. 등록된 가릴 값은 가려지고 키 모양은 `[key]`, 줄 바꿈은 LF, 탭 말고 제어·보이지 않는 문자는 빠진다. `MAX_FINAL_MESSAGE_CHARS`(2000자)를 넘으면 잘리고 `truncated`가 true다. 계획 실행(`plan_pending`)과 답 없이 끝난 실행, DR-47 전에 쓴 결과에는 없다. 모델의 말이지 검증된 사실이 아니며, 사람용 끝 요약은 `summary.final_message` 머리말 뒤에 인용 줄로 보인다. 필드를 더하기만 한다(DR-48).
   - U-59(AXM-15): 계획 실행이면 선택 `plan`(`{digest, actions}`)과 `planSummary`가 있다. `planSummary`는 계획을 저장한 `propose_plan` 호출의 `summary`이고, 실행의 가림을 거쳐 `finalMessage`와 같이 다듬은 글이다. 모델의 말이며 검증되지 않았고, `plan.json`과 다이제스트에 들지 않아 사람이 승인하는 대상이 아니다. 비었거나 U-59 전의 결과에는 없다(`src/contracts/engine.ts`).
     - U-152: 사람용 끝 요약은 계획 실행의 `planSummary`를 계획 보기와 같은 머리말 `plan.summary_label` 뒤에 인용 줄로 보인다(최대 20줄, `FINAL_MESSAGE_MAX_LINES`). 다른 실행이 마지막 답을 보이는 자리다. JSON은 그대로다. 실제 출력은 사용 안내 18.2절에 있다.
   - `verifiers`는 마지막 검증 회차의 결과다. 재수정 뒤 검증 전에 한도로 끝나면 직전 회차의 결과가 남는다. 회차마다의 결과는 기록의 `verifier_result`에 모두 있다.
@@ -206,7 +206,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
     - `discarded/<적용 runId>/`(`DISCARDED_DIR_NAME`): 폐기한 파일을 동작 번호 이름으로 보관
   - `lock.json`: 작업 공간 잠금.
     - 내용은 `{pid, runId, startedAt}`에, N-25 (b)의 `processStartedAt`과 Linux의 N-27 (d) `processStartTicks`·`bootId`가 더해진다.
-    - 주인이 살아 있으면 `workspace_locked`, 끝났으면 회수한다(P-4, T-9). 같은 pid라도 시작 시각이 `PROCESS_START_TOLERANCE_MS`(5초)보다 크게 다르면 끝난 것으로 본다. 그 시작 시각을 알 수 없거나 잠금이 옛 형식(`processStartedAt` 없음)이면 pid만으로 판정한다.
+    - 주인이 살아 있으면 `workspace_locked`, 끝났으면 회수한다(P-4, T-9). Linux에서 잠금에 `processStartTicks`·`bootId`가 있고 지금 그 pid의 값도 읽히면 두 값이 같은지로 정확히 판정한다(N-27 (d)). 그렇지 않으면 같은 pid라도 시작 시각이 `PROCESS_START_TOLERANCE_MS`(5초)보다 크게 다르면 끝난 것으로 본다. 그 시작 시각을 알 수 없거나 잠금이 옛 형식(`processStartedAt` 없음)이면 pid만으로 판정한다.
     - 회수는 `lock.json.reclaim`을 쥔 한 프로세스만 한다.
     - 하드 링크가 없는 볼륨에서는 두 파일을 배타 생성으로 만든다(DR-27 b). 그래서 도중에 끝난 시도가 빈 파일을 남길 수 있고, 그 파일은 자동으로 지워지지 않는다. `doctor`의 `lock` 점검이 알린다(17.6).
     - `revert`, `apply`, `review`도 자기 id로 잡는다.
@@ -352,7 +352,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 
 알려진 한계(1b 설정):
 
-- 키 값 검사는 알려진 키 모양(Anthropic·OpenAI, `API_KEY_PATTERN_SOURCES`)과 설정된 알려진 키 변수의 값(16자 이상)을 찾는다. 줄바꿈이나 보이지 않는 문자로 끊긴 것도 찾는다(DR-40, DR-42). 그 밖의 형식의 키, 보이는 문자로 끊긴 등록되지 않은 키, 숫자 문자 참조(예: `&#8203;`)로 끊긴 등록 키는 찾지 못한다.
+- 키 값 검사는 알려진 키 모양(Anthropic·OpenAI, `API_KEY_PATTERN_SOURCES`)과 설정된 알려진 키 변수의 값(16자 이상)을 찾는다. 줄바꿈이나 보이지 않는 문자로 끊긴 것도 찾는다(DR-40, DR-42). 그 밖의 형식의 키, 보이는 문자로 끊긴 등록되지 않은 키, 숫자 문자 참조(예: `&#8203;`)로 끊긴 등록 키는 찾지 못한다. 등록 키 값의 일부만 적힌(잘린) 키도 알려진 키 모양에 맞지 않으면 찾지 못한다.
 - `--vars-file`로 읽은 값은 CLI 프로세스의 환경에 들어간다. 자식 프로세스에는 `CHILD_ENV_ALLOWLIST`만 전달되므로 키는 넘어가지 않는다. 허용 목록의 변수라도 값에 등록된 가릴 값이 들어 있으면 넘기지 않는다(T-1, `envValueFreeOfSecrets`).
 
 실제 API 미검증(1b 제공자 연결 상태):
@@ -375,7 +375,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 - 가림은 출력 끝의 여유 구간(4096바이트) 안에서 잘린 가릴 값의 변형까지 다룬다. 그보다 긴 변형이 경계에서 잘리면 일부가 가려지지 않을 수 있다.
 - 보호 경로는 파일 도구의 쓰기만 막는다. 정책이 허용한 명령(`run_command`)과 명령형 검증기는 보호 경로의 파일도 바꿀 수 있다.
 - 명령이 바꾼 파일은 `file_changed`와 스냅샷에 남지 않으므로 되돌리기 대상이 아니다.
-- 실패 근거의 단위가 붙은 시간, 시간·경과 키의 값, 날짜·시각, 8자리 이상의 16진수는 서명 전에 `#`로 바꾼다(V-1, 12절). 그 밖에 매번 바뀌는 내용(예: 그런 꼴이 아닌 임시 경로)이 있으면 서명이 달라져 같은 실패로 판정되지 않는다. 그때는 `maxRepairAttempts`와 예산 한도만 반복을 멈춘다.
+- 서명 전에 실패 근거에서는 날짜·시각(ISO 날짜와 그 시각, `20261112T031500Z` 꼴, 초까지 적은 `07:37:48` 꼴), `0x`로 시작하거나 a–f 글자(대소문자 무관)가 든 8자리 이상의 16진수, 시간 단위(`ms`·`s`·`µs`·`ns`)가 붙은 수, 이름을 `_`·`-`·대소문자 경계로 나눈 낱말 하나가 `duration`·`elapsed`·`time`·`timestamp`·`runtime`인 키(`timeout`은 아님)의 수 값만 `#`로 바꾸고(단위·키 이름·가림 토큰은 그대로), 줄·열 번호(`6:10`), 개수, 시험 이름, 실제값·기대값과 그 밖의 숫자(16진 글자 없는 십진수 포함)는 그대로 둔다(V-1, 12절). 그 밖에 매번 바뀌는 내용(예: 그런 꼴이 아닌 임시 경로)이 있으면 서명이 달라져 같은 실패로 판정되지 않는다. 그때는 `maxRepairAttempts`와 예산 한도만 반복을 멈춘다.
 - 경로에 등록된 가릴 값이 든 파일은 기록에 토큰으로 남아 스냅샷과 맞출 수 없다. 되돌리기에서 `missing_snapshot`으로 건너뛴다.
 - 같은 실행을 두 번 되돌리면 두 번째에는 이미 원래대로인 파일이 `already_reverted`로 건너뛰어지고, `partial`로 세지 않는다(N-22). 실행 뒤 다시 바뀐 파일만 `changed_since_run`이다.
 - 실행 중 다른 프로세스가 같은 파일을 바꾸면 스냅샷(그 실행이 처음 쓰기 직전에 읽은 원문)과 실제 실행 전 상태가 다를 수 있다.
@@ -579,7 +579,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 | `fail`만 있음, 그 밖 | 재수정 |
 
 - 판정 순서는 위에서 아래다. 재수정 횟수 소진이 같은 실패 반복보다 먼저다.
-- 실패 서명은 실패한 검증기마다 id, 결과(`outcome`), 매번 바뀌는 값을 `#`로 바꾼 가림 근거의 SHA-256이다(task 순서, `failureSignature`, V-1). 바꾸는 값은 단위가 붙은 시간, 시간·경과 키의 값, 날짜·시각, 8자리 이상의 16진수다. 줄·열 번호, 개수, 시험 이름, 실제값·기대값은 그대로 두므로 다른 단언이나 다른 값으로 바뀐 실패는 다른 실패다. 직전 회차와 서명이 같으면 연속 횟수가 늘고, 다르면 1부터 다시 센다. `maxSameFailures`가 2면 같은 실패를 한 번만 재수정하고, 1이면 어떤 실패도 재수정하지 않는다.
+- 실패 서명은 실패한 검증기들을 task 순서로 [id, 결과(`outcome`), 근거]로 늘어놓은 목록 전체의 SHA-256 하나다(`failureSignature`, V-1). 근거에서는 날짜·시각(ISO 날짜와 그 시각, `20261112T031500Z` 꼴, 초까지 적은 `07:37:48` 꼴), `0x`로 시작하거나 a–f 글자(대소문자 무관)가 든 8자리 이상의 16진수, 시간 단위(`ms`·`s`·`µs`·`ns`)가 붙은 수, 이름을 `_`·`-`·대소문자 경계로 나눈 낱말 하나가 `duration`·`elapsed`·`time`·`timestamp`·`runtime`인 키(`timeout`은 아님)의 수 값만 `#`로 바꾸고(단위·키 이름·가림 토큰은 그대로), 줄·열 번호(`6:10`), 개수, 시험 이름, 실제값·기대값과 그 밖의 숫자(16진 글자 없는 십진수 포함)는 그대로 둔다. 그래서 다른 단언이나 다른 값으로 바뀐 실패는 다른 실패다. 직전 회차와 서명이 같으면 연속 횟수가 늘고, 다르면 1부터 다시 센다. `maxSameFailures`가 2면 같은 실패를 한 번만 재수정하고, 1이면 어떤 실패도 재수정하지 않는다.
 - 재수정은 이렇게 진행한다: 다음 모델 호출이 예산 한도 안에서 가능한지 먼저 확인한다(불가능하면 그 한도로 `budget-exhausted`, 재수정은 세지 않는다) → 재수정 메시지를 만들어 가린다 → 기록에 `repair_started { attempt, failedVerifiers, feedbackTruncated }` → 상태 `verifying → running` → 대화에 모델의 직전 답과 재수정 메시지(user)를 이어 붙이고 모델을 다시 부른다.
 - 기존 한도(턴, 도구 호출, 토큰, 시간)는 재수정을 포함한 실행 전체에 적용한다. 도구 호출 식별자 중복 방지도 실행 전체에 걸친다.
 - 재수정 메시지는 고정 머리말, `Repair attempt N of M.`, 그리고 실패한 검증기마다 `Verifier "<id>" outcome: fail`과 `Evidence:` 아래의 근거다. 통과한 검증기는 넣지 않는다. 메시지 전체를 한 번 더 가린 뒤 보낸다. 가리기에 실패하면 보내지도 기록하지도 않고 `failed`/`model_error`다.
@@ -781,7 +781,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 - 상태(`REPORT_EXIT_CODES`): `complete`(0)는 둘 다 읽음, `incomplete`(3)는 `result.json`이 없음(실행 중이거나 쓰지 못하고 멈춤)이다. `incomplete`는 기록만으로 만들고, 줄바꿈 없는 마지막 줄은 아직 쓰는 중으로 보고 무시한다.
 - 오류(`CliErrorOutput`): `invalid_arguments`, `workspace_not_found`, `run_not_found`(그 실행의 기록이 없음), `invalid_run_record`(읽기·해석 실패, `MAX_REPORT_FILE_BYTES`(256 MiB) 초과, 다른 실행의 파일).
 - `ReportOutput`: `schemaVersion`, `kind:"report"`, `runId`, `status`, `exitCode`, `result`(`EngineResult` 또는 null), `journal`(`ReportJournalSummary`: 작업 id, 작업 종류, 제공자, 한도, 기록 수, 모델 요청 수, 거부된 도구 호출 수, 재수정 수, 마지막 검증 회차, 변경 목록, 무결성 확인, 종료 기록).
-  - DR-47(U-21): `result`는 `result.json`의 `finalMessage`를 그대로 담는다(계획 실행에 있으면 `invalid_run_record`). 본문에는 그 답이 있으면 `## The agent's last message` 절이 `## Changes` 뒤에 붙는다: 머리말(`report.final_message`의 영어), 끝 요약과 같은 인용 줄(출력 담당의 `quoteModelText`, 최대 `FINAL_MESSAGE_MAX_LINES`줄)을 담은 코드 블록, 잘렸으면 잘린 줄.
+  - DR-47(U-21): `result`는 `result.json`의 `finalMessage`를 그대로 담는다(계획 실행에 있으면 `invalid_run_record`). 본문에는 그 답이 있으면 `## The agent's last message` 절이 `## Changes` 뒤에 붙는다(ko 보고서에서는 두 절 이름도 한국어다): 머리말(`report.final_message`의 글, 언어는 15절의 DR-77), 끝 요약과 같은 인용 줄(출력 담당의 `quoteModelText`, 최대 `FINAL_MESSAGE_MAX_LINES`줄)을 담은 코드 블록, 잘렸으면 잘린 줄.
 - 한계: 보고서는 이 두 파일만큼만 믿을 수 있다. 상태 디렉터리는 파일 도구에만 닫혀 있으므로 실행 중 허용된 명령이 바꿀 수 있다.
 
 ### doctor (U-6)
@@ -955,7 +955,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - `createdAt`: `created_at` 문자열. 없거나 문자열이 아니면 null이다.
   - `maxInputTokens`: `max_input_tokens`. 양의 정수가 아니면 null이다.
   - `maxOutputTokens`: `max_tokens`. 양의 정수가 아니면 null이다.
-- 쪽이 문서의 모양(`data` 배열, 불리언 `has_more`)이 아니거나, 쓸 수 있는 문자열 `id`가 없는 항목, 키 값을 담은 값, 나아가지 않는 커서(`last_id`), 앞서 나온 id가 하나라도 있으면 목록 전체가 `malformed_response`다.
+- 쪽이 코드가 받는 모양(JSON 객체, `data` 배열, 불리언 `has_more`)이 아니거나, 객체가 아니거나 쓸 수 있는 문자열 `id`가 없는 항목, 키 값·그 8자 조각·키 모양을 담은 값, 쓸 수 없거나 나아가지 않는 커서(`last_id`), 앞서 나온 id가 하나라도 있으면 목록 전체가 `malformed_response`다.
 - API 형식 확인 범위(claude-api 스킬 문서 기준, 실제 API는 호출하지 않음):
   - 확인함: `GET /v1/models/{id}`, 헤더 `x-api-key`·`anthropic-version`, 모델 필드 `id`·`display_name`·`max_input_tokens`·`max_tokens`·`capabilities`, Models 목록의 `after_id`·`before_id` 매개변수와 `has_more`·`first_id`·`last_id` 응답 필드
   - 미확인: `created_at`의 정확한 형식, 목록 응답의 항목 배열 이름(같은 방식의 다른 목록은 `data`), `limit` 매개변수의 최댓값
@@ -1081,7 +1081,7 @@ codaryn doctor [...기존] [--profile <이름>]
   - `revert` 요약: `HumanOutput.revertSummary`
   - `apply`(G-A): 진행 줄 `HumanOutput.applyProgressLine`, 끝 요약 `HumanOutput.applySummary`
     - 시작 기록(`plan_item_started`, R-9 I-4)은 저장만 하고 진행 줄로 넘기지 않는다.
-  - 터미널 질문: `apply`의 승인, `apply`·`revert`의 위험한 이동 동의(18.4, 18.10), `run`의 명령 권한 질문(18.17)은 `[y/N]`(기본 아니오)이다. `init`의 질문은 질문마다 정한 기본(`INIT_QUESTION_DEFAULTS`)을 따른다.
+  - 터미널 질문: `apply`의 승인, `apply`·`revert`의 위험한 이동 동의(18.4, 18.10), `run`의 명령 권한 질문(18.17)은 `[y/N]`(기본 아니오)이다. `init`의 예/아니오 질문 셋은 `INIT_QUESTION_DEFAULTS`를 따른다(만들기·보호 경로 `[Y/n]`, 명령 허용 `[y/N]`). 제공자·모델·언어 고르기는 Enter의 기본을 따른다(제공자는 `INIT_DEFAULT_PROVIDER`, 모델은 나중에 고름, 언어는 운영체제를 따름).
 - 언어는 `SelectMessageLanguage`로 정한다. 오류 코드, JSON 필드, 종료 코드, 명령 이름은 영어로 고정한다.
 - 문구는 `MESSAGE_IDS`의 id로만 만든다. 두 카탈로그는 모든 id를 가지고, 템플릿은 `FIXED_MESSAGES`가 정한 매개변수를 모두 쓰고 다른 것은 쓰지 않는다.
 - **매개변수 타입(N-14, 검토 H1)**: `MessageCatalog.format(id, params)`의 `params`는 id마다 타입이 정해진다(`MessageParamsOf`). 종류(`MessageParamTypeByKind`)와 타입:

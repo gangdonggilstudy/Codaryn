@@ -59,7 +59,7 @@ C11은 지정 source union/fresh runtime 모델의 app→CLI0 검증 완료이�
 | 기능 | 구현 위치 | 결정 | 유닛 | 통합 | 상태 |
 | --- | --- | --- | --- | --- | --- |
 | 명령 분기, 도움말, 버전, 최상위 예외 | `cli/main`, `cli/args`, `cli/help`, `app/input/install`, `cli/guard` | C-8, S-6, U-7(단계 3), W-5 | `cli/cli`, `cli/k-cli`, `contracts/w5-doctor-usage` | `k02-commands`, `a09-a10-status-provider` | 구현 |
-| `--env-file`·`--env-file-if-exists` 거부 | `cli/args` | T-15, V-3 | `cli/v3`, `cli/t-fixes` | `m02-fake-api-settings` | 구현 |
+| `--env-file`·`--env-file-if-exists` 거부 | `cli/args`, `cli/changes`, `cli/runs`, `cli/cleanup` | T-15, V-3, N2 | `cli/v3`, `cli/t-fixes`, `cli/changes`, `cli/n2-env-file-runs-cleanup` | `m02-fake-api-settings` | 구현 |
 | 설정 파일, 모델·주소·시간·재시도 해석, 간편 형식 | `cli/config`, `cli/settings`, `cli/task`, `cli/run` | C-1~C-6, C-8, S-7, S-9 | `cli/config`, `cli/anthropic-wire`, `cli/security/limits`, `cli/security/url` | `m01-fake-api-runs`, `m02-fake-api-settings` | 구현 |
 | 변수 파일(`--vars-file`) | `cli/run`, `cli/main`, `app/input/security/env` | C-2, S-4, T-15 | `cli/security/env`, `cli/config` | `m02-fake-api-settings`, `s01-security-regress` | 구현 |
 | 키 검사(설정·task 원문과 값, `--goal`) | `app/input/security/keys`, `cli/run` | C-1, S-6, S-8, T-14 | `cli/security/keys`, `cli/sc-regress` | `m02-fake-api-settings`, `s01-security-regress` | 구현 |

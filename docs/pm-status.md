@@ -40,6 +40,18 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-113, 2026-12-23) — 주간 한도 97%로 멈춤 전 체크포인트(재개는 12-25 15:00 KST 초기화 뒤)
+
+- **CP-112 뒤 병합(모두 작성자가 아닌 세션 검토, 보드 통과 뒤 푸시):** M-4.6 낮음 셋(`6fd4d6b5`), N2 `runs`·`cleanup` env-file 거부(`400dfc9a`, 문서 `71f9178c`), U-213 도우미 하나로·정확한 14(`5aeaa16e`, 주석 `3671bc02`), 문서 단위 C(`ea2633fd`, privacy·README 둘). 마지막 보드(판 `3671bc02`): unit 4,979건 4,965 통과·실패 0·건너뜀 14·TODO 0, integration 692건 691 통과·실패 0·건너뜀 1. GUI는 `gui/node_modules`가 없어 생략.
+- **멈춘 단위와 재개 순서(정식 통신, 각 작업자 worktree):**
+  1. codex-worker-4 `n1-language-fix-codex4-01`(branch `docs/n1-language`): N1 검토 M1·L1·L2·빠진 곳 반영. 커밋이 있으면 PM이 차이를 보고 병합(n01·n10). PM 판단: PM 주석도 "run의 글과 실행 계획을 적용하는 apply의 실행 글"로 맞춘다.
+  2. codex-worker-3 `env-file-shared-review-codex3-01`(review/env-file-shared, 대상 `fix/env-file-shared` `72b85491`): 통과하면 병합 + 보드 + 푸시.
+  3. codex-worker-2 `cp108-lows-sort-codex2-01`(읽기 전용): CP-108 낮음 다섯과 T-3 계약 문장의 PM/사용자 결정 분류 제안 → 사용자 결정이면 결정 문서에 옮김.
+  4. codex-worker `docs-audit2-codex1-01`(읽기 전용): architecture·testing·adapter-contract·implementation-map·standalone-gui·development-workflow 사실 점검 → 고침 단위로 나눔.
+- **재개 방법:** 끝나지 않은 단위는 READY가 없다. 작업자 창을 확인하고(한도 화면이면 응답하지 않음), 남은 일을 같은 ID로 잇거나 새 ID로 다시 배정한다. 멈춤 전 작업 브랜치는 원격에 백업했다.
+- **메모리 기준(지휘관 03:5x):** 새 하위 에이전트·무거운 작업·새 배정은 사용 가능 RAM 6 GB 미만이거나 커밋 여유 2 GB 미만이면 보류하고, RAM 8 GB·커밋 3 GB 이상에서 재개한다. 무거운 작업은 프로젝트당 하나(PM 보드).
+- **사용자 결정 대기:** [결정 문서](operations/pending-user-decisions.md) 1~19번, 회수 뒤 기본 관리자, `.codaryn` 백업, GUI 의존성 설치 승인. 실제 API는 실행하지 않았다.
+
 ## 진행 요약 (CP-112, 2026-12-23) — 흔들리는 시험 정리, 사용자 문서 사실 점검과 단위 A·B, 결정 문서 15~19
 
 - **시험 안정화(병합, 모두 작성자가 아닌 세션의 D06 예외 검토):** 잠금 잡기 시간 가정(`c57c958f`)과 도우미 하나로(`dd897cb1`, tests/support/held-file.ts, 수동 점검 M-4.6을 U-220 동작으로), U-213 시도 상한·시간 상한을 따로(`97258404`)·정확한 수(`11097809`, guard 시계 모의)·벽시계 단언 제거(`d1115d89`). 보드에서 흔들림이 사라졌다.

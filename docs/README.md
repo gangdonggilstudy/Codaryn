@@ -6,7 +6,7 @@ Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루�
 
 이력(2026-11-27, D01 전): PM은 codex-worker(`w3:pJ`)였다. 권한 기준은 `pm-20261127-codex-01`·`active`·`owner_pane=w3:pJ`, 인계는 [2026-11-27 인계](operations/pm-handoff-2026-11-27.md)였다. 작업자는 Codex인 codex-worker-2(`w3:pK`)·codex-worker-3(`w3:pM`)·codex-worker-4(`w3:pN`)였다. 새 작업자 3·4는 PM이 사전 교육 보고를 읽고 수동 ACK하여 교육을 통과했다(2026-11-27 추가 배정 지시). 그때는 Claude에 새 일을 배정하지 않았다.
 
-현재 상태(판정과 최신 수치는 [PM 상태](pm-status.md)의 최신 체크포인트를 따른다. 아래는 그 가운데 오래 유지되는 사실이다):
+현재 상태(판정과 최신 수치는 [PM 상태](pm-status.md)의 최신 체크포인트를 따른다. 아래는 체크포인트가 바뀌어도 오래 유지되는 사실이다):
 - 2026-11-15 사용자 결정으로 새 저장소에서 다시 시작했다. 그 전의 커밋 해시는 private `Codaryn-archive`의 이력을 가리킨다.
 - 실제 Anthropic API와 실제 OpenAI API는 아직 호출하지 않았다. 키 없는 Windows 수동 점검 12항목은 모두 NOT_RUN이다. GUI는 이 PC에서 만든 로컬 zip 꾸러미가 있고(GU-9, CP-64, 2026-11-24), 코드 서명·설치 파일·외부 게시(GUI-D9, DR-67)는 승인되지 않았다.
 
@@ -29,7 +29,7 @@ Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루�
 | [아키텍처](architecture.md) | 요구사항, 모듈 경계, 실행 흐름, Anthropic 연결, 자기 개발 구조. 구현·결정만·설계만을 구분한다 |
 | [단계별 계획](roadmap.md) | 단계별 범위와 완료 기준, 현재 상태 |
 | [설계 결정](decisions.md) | 확정 사항, 선택 근거, 작업 지시서와 설계 문서 결정의 요약, 미정과 사용자 확인 대기 |
-| [CLI·공통 계약](cli-contract.md) | 실행 형식, task와 대본 파일, 도구, 종료 코드, 상태 디렉터리, 설정, 재수정 반복, 보호 경로, 스냅샷과 되돌리기, `models`, 사용성 계약, 범용 작업 명령, 제공자 선택 |
+| [CLI·공통 계약](cli-contract.md) | 실행 형식, task와 대본 파일, 도구, 종료 코드, 상태 디렉터리, 설정, 재수정 반복, 보호 경로, 스냅샷과 되돌리기, 단계 3 계약(보호 대상 무결성·`report`·`doctor`·준비 점검·`init`의 제공자 질문), `models`, 사용성 계약, 범용 작업 명령, 제공자 선택 |
 | [민감정보 처리](privacy.md) | 치환과 복원, 원문 보호, 외부 전송과 실행 경계 |
 | [결정 등록부](decision-register.md) | 결정 번호를 주제별로 찾는 색인 |
 | [사람이 직접 하는 점검](manual-checks.md) | 개발 환경에서 확인하지 못해 사람이 직접 해 봐야 하는 점검표 |
@@ -49,9 +49,10 @@ Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루�
 | [VS Code 확장](design/vscode-extension.md) | 실행마다 CLI 자식을 부르는 확장의 화면, 명령, 설정, 시험. 설계 기록이다: DR-20으로 만들지 않는다(독립 GUI 하나만) |
 | [범용 작업과 작업 종류](design/general-tasks.md) | 문서 작성·자료 분석·파일 정리, 계획 확인과 적용, 사람 확인 |
 | [독립 GUI](design/standalone-gui.md) | 비개발자용 GUI의 화면 흐름, 형태 후보와 권고, 보안 경계. 만드는 GUI는 이것 하나다(DR-20, Electron, `gui/`) |
+| [GU-9 꾸러미 제안서](design/gu9-packaging-proposal.md) | GUI 로컬 zip 꾸러미(GU-9)의 승인 제안과 사용자 결정. 채택해 실행했다(CP-61, CP-64). 코드 서명·설치 파일·외부 게시는 승인 전이다(GUI-D9) |
 | [두 번째 제공자](design/second-provider.md) | OpenAI(Codex 계열)를 두 번째 API 제공자로 더한 설계: 제공자 중립화, 설정에서 제공자 고르기, Responses API 연결, 시험과 보안 점검 |
 | [두 번째 제공자 사실 확인](design/second-provider-facts.md) | OpenAI(Responses API)에 대해 공식 문서로 확인한 사실과 미확인 항목. 두 번째 제공자 결정(DR-31)의 사실 기준 |
-| [텍스트 편집 UX 검토](design/text-editing-ux.md) | GUI 파일 보기에서 텍스트를 고치는 기능의 가능성과 UX(DR-71) |
+| [텍스트 편집 UX 검토](design/text-editing-ux.md) | 텍스트 편집 기능의 UX 검토(DR-71): 에이전트의 부분 편집과 GUI에서 사람이 파일을 고치는 화면. 기능 가능성(계약·보안)은 따로 검토한다 |
 | [CLI 실행체 이전 준비 점검](design/readiness-check.md) | 빌드·실행 전제 조건 확인(`scripts/check-readiness.mjs`)의 설계와 결정(CP-98) |
 | [AX 중간 점검](design/ax-midpoint-review.md), [사용성 중간 점검](design/ux-midpoint-review.md), [첫 사용 준비 검토](design/first-run-contract-review.md) | 설계 중에 한 점검·검토 기록 |
 

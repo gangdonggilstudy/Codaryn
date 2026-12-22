@@ -66,7 +66,7 @@
 - 작성자는 gangdonggil, 이메일은 gangdonggilstudy@gmail.com으로 설정한다.
 - 커밋 메시지에 Git trailer를 붙이지 않는다. Co-authored-by, Signed-off-by, Claude-Session, Reviewed-by, 기타 자동 귀속 문구를 추가하지 않는다.
 - --signoff와 --trailer를 사용하지 않는다. Claude의 자동 커밋 귀속은 .claude/settings.json에서 비활성화한다.
-- 논리적으로 완결된 변경 단위로 커밋한다. D08(2026-12-22) 뒤에는 지시가 허용하면 진행 중 작업도 의미 있는 체크포인트마다 task 브랜치에 커밋한다. 담당 worktree 커밋은 관리자(현재 active 위임의 PM)가 검토하며, 원격 푸시는 그 PM만 한다. main은 통합과 검증 후 푸시한다. task 브랜치는 PM이 작업자 단위가 끝날 때와 약 3시간마다 `node scripts/check-secrets.mjs --range main...<브랜치>`로 따로 검사하고 결과를 읽은 뒤 강제 없이 백업 푸시한다(D08, [PM 상태](docs/pm-status.md) CP-107). 작업자는 푸시하지 않는다.
+- 논리적으로 완결된 변경 단위로 커밋한다. D08(2026-12-22) 뒤에는 지시가 허용하면 진행 중 작업도 의미 있는 체크포인트마다 task 브랜치에 커밋한다. 담당 worktree 커밋은 관리자(현재 active 위임의 PM)가 검토하며, 원격 푸시는 그 PM만 한다. main은 통합과 검증 후 푸시한다. task 브랜치는 PM이 작업자 단위가 끝날 때와 약 3시간마다, 새 커밋이 있으면 `node scripts/check-secrets.mjs --range main...<브랜치>`로 따로 검사하고 결과를 읽은 뒤 강제 없이 백업 푸시하고 `ls-remote`로 원격 SHA를 확인한다(D08, [PM 상태](docs/pm-status.md) CP-107). 작업자는 푸시하지 않는다.
 - 푸시 전 새 커밋의 작성자와 메시지를 검사한다. 사용자 변경이나 기존 이력을 임의로 재작성하지 않고 force push를 하지 않는다.
 - 현재 사용자 지시에 따라 보고 전 커밋도 amend·이력 재작성을 하지 않으며 --no-verify를 쓰지 않는다. 코드·문서 내용 오류는 새 수정 커밋으로 바로잡는다. 기존 커밋의 작성자·trailer 오류는 추가 커밋으로 고쳐졌다고 처리하지 않고 해당 해시를 PM에게 보고한다.
 

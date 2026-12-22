@@ -288,7 +288,7 @@ $ codaryn plan --workspace D:\work\photos --run latest
 - 언어[구현: N-4. CLI와 GUI에 연결됨]
   - 한국어·영어 고정 문구 카탈로그(`src/i18n`, CLI와 어댑터가 함께 쓴다).
   - [구현: N-20, N-21] 거부 사유·권한 종류·모델 오류 종류의 사람 말, 초 단위 소요 시간, 예·아니오 질문의 기본 답("바꾸지 않음"), 언어가 어디서 정해졌는지의 안내, `doctor` 점검 문구와 `--help`도 카탈로그에 있다. 아직 영어로 남은 것은 [사용 안내](../usage.md) 16절 "출력 언어"에 있다.
-  - 선택: `CODARYN_LANG` > 설정 `language` > OS 표시 언어. GUI 창의 언어도 같은 순서다(U-78). OS 자리의 실제 판단은 로캘의 언어 부분이다: CLI는 Node `Intl` 기본 로캘, GUI 창은 Electron `app.getLocale()`. Windows에서 `Intl` 로캘이 표시 언어가 아니라 지역 형식을 따를 수 있는 한계는 [결정 기록](../decision-register.md) 14.1 "언어"에 있다.
+  - 선택: `CODARYN_LANG` > 설정 `language` > OS 표시 언어. GUI 창의 언어도 같은 순서다(U-78). OS 자리의 실제 판단은 로캘의 언어 부분이다: CLI는 Node `Intl` 기본 로캘, GUI 창은 Electron `app.getLocale()`. Windows에서 `Intl` 로캘이 표시 언어가 아니라 지역 형식을 따를 수 있는 한계는 [결정 기록](../decision-register.md) 14.1 "언어"에 있다. (PM 주석 CP-112: CLI에서 설정 `language`는 DR-77에 따라 `run`의 글과 실행 계획을 적용하는 `apply`의 실행 글에만 쓰인다. 다른 명령은 `CODARYN_LANG` → OS 로캘 → en. GUI 창 글은 N-4 순서 그대로다.)
   - VS Code 확장의 결정(VX-D11: OS 표시 언어 자리에 VS Code 표시 언어)은 DR-20으로 쓰이지 않는다.
   - 코드, JSON 필드, 명령 이름은 영어로 고정한다.
   - 문구에 넣는 값은 숫자, 고정 코드, 필드 위치, 고정 표시 문자열뿐이다. 파일에서 온 이름(검증기 id 등)은 순번으로 보인다(N-14).

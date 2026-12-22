@@ -29,7 +29,9 @@ const windowsOnly = process.platform === "win32" ? false : "a handle that does n
 /** A real owned handle; null means the parent explicitly releases it. */
 interface HeldFile { readonly closed: Promise<void>; release(): Promise<void> }
 async function holdOpen(t: TestContext, file: string, autoCloseMs: number | null = null, share: "Read" | "None" = "Read"): Promise<HeldFile> {
-  const wait = autoCloseMs === null ? 'if ([Console]::In.ReadLine() -ne "release") { exit 2 }' : 'Start-Sleep -Milliseconds ' + autoCloseMs;
+  // A timed hold is a .NET sleep, not Start-Sleep, whose first run looks the command up and adds 0.4-0.7 s
+  // (u176-lock-release.test.ts). The cases here release explicitly (null), so they wait for stdin.
+  const wait = autoCloseMs === null ? 'if ([Console]::In.ReadLine() -ne "release") { exit 2 }' : '[System.Threading.Thread]::Sleep(' + autoCloseMs + ')';
   const script = '$h = [System.IO.File]::Open($env:U193_FILE, "Open", "Read", "' + share + '"); try { [Console]::Out.WriteLine("held"); ' + wait + ' } finally { $h.Dispose() }';
   const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, U193_FILE: file }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
   let ended = false, released = false, expired = false, output = "", errors = "";

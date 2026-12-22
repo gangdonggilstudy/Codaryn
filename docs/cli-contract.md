@@ -22,7 +22,7 @@
 | `src/cli/human/index.ts` (N-C) | `createHumanOutput` | `CreateHumanOutput` = `(messages: MessageCatalog) => HumanOutput`(17.4절) |
 | `src/cli/main.ts` | CLI 진입 파일 | `package.json`의 `bin.codaryn`이 `dist/src/cli/main.js`를 가리킨다 |
 
-- CLI가 Anthropic 제공자를 가져오는 곳은 `src/cli/provider.ts`의 `anthropicProviderFactory` 하나이며, `createAnthropicProvider`에 연결되어 있다. CLI는 설정을 모두 해석한 뒤에만 이를 호출한다. 1a 자리표시자 `src/model/anthropic.ts`는 제거했다. `provider_not_implemented`는 계약에 남아 있지만 실제 CLI에서는 더 이상 나오지 않는다.
+- CLI가 Anthropic 제공자를 가져오는 곳은 `src/app/provider.ts`의 `anthropicProviderFactory` 하나이며(U-307. `src/cli/provider.ts`는 이를 다시 내보낸다), `createAnthropicProvider`에 연결되어 있다. CLI는 설정을 모두 해석한 뒤에만 이를 호출한다. 1a 자리표시자 `src/model/anthropic.ts`는 제거했다. `provider_not_implemented`는 계약에 남아 있지만 실제 CLI에서는 더 이상 나오지 않는다.
 
 - `PrivacyGateway`: `mask(text)`, `resolveToolArgs(request)`, `rebuildDocument(request)`.
 - `PolicyGate`: `checkRequested(call, descriptor)`, `restorableFields(descriptor)`, `checkEffective(call, descriptor)`.
@@ -35,22 +35,22 @@
 node dist/src/cli/main.js run "<목표>" [옵션]
 node dist/src/cli/main.js run --task <task.json> [옵션]
 node dist/src/cli/main.js run --workspace <디렉터리> --goal <문장> [옵션]
-옵션: --config <config.json>  --vars-file <경로>  --cancel-file <경로>  --quiet  --profile <이름>
-node dist/src/cli/main.js revert --workspace <디렉터리> --run <runId|latest> [--dry-run] [--quiet]
-node dist/src/cli/main.js report --workspace <디렉터리> --run <runId|latest> [--json]
+옵션: --config <config.json>  --vars-file <경로>  --cancel-file <경로>  --quiet  --profile <이름>  --workflow <id>
+node dist/src/cli/main.js revert --workspace <디렉터리> --run <runId|latest> [--dry-run | --allow-unsafe-move] [--quiet]
+node dist/src/cli/main.js report [--workspace <디렉터리>] --run <runId|latest> [--json]
 node dist/src/cli/main.js doctor [--config <파일>] [--vars-file <파일>] [--task <task.json> | --workspace <디렉터리>] [--profile <이름>] [--json]
-node dist/src/cli/main.js models [--config <config.json>] [--vars-file <경로>] [--json] [--use <번호|id>]
+node dist/src/cli/main.js models [--provider <이름>] [--config <config.json>] [--vars-file <경로>] [--json] [--use <번호|id>]
 node dist/src/cli/main.js init [--config <config.json>] [--workspace <디렉터리>] [--json]
 node dist/src/cli/main.js runs [--workspace <디렉터리>] [--limit <n>] [--json]
 node dist/src/cli/main.js --help | help <명령> | <명령> --help | --version
 ```
 
-- `revert`는 14절이다. `--workspace`와 `--run` 둘 다 필요하고 다른 옵션은 받지 않는다. runId는 영숫자로 시작하는 1~128자의 영숫자·`.`·`_`·`-`이며 `..`를 포함할 수 없다. 어기면 `invalid_arguments`다. `--workspace`가 UNC나 장치 경로이면 파일 시스템에 닿기 전에 `invalid_arguments`다(T-12).
+- `revert`는 14절이다. `--workspace`와 `--run` 둘 다 필요하고, 그 밖에는 `--dry-run`·`--quiet`(17절), `--allow-unsafe-move`, `--json`(받기만 한다, DR-49)만 받는다. runId는 영숫자로 시작하는 1~128자의 영숫자·`.`·`_`·`-`이며 `..`를 포함할 수 없다. 어기면 `invalid_arguments`다. `--workspace`가 UNC나 장치 경로이면 파일 시스템에 닿기 전에 `invalid_arguments`다(T-12).
 - 한 줄 실행 `run "<목표>"`, `init`, `runs`, `--profile`, `--run latest`, `revert --dry-run`·`--quiet`은 17절이다(사용성, 계약 추가분).
 - `report`, `doctor`, 도움말, 버전, `--quiet`은 15절이다. `npm run build` 뒤 `npm link`를 하면 `node dist/src/cli/main.js` 대신 `codaryn`으로 실행할 수 있다.
 
 - task 파일 형식은 1a와 같다. scripted 모델은 키 없이 실행된다.
-- 간편 형식(`--workspace`, `--goal`)은 task 파일 없이 설정 파일의 기본값으로 실행한다. 제공자는 항상 anthropic이다(11절).
+- 간편 형식(`--workspace`, `--goal`)은 task 파일 없이 설정 파일의 기본값으로 실행한다. 제공자는 설정 파일의 `provider`이고, 없으면 anthropic이다(11절, `quickProvider`).
 - `--task`와 간편 형식은 함께 쓸 수 없다. `--workspace`와 `--goal`은 함께 써야 한다. 같은 옵션을 두 번 쓰거나 모르는 옵션을 쓰면 `invalid_arguments`다.
 - task 파일과 설정 파일에는 비밀 값이나 API 키를 넣지 않는다.
 - 취소는 `SIGINT`/`SIGTERM`, 또는 `--cancel-file`로 지정한 파일이 생기는 것으로 받는다(P-2). 둘 다 `EngineDeps.signal`을 abort한다. 취소 파일은 작업 공간 밖이어야 한다. 실행이 그 파일을 만들어 스스로 취소하지 못하게 하기 위해서이며, 안이면 `invalid_arguments`다(T-12).
@@ -81,13 +81,13 @@ node dist/src/cli/main.js --help | help <명령> | <명령> --help | --version
 - `privacy.secretEnv`에는 환경 변수 이름만 적는다(`^[A-Za-z_][A-Za-z0-9_]*$`, S-3). 값은 실행 시 환경에서 읽어 가릴 값으로 등록한다. 오류 메시지는 `privacy.secretEnv[i]`처럼 위치만 적고 항목을 적지 않는다.
 - 권한은 경로, 명령(`executable`과 `args`), 네트워크, 파괴적 동작을 각각 판정한다. `network`와 `destructive`는 1a에서 `"deny"`만 있다. 네트워크 차단이 아니라 네트워크를 쓰는 도구가 없다는 뜻이다.
 - `model.provider`가 `"anthropic"`이면 `model`에 선택 필드 `model`(모델 ID)과 `maxOutputTokens`(요청당 출력 토큰 상한, `MAX_OUTPUT_TOKENS_LIMIT` 200,000 이하, T-14)를 둘 수 있다. scripted에는 이 필드를 쓸 수 없다. 키, 모델, 출력 상한 중 하나라도 정해지지 않으면 `provider_not_configured`로 전송 없이 끝난다(11절).
-- `limits`와 그 필드는 설정 파일이 채울 수 있으면 생략해도 된다. 설정 파일의 한도는 상한이다. task는 필드마다 그 값 이하로만 정할 수 있다(11절 "한도", S-7). 예산 한도 넷(`maxModelTurns`, `maxToolCalls`, `maxTotalTokens`, `maxDurationMs`) 중 어디에도 없는 필드가 있으면 `invalid_task`다. anthropic 제공자에서는 `maxTotalTokens: null`을 쓸 수 없다.
+- `limits`와 그 필드는 설정 파일이 채울 수 있으면 생략해도 된다. 설정 파일의 한도는 상한이다. task는 필드마다 그 값 이하로만 정할 수 있다(11절 "한도", S-7). 예산 한도 넷(`maxModelTurns`, `maxToolCalls`, `maxTotalTokens`, `maxDurationMs`) 중 어디에도 없는 필드가 있으면 `invalid_task`다. scripted가 아닌 제공자(anthropic, openai)에서는 `maxTotalTokens: null`을 쓸 수 없다.
 - 재수정 한도 `maxRepairAttempts`(0 이상 정수)와 `maxSameFailures`(1 이상 정수)는 두 파일 모두에서 생략할 수 있고, 그때는 0과 2다(`DEFAULT_MAX_REPAIR_ATTEMPTS`, `DEFAULT_MAX_SAME_FAILURES`). 0이면 단계 1과 같이 첫 검증 실패에서 끝난다(12절).
 - `policy.protectedPaths`는 선택이다(13절).
 - `policy.writablePaths`는 선택이다(13.1절, U-182).
 - 파일 형식은 `TaskSpec`, CLI가 해석해 엔진에 넘기는 형은 `ResolvedTaskSpec`(경로는 절대 경로, 한도 여섯 개가 모두 정해짐)이다. `EngineDeps.task`는 `ResolvedTaskSpec`이다.
 - task 파일과 설정 파일은 UTF-8이며 BOM이 있어도 읽는다.
-- 검증기는 `command`(`executable`, `args`, 선택 `cwd`·`timeoutMs`·`expectExitCode`)와 `file_rules`(`exists`, `absent`, `contains`, `not_contains`, `markdown_headings`, `markdown_links`) 두 종류다. `timeoutMs`는 1~2,147,483,647ms다(S-7). 결과에는 `outcome`(pass/fail/inconclusive), `evidence`, `checked`, `limits`가 있다.
+- 설정할 수 있는 검증기는 `command`(`executable`, `args`, 선택 `cwd`·`timeoutMs`·`expectExitCode`), `file_rules`(`exists`, `absent`, `contains`, `not_contains`, `markdown_headings`, `markdown_links`), `data_checks` 세 종류다(`CONFIGURABLE_VERIFIER_KINDS`). `inventory`는 적용 실행마다 스스로 만드는 것으로 설정할 수 없다. `timeoutMs`는 1~2,147,483,647ms다(S-7). 결과에는 `outcome`(pass/fail/inconclusive), `evidence`, `checked`, `limits`가 있다.
   - U-116(P1 묶음 C, 계약 `MarkdownFileRule`): `markdown_headings`는 `path`, `headings`(1~`MAX_MARKDOWN_RULE_HEADINGS` 50개; 항목마다 `text`는 앞뒤 공백을 뗀 뒤 1~`MAX_MARKDOWN_HEADING_CHARS` 200자(코드 포인트)이고 뗀 글로 저장, 선택 `level`은 1~6 정수), 선택 `order`(`any` 기본, `in_order`)만 받는다. `markdown_links`는 `path`만 받는다. 그 밖의 필드나 값은 `invalid_task`(설정의 검증기면 `invalid_config`)다.
   - 이 오류의 진단(`diagnostic.field`)은 그 규칙(`verifiers[i].rules[j]`)을 가리킨다. 메시지는 정확한 자리(`…headings[k].text` 등)를 말한다. `headings`·`level`·`order`가 계약의 `SCHEMA_FIELD_NAMES`에 아직 없어서다.
   - 파일을 읽고 판정하는 것은 검증기다(제목은 ATX·Setext를 앞뒤 공백과 닫는 `#`를 뗀 글자로 정확히 비교, 링크는 상대 경로의 대상이 작업 공간 안에 있는지, 파일 1 MiB까지, 네트워크 없음). CLI는 모양만 검사한다.
@@ -123,7 +123,7 @@ node dist/src/cli/main.js --help | help <명령> | <명령> --help | --version
 | 이름 | 인자 | 결과 payload |
 | --- | --- | --- |
 | `read_file` | `path` | `path`, `content`(BOM 제외), `hash`, `hadBom` |
-| `search_files` | `path`, 선택 `nameContains`, `text` | `entries[{path, kind, matches?}]`, `truncated` |
+| `search_files` | `path`, 선택 `nameContains`, `text` | `entries[{path, kind, matches?}]`, `truncated`, `withheld?` |
 | `write_file` | `path`, `expectedHash`(필수, 새 파일은 `null`), `change` | `path`, `previousHash`, `newHash`, `created` |
 | `run_command` | `executable`, `args`, 선택 `cwd`, `timeoutMs` | `exitCode`, `stdout`, `stderr`, `timedOut`, `truncated` |
 
@@ -167,10 +167,10 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
   - 기본은 글이고 `--json`이면 JSON 한 줄: `report`(`AnyReportOutput`: 실행은 `RunReportOutput`, 적용 실행은 `ApplyReportOutput`), `doctor`(`DoctorOutput`), `models`(`ModelsOutput`), `init`(`InitOutput`), `runs`(`RunsOutput`), `plan`(`PlanOutput`, run 계획이면 `ChangesPlanOutput`, 18.3), `review`(`ReviewOutput`), `changes`(`ChangesOutput`), `cleanup`(`CleanupOutput`, `kind: "cleanup"`, 18.13)
   - 사람용 글(오류 설명, 진행 줄, 끝 요약, 터미널 질문)은 stderr다(17.4). `run`, `revert`, `apply`는 `--quiet`로 끈다.
 
-- 명령 밖으로 새어 나온 예외는 최상위(`src/cli/guard.ts`의 `runGuarded`)에서 잡아 `internal_error`(종료 70) 한 줄로 바꾼다. 예외 문구와 스택은 경로·파일 내용·비밀 값을 담을 수 있으므로 stdout과 stderr 어디에도 출력하지 않는다(S-6).
+- 명령 밖으로 새어 나온 예외는 최상위(`src/cli/guard.ts`의 `runGuardedCommand`, `src/cli/main.ts`가 부름)에서 잡아 `internal_error`(종료 70) 한 줄로 바꾼다. 예외 문구와 스택은 경로·파일 내용·비밀 값을 담을 수 있으므로 stdout과 stderr 어디에도 출력하지 않는다(S-6).
 
 - 실행 결과 `EngineResult`: `schemaVersion`, `kind:"run"`, `runId`, `taskId`, `status`, `reason`, `exitCode`, `provider`, `verifiers`, `changes`, `usage`, `journalPath`, `notices`.
-  - DR-47(U-21, AXM-1): 선택 `finalMessage`(`{text, truncated}`): 에이전트의 마지막 답. 실행의 마지막 모델 응답이 도구 호출 없는 마지막 답(`stop: "final"`)일 때만 있고, 맨 끝 필드다. 등록된 가릴 값은 가려지고 키 모양은 `[key]`, 줄 바꿈은 LF, 탭 말고 제어·보이지 않는 문자는 빠진다. `MAX_FINAL_MESSAGE_CHARS`(2000자)를 넘으면 잘리고 `truncated`가 true다. 계획 실행(`plan_pending`)과 답 없이 끝난 실행, DR-47 전에 쓴 결과에는 없다. 모델의 말이지 검증된 사실이 아니며, 사람용 끝 요약은 `summary.final_message` 머리말 뒤에 인용 줄로 보인다. 필드를 더하기만 한다(DR-48).
+  - DR-47(U-21, AXM-1): 선택 `finalMessage`(`{text, truncated}`): 에이전트의 마지막 답. 실행의 마지막 모델 응답이 도구 호출 없는 마지막 답(`stop: "final"`)일 때만 있다. 자리는 `stateChanged`(있으면) 다음이고, 그 뒤에 사유에 따라 `review`·`modelError`·`planRunId`·`planDigest`가 올 수 있다. 등록된 가릴 값은 가려지고 키 모양은 `[key]`, 줄 바꿈은 LF, 탭 말고 제어·보이지 않는 문자는 빠진다. `MAX_FINAL_MESSAGE_CHARS`(2000자)를 넘으면 잘리고 `truncated`가 true다. 계획 실행(`plan_pending`)과 답 없이 끝난 실행, DR-47 전에 쓴 결과에는 없다. 모델의 말이지 검증된 사실이 아니며, 사람용 끝 요약은 `summary.final_message` 머리말 뒤에 인용 줄로 보인다. 필드를 더하기만 한다(DR-48).
   - U-59(AXM-15): 계획 실행이면 선택 `plan`(`{digest, actions}`)과 `planSummary`가 있다. `planSummary`는 계획을 저장한 `propose_plan` 호출의 `summary`이고, 실행의 가림을 거쳐 `finalMessage`와 같이 다듬은 글이다. 모델의 말이며 검증되지 않았고, `plan.json`과 다이제스트에 들지 않아 사람이 승인하는 대상이 아니다. 비었거나 U-59 전의 결과에는 없다(`src/contracts/engine.ts`).
     - U-152: 사람용 끝 요약은 계획 실행의 `planSummary`를 계획 보기와 같은 머리말 `plan.summary_label` 뒤에 인용 줄로 보인다(최대 20줄, `FINAL_MESSAGE_MAX_LINES`). 다른 실행이 마지막 답을 보이는 자리다. JSON은 그대로다. 실제 출력은 사용 안내 18.2절에 있다.
   - `verifiers`는 마지막 검증 회차의 결과다. 재수정 뒤 검증 전에 한도로 끝나면 직전 회차의 결과가 남는다. 회차마다의 결과는 기록의 `verifier_result`에 모두 있다.
@@ -206,7 +206,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
     - `discarded/<적용 runId>/`(`DISCARDED_DIR_NAME`): 폐기한 파일을 동작 번호 이름으로 보관
   - `lock.json`: 작업 공간 잠금.
     - 내용은 `{pid, runId, startedAt}`에, N-25 (b)의 `processStartedAt`과 Linux의 N-27 (d) `processStartTicks`·`bootId`가 더해진다.
-    - 주인이 살아 있으면 `workspace_locked`, 끝났으면 회수한다(P-4, T-9). 같은 pid라도 시작 시각이 다르면 끝난 것으로 본다.
+    - 주인이 살아 있으면 `workspace_locked`, 끝났으면 회수한다(P-4, T-9). 같은 pid라도 시작 시각이 `PROCESS_START_TOLERANCE_MS`(5초)보다 크게 다르면 끝난 것으로 본다. 그 시작 시각을 알 수 없거나 잠금이 옛 형식(`processStartedAt` 없음)이면 pid만으로 판정한다.
     - 회수는 `lock.json.reclaim`을 쥔 한 프로세스만 한다.
     - 하드 링크가 없는 볼륨에서는 두 파일을 배타 생성으로 만든다(DR-27 b). 그래서 도중에 끝난 시도가 빈 파일을 남길 수 있고, 그 파일은 자동으로 지워지지 않는다. `doctor`의 `lock` 점검이 알린다(17.6).
     - `revert`, `apply`, `review`도 자기 id로 잡는다.
@@ -251,20 +251,20 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
   - `category`: `input`(준 것을 고쳐야 함), `state`(작업 공간이나 기록이 명령이 바라는 상태가 아님), `environment`(키·설정이 없음, 제공자, 모델 목록 실패, 설정 파일을 쓰지 못함), `internal`(Codaryn 자신의 실패). 코드마다 하나다(`CLI_ERROR_CATEGORY`).
   - `retryable`: 그대로 다시 해도 나중에 될 수 있으면 true. `workspace_locked`, `run_in_progress`만 true다(잠금이나 실행이 끝나면 됨). `model_list_failed`(아래)와 `config_write_failed` 말고 나머지는 false다(`CLI_ERROR_RETRYABLE`). `cleanup_plan_changed`는 새 미리보기가 먼저라 false, `internal_error`는 무턱대고 되풀이하지 않게 false다.
   - `config_write_failed`에는 `retryable`이 **없다**(U-82, 검토 R-71 L1). 시스템이 거부한 이름이나 없는 드라이브와, 다른 프로그램이 쥔 파일이나 가득 찬 디스크가 같은 코드와 문구로 나와 가를 수 없다.
-  - `model_list_failed`의 `retryable`은 목록 요청의 실패로 정한다(`modelErrorRetryable`, 아래). 목록 함수가 던졌거나 판정할 수 없으면(HTTP 상태가 없는 `api_error`) `retryable`이 **없다**.
+  - `model_list_failed`의 `retryable`은 목록 요청의 실패로 정한다(`modelErrorRetryable`, 아래). 목록 함수가 던졌거나 판정할 수 없으면(전송·어댑터의 판정도 HTTP 상태도 없는 `api_error`) `retryable`이 **없다**.
 - **실행 결과(`EngineResult.modelError`)**: 모델 오류가 실행을 끝냈을 때만 `{kind, turn, retryable?}`이 있다(reason `model_error`). `run`의 stdout, `result.json`, `report --json`의 `result`에 같다.
   - `kind`: 모델 오류 종류(`MODEL_ERROR_KINDS`). `turn`: 실패한 요청의 모델 턴(1부터, journal의 `model_error.turn`과 같음).
-  - `retryable`(`modelErrorRetryable`): true는 `rate_limited`, `overloaded`, `timeout`, HTTP 408·409·5xx의 `api_error`. false는 `auth_failed`, `quota_exhausted`, `not_configured`, `not_implemented`, `script_exhausted`, `malformed_response`, `aborted`, 그 밖의 HTTP 상태의 `api_error`.
+  - `retryable`(`modelErrorRetryable`): 실패에 전송이나 어댑터의 판정(`retryable`)이 있으면 그것이 먼저다(U-82, DR-68. 예: 연결 실패는 true, TLS 실패와 거부된 요청 형식은 false). 판정이 없으면 true는 `rate_limited`, `overloaded`, `timeout`, HTTP 408·409·5xx의 `api_error`. false는 `auth_failed`, `quota_exhausted`, `not_configured`, `not_implemented`, `script_exhausted`, `malformed_response`, `aborted`, 그 밖의 HTTP 상태의 `api_error`.
   - 가림이 실패해 `model_error`로 끝난 실행은 모델 오류가 아니므로 `modelError`가 없다. U-55 전에 쓴 결과에도 없다.
   - 키, 요청 본문, 제공자의 응답은 들어가지 않는다. journal의 `model_error` 기록이 가린 메시지를 그대로 가진다.
-  - `report --json`은 아는 꼴(`kind`가 모델 오류 종류, `turn`이 1 이상의 정수, `retryable`이 있으면 참·거짓)일 때만 옮긴다. 다른 꼴이면 다른 손상된 필드처럼 `invalid_run_record`다.
-- **없으면 알 수 없음**: `retryable`이 없는 것은 "다시 하면 안 된다"가 아니라 "알 수 없다"는 뜻이다(HTTP 상태가 없는 `api_error`, 던진 목록 함수, U-55 전의 출력). 프로그램은 없음을 false로 읽지 않는다. `category`가 없는 오류도 U-55 전의 출력이다.
+  - `report --json`은 아는 꼴(`kind`가 모델 오류 종류, `turn`이 1 이상이고 그 실행의 `usage.modelTurns` 이하인 정수, `retryable`이 있으면 참·거짓)이고 실행의 reason이 `model_error`일 때만 옮긴다(U-88). 다른 꼴이면 다른 손상된 필드처럼 `invalid_run_record`다.
+- **없으면 알 수 없음**: `retryable`이 없는 것은 "다시 하면 안 된다"가 아니라 "알 수 없다"는 뜻이다(전송·어댑터의 판정도 HTTP 상태도 없는 `api_error`, 던진 목록 함수, U-55 전의 출력). 프로그램은 없음을 false로 읽지 않는다. `category`가 없는 오류도 U-55 전의 출력이다.
 - true는 나중에 될 수 있다는 뜻이지 된다는 약속이 아니다. 제공자 어댑터는 이미 할 수 있는 만큼 다시 시도했다(`maxRetries`, `Retry-After`).
 - 고정 값(SP-0)은 바뀌지 않았다.
 
 ### 8.3 오류 코드와 힌트 한 곳 (U-166, AXM-11)
 
-- 오류 JSON(`CliErrorOutput`)의 `code`와 `hint`에 올 수 있는 값을 여기 한 곳에 둔다. 8절과 15~18절의 "더해졌다"는 값이 생긴 내력이다. 값의 원천은 `src/contracts/engine.ts`의 `CLI_ERROR_EXIT_CODES`, `CLI_ERROR_CATEGORY`, `CLI_ERROR_RETRYABLE`, `ALL_CLI_ERROR_HINTS`이고, 유닛 시험(`tests/unit/cli/g-u166-axm-cli.test.ts`)이 아래 두 표와 그 상수가 같은지 본다.
+- 오류 JSON(`CliErrorOutput`)의 `code`와 `hint`에 올 수 있는 값을 여기 한 곳에 둔다. 8절과 15~18절의 "더해졌다"는 값이 생긴 내력이다. 값의 원천은 `src/contracts/engine-errors.ts`의 `CLI_ERROR_EXIT_CODES`, `CLI_ERROR_CATEGORY`, `CLI_ERROR_RETRYABLE`, `ALL_CLI_ERROR_HINTS`이고(`src/contracts/engine.ts`가 다시 내보낸다), 유닛 시험(`tests/unit/cli/g-u166-axm-cli.test.ts`)이 아래 두 표와 그 상수가 같은지 본다.
 - **더하기만 한다.** `code`와 `hint`의 값은 지우거나 뜻을 바꾸지 않고 더하기만 한다. 예외 하나: U-235(PM)가 `hint`의 `plan_run_not_available`(U-177이 `plan: "run"`을 받지 않던 동안의 힌트)을 뺐다. U-195부터 어떤 출력도 그 값을 담지 않았다. 기존 JSON을 깨는 변경은 DR-48이 두 곳(정리 명령의 JSON, 도는 실행의 조회)에만 허용했고 U-22가 그것을 했다. 코드로는 `cleanup_plan_changed`와 `run_in_progress`가 더해졌다.
 - **분기는 필드로 한다.** 프로그램은 `code`, `category`, `retryable`(8.2), `hint`, `diagnostic.code`(17.5)로 가른다. `message`는 사람이 읽는 영어 설명이고 같은 `code`에서도 경우마다 다르다(예: `invalid_arguments`는 사용법 전체를 담는다).
 - 사람용 오류(stderr)는 `code`의 `error.<code>.what`·`error.<code>.fix`를 쓰고, `hint`가 있으면 `error.hint.<hint>` 한 줄을 더한다(17.4, U-37).
@@ -352,7 +352,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 
 알려진 한계(1b 설정):
 
-- 키 값 검사는 Anthropic 키 모양과 현재 `ANTHROPIC_API_KEY` 값만 찾는다. 다른 형식의 키나 잘린 키는 찾지 못한다.
+- 키 값 검사는 알려진 키 모양(Anthropic·OpenAI, `API_KEY_PATTERN_SOURCES`)과 설정된 알려진 키 변수의 값(16자 이상)을 찾는다. 줄바꿈이나 보이지 않는 문자로 끊긴 것도 찾는다(DR-40, DR-42). 그 밖의 형식의 키, 보이는 문자로 끊긴 등록되지 않은 키, 숫자 문자 참조(예: `&#8203;`)로 끊긴 등록 키는 찾지 못한다.
 - `--vars-file`로 읽은 값은 CLI 프로세스의 환경에 들어간다. 자식 프로세스에는 `CHILD_ENV_ALLOWLIST`만 전달되므로 키는 넘어가지 않는다. 허용 목록의 변수라도 값에 등록된 가릴 값이 들어 있으면 넘기지 않는다(T-1, `envValueFreeOfSecrets`).
 
 실제 API 미검증(1b 제공자 연결 상태):
@@ -375,7 +375,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 - 가림은 출력 끝의 여유 구간(4096바이트) 안에서 잘린 가릴 값의 변형까지 다룬다. 그보다 긴 변형이 경계에서 잘리면 일부가 가려지지 않을 수 있다.
 - 보호 경로는 파일 도구의 쓰기만 막는다. 정책이 허용한 명령(`run_command`)과 명령형 검증기는 보호 경로의 파일도 바꿀 수 있다.
 - 명령이 바꾼 파일은 `file_changed`와 스냅샷에 남지 않으므로 되돌리기 대상이 아니다.
-- 실패 근거에 실행 시간이나 임시 경로처럼 매번 바뀌는 내용이 있으면 서명이 달라져 같은 실패로 판정되지 않는다. 그때는 `maxRepairAttempts`와 예산 한도만 반복을 멈춘다.
+- 실패 근거의 단위가 붙은 시간, 시간·경과 키의 값, 날짜·시각, 8자리 이상의 16진수는 서명 전에 `#`로 바꾼다(V-1, 12절). 그 밖에 매번 바뀌는 내용(예: 그런 꼴이 아닌 임시 경로)이 있으면 서명이 달라져 같은 실패로 판정되지 않는다. 그때는 `maxRepairAttempts`와 예산 한도만 반복을 멈춘다.
 - 경로에 등록된 가릴 값이 든 파일은 기록에 토큰으로 남아 스냅샷과 맞출 수 없다. 되돌리기에서 `missing_snapshot`으로 건너뛴다.
 - 같은 실행을 두 번 되돌리면 두 번째에는 이미 원래대로인 파일이 `already_reverted`로 건너뛰어지고, `partial`로 세지 않는다(N-22). 실행 뒤 다시 바뀐 파일만 `changed_since_run`이다.
 - 실행 중 다른 프로세스가 같은 파일을 바꾸면 스냅샷(그 실행이 처음 쓰기 직전에 읽은 원문)과 실제 실행 전 상태가 다를 수 있다.
@@ -384,7 +384,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 
 - 파일 위치 확인과 파일 읽기 사이의 링크 바꿔치기(확인과 사용 사이의 경쟁)는 U-189부터 읽기가 연 파일과 길 위의 폴더를 다시 보아 알아채고 `io_error`로 거부한다. 다 닫지는 못한다(아래 "경로 확인과 사용 사이의 폴더 바꿔치기").
 - 작업 공간 밖의 하드 링크가 작업 공간 안 파일과 같은 내용을 가리키면 밖으로 판정된다. 파일 도구는 이름을 새 파일로 교체하므로 그 링크를 바꾸지 못하지만, 허용된 명령은 제자리에서 고칠 수 있다.
-- 키 모양 검사는 Anthropic 키 형식(`sk-ant-`)과 현재 키(16자 이상)뿐이다. 다른 서비스 토큰과 키의 인코딩 변형은 잡지 않는다.
+- 키 모양 검사는 알려진 제공자의 키 형식(Anthropic·OpenAI, `API_KEY_PATTERN_SOURCES`)과 설정된 알려진 키 변수의 값(16자 이상)뿐이다. 다른 서비스 토큰과 키의 인코딩 변형은 잡지 않는다.
 - env 파일이 새로 설정한 8자 이상 값은 모두 가릴 값으로 등록하므로 `postgres` 같은 흔한 값도 가려질 수 있다(S-4의 부작용).
 - 작업 디렉터리가 UNC 경로이면 모든 상대 경로가 거부된다. POSIX에서는 `/dev/` 아래만 장치 경로로 본다.
 
@@ -510,16 +510,16 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 1. **원문 검사.** 두 파일의 원문(`JSON.parse` 전)에 키 모양 값이나 현재 키가 있으면 거부한다. 이 경우 메시지에 위치를 적지 않는다. 중복 필드처럼 파싱하면 사라지는 값도 잡는다. JSON 문자열의 `\uXXXX` 같은 이스케이프를 푼 원문에도 같은 검사를 한다(T-14).
 2. **파싱 뒤 검사.** 반복 순회로 다음을 찾는다.
    - 어느 깊이든 키 필드 이름. NFKC 정규화 뒤 소문자로 바꾸고 영숫자만 남긴 이름이 `KEY_FIELD_NAMES`(`apikey`, `key`, `secret`, `token`, `password` 등)에 있거나 `apikey`를 포함하면 키 필드다. 예: `apiKey`, `api_key`, `x-api-key`, `ANTHROPIC_API_KEY`, 전각 `ａｐｉＫｅｙ`.
-   - Anthropic 키 모양의 값(`ANTHROPIC_KEY_PATTERN_SOURCE`)
-   - 현재 `ANTHROPIC_API_KEY` 값과 같은 문자열(16자 이상일 때)
+   - 알려진 키 모양의 값(`API_KEY_PATTERN_SOURCES`: Anthropic·OpenAI)
+   - 설정된 알려진 키 변수(`API_KEY_ENVS`)의 값과 같은 문자열(16자 이상일 때)
 3. **위치 문자열.** task·설정 스키마의 필드 이름, 키 필드 이름과 정확히 같은 이름(영문자·`_`·`-`만, 예: `apiKey`, `api_key`, `token`), `ANTHROPIC_API_KEY`만 그대로 적고, 나머지는 `<field>`로 적는다(예: `<field>.<field>`). `apikeyAbc123`처럼 키 필드 이름에 다른 문자가 붙은 이름도 `<field>`다(T-14).
 4. **깊이 상한.** 컨테이너가 64단계(`MAX_KEY_SCAN_DEPTH`)보다 깊으면 키가 아니라 형식 오류다. task 파일은 `invalid_task`, 설정 파일은 `invalid_config`다.
 5. **`--goal`(S-8).** 간편 형식의 `--goal`에 키 모양 값이나 현재 키가 있으면 파일을 읽기 전에 `key_in_file`로 거부한다. goal은 모델에 전송되고 기록에 남기 때문이다(가린 뒤).
 6. **끊긴 키(DR-40 (a), 검토 R-25 M-1).**
    - 등록된 키 값(알려진 모든 키 변수의 값, 16자 이상)은 원문에서도, 키를 끊을 수 있는 문자를 뺀 글에서도 찾는다.
-   - 뺄 문자(`KEY_SPLITTER_SOURCE`): 공백류(줄바꿈, 탭, no-break space), 제어 문자, 유니코드 서식 문자(`\p{Cf}`: 영폭 공백, word joiner, soft hyphen, BOM).
+   - 뺄 문자(`KEY_SEPARATOR_PATTERN_SOURCE`): 공백류(줄바꿈, 탭, no-break space), 제어 문자, 유니코드 서식 문자(`\p{Cf}`: 영폭 공백, word joiner, soft hyphen, BOM).
    - 그래서 그런 문자 하나로 끊긴 등록 키도 `key_in_file`이다.
-   - 거부용 모양을 그 글에도 적용하는 것(등록되지 않은 끊긴 키)은 계약의 공용 함수와 선형 모양이 오면 연결한다.
+   - 거부용 모양은 제어·서식 문자와 줄·문단 구분 문자(U+2028, U+2029)를 뺀 글에도 적용한다(`holdsRefusedKeyShape`, DR-42 (b)). 그래서 그런 문자로 끊긴 등록되지 않은 키 모양도 `key_in_file`이다. 보이는 공백이나 다른 보이는 문자로 끊긴 것은 모양으로는 잡지 않는다.
    - 출력 가림(`hideKeys`)
      - 등록 값은 같은 문자를 뺀 글에서 찾는다.
      - 모양은 제어·서식 문자만 뺀 글에서 찾는다. 보이는 공백을 빼면 키가 앞 낱말에 붙어 모양의 단어 시작을 잃기 때문이다.
@@ -532,7 +532,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 
 ### 처리 순서
 
-1. 인자. 명령줄 경로가 로컬 경로인지 확인한다(S-5).
+1. 인자. 명령줄 경로가 로컬 경로인지 확인한다(S-5). 간편 형식은 작업 공간을 명령줄로 주므로 여기서 설치 위치와 겹치는지도 본다(U-3, 검토 R-6 낮음 2).
 2. `--vars-file`. 읽기 → BOM 거부 → 적재 → 새로 설정된 값을 고른다(S-4). `--env-file`과 `--env-file-if-exists`는 1단계에서 거부한다(T-15, V-3).
 3. 현재 키, `CODARYN_CONFIG` 경로 확인(S-5), `--goal` 키 검사(S-8).
 4. 설정·task 파일. 읽기 → 원문 키 검사 → 파싱 → 파싱 뒤 키 검사와 깊이 상한(S-6).
@@ -571,7 +571,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 
 | 회차 결과 | 결과 |
 | --- | --- |
-| 모두 `pass` | `done`/`verified` |
+| 모두 `pass` | `done`/`verified`. 작업 종류가 사람 검토로 끝나면(`completion: "human_review"`) `needs-input`/`awaiting_review` |
 | `fail` 없이 `inconclusive`가 있음 | `needs-input`/`verifier_inconclusive`. 재수정하지 않는다 |
 | `fail`과 `inconclusive`가 함께 있음 | `failed`/`verifier_failed`. 재수정으로 통과할 수 없으므로 재수정하지 않는다 |
 | `fail`만 있음, 재수정 횟수를 다 씀(`maxRepairAttempts`가 0이면 바로 여기) | `failed`/`verifier_failed` |
@@ -579,7 +579,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 | `fail`만 있음, 그 밖 | 재수정 |
 
 - 판정 순서는 위에서 아래다. 재수정 횟수 소진이 같은 실패 반복보다 먼저다.
-- 실패 서명은 실패한 검증기 id와 가림 근거 전체의 SHA-256이다(task 순서). 직전 회차와 서명이 같으면 연속 횟수가 늘고, 다르면 1부터 다시 센다. `maxSameFailures`가 2면 같은 실패를 한 번만 재수정하고, 1이면 어떤 실패도 재수정하지 않는다.
+- 실패 서명은 실패한 검증기마다 id, 결과(`outcome`), 매번 바뀌는 값을 `#`로 바꾼 가림 근거의 SHA-256이다(task 순서, `failureSignature`, V-1). 바꾸는 값은 단위가 붙은 시간, 시간·경과 키의 값, 날짜·시각, 8자리 이상의 16진수다. 줄·열 번호, 개수, 시험 이름, 실제값·기대값은 그대로 두므로 다른 단언이나 다른 값으로 바뀐 실패는 다른 실패다. 직전 회차와 서명이 같으면 연속 횟수가 늘고, 다르면 1부터 다시 센다. `maxSameFailures`가 2면 같은 실패를 한 번만 재수정하고, 1이면 어떤 실패도 재수정하지 않는다.
 - 재수정은 이렇게 진행한다: 다음 모델 호출이 예산 한도 안에서 가능한지 먼저 확인한다(불가능하면 그 한도로 `budget-exhausted`, 재수정은 세지 않는다) → 재수정 메시지를 만들어 가린다 → 기록에 `repair_started { attempt, failedVerifiers, feedbackTruncated }` → 상태 `verifying → running` → 대화에 모델의 직전 답과 재수정 메시지(user)를 이어 붙이고 모델을 다시 부른다.
 - 기존 한도(턴, 도구 호출, 토큰, 시간)는 재수정을 포함한 실행 전체에 적용한다. 도구 호출 식별자 중복 방지도 실행 전체에 걸친다.
 - 재수정 메시지는 고정 머리말, `Repair attempt N of M.`, 그리고 실패한 검증기마다 `Verifier "<id>" outcome: fail`과 `Evidence:` 아래의 근거다. 통과한 검증기는 넣지 않는다. 메시지 전체를 한 번 더 가린 뒤 보낸다. 가리기에 실패하면 보내지도 기록하지도 않고 `failed`/`model_error`다.
@@ -610,7 +610,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - 허용 목록이므로 쓸 수 없는 항목은 아무것도 덮지 않는다(fail closed).
 - **생략과 빈 목록:** 생략하면 제한이 없다. 빈 목록 `[]`이면 파일 도구는 아무것도 쓰지 못한다.
 - **둘 수 있는 곳:** task 파일, 설정 파일, 프로필, 설정 파일의 작업 종류 정의. 넷 모두 `policy` 안이다.
-- **좁히기만 한다.** 목록을 둔 원천마다 목록 하나가 된다(`ResolvedTaskSpec.writablePathSets`, `WRITABLE_PATH_SOURCES` 순서: config, profile, definition, task). 쓰기는 모든 목록이 덮어야 한다.
+- **좁히기만 한다.** 목록을 둔 원천마다 목록 하나가 된다(`ResolvedTaskSpec.writablePathSets`, `WRITABLE_PATH_SOURCES` 순서: config, profile, definition, task, plan). 쓰기는 모든 목록이 덮어야 한다.
   - 목록은 하나로 합치지 않는다. `mergeWorkflowPolicy`도 합치지 않는다. 링크를 풀면 글자로 만든 교집합이 원래 목록보다 넓어질 수 있기 때문이다.
   - 설정 파일 자신의 목록과 프로필의 목록은 task 파일로 실행할 때도 걸린다. task 파일이면 그 자신의 정책만 쓰는 다른 필드(18.1.1)와 다르다. task 파일은 설정을 좁힐 수 있지만 넓힐 수 없다.
   - 프로필의 `policy`가 설정의 `policy`를 대신해도, 설정 파일 자신의 목록은 따로 남는다.
@@ -638,7 +638,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 - **형식(R-1):** 보호 경로(13절)와 같은 형식이고 같은 검사(`checkProtectedPaths`)를 쓴다. 잘못된 항목은 `policy.unreadablePaths[i]`처럼 자리만 말한다. 판정도 보호 경로와 같다. 글자를 먼저 보고 그다음 실경로를 보며(U-203), 쓸 수 없는 항목은 모두를 덮는다(fail closed).
 - **둘 수 있는 곳:** task 파일, 설정 파일, 프로필, 설정 파일의 작업 종류 정의. 넷 모두 `policy` 안이다.
 - **더하기만 한다(R-2).**
-  - 실행의 목록(`ResolvedTaskSpec.unreadablePaths`)은 원천마다의 항목을 합친 것이다. 순서는 config, profile, definition, task이고 항목마다 한 번이다(`unreadablePathsOf`, `src/app/input/unreadable.ts`).
+  - 실행의 목록(`ResolvedTaskSpec.unreadablePaths`)은 원천마다의 항목을 합친 것이다. 순서는 config, profile, definition, task이고 항목마다 한 번이다(`unreadablePathsOf`, `src/contracts/query.ts`. 실행의 목록은 `src/app/input/unreadable.ts`의 `runUnreadablePaths`가 만든다).
   - 설정 파일 자신의 항목과 프로필의 항목은 task 파일로 실행할 때도 걸린다. 그래서 task 파일 하나로 설정의 읽기 제외를 뺄 수 없다.
   - 아무 원천에도 없으면 필드가 없고 실행은 전과 같다.
   - `task.policy.unreadablePaths`는 한 원천의 목록이다. 실행이 쓰는 것은 합친 목록이다(검토 R-102 M-1).
@@ -699,7 +699,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 2. `<작업 공간>/.codaryn/runs/<runId>/journal.jsonl`이 없으면 `run_not_found`다. 상태 디렉터리를 새로 만들지 않는다.
 3. 작업 공간 잠금을 자기 id로 잡는다. 실행 중인 작업이 있으면 아무것도 바꾸지 않고 `workspace_locked`다.
 4. `revertRun({ workspaceRoot, runId })`: journal의 `file_changed`에서 경로별로 처음 나온 순서대로 한 번씩 다룬다. 그 경로의 마지막 `newHash`가 현재 파일 해시와 같을 때만 스냅샷으로 원래 바이트를 복원하고(`restored`), 원문이 `null`이면 파일을 지운다(`deleted`). 다르거나 파일이 없으면 건드리지 않고 `changed_since_run`, 스냅샷이 없으면 `missing_snapshot`, 그 파일의 읽기·쓰기 실패는 `io_error`로 건너뛴다. 한 파일의 실패는 나머지를 막지 않는다.
-5. `revertRun`은 아무것도 바꾸기 전에만 `RevertRunError`로 거부한다. 코드가 `run_not_found`면 `run_not_found`, 그 밖(journal을 읽거나 해석할 수 없음)은 `invalid_run_record`다. 오류 문구는 출력에 옮기지 않는다.
+5. `revertRun`은 아무것도 바꾸기 전에만 `RevertRunError`로 거부한다. 코드가 `run_not_found`면 `run_not_found`, `plan_run_missing`(적용 실행의 계획 실행 폴더나 `plan.json`이 없음, R-9c C-1)이면 `plan_run_missing`, 그 밖(journal을 읽거나 해석할 수 없음)은 `invalid_run_record`다(`REVERT_ERROR_CODES`). 오류 문구는 출력에 옮기지 않는다.
 6. 잠금을 놓고 `RevertOutput`을 출력한다. 건너뛴 파일이 없으면 `complete`(종료 0), 있으면 `partial`(종료 3)이다.
 
 - 출력의 `path`는 journal에 기록된 경로(가림본)다. 스냅샷의 원문 경로나 내용은 출력하지 않는다.
@@ -728,7 +728,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 ### 연결 상태 (연결 완료)
 
 - 엔진의 재수정 반복과 CLI의 새 한도·보호 경로 전달은 연결되어 있다.
-- 실행 조립(`src/app/assembly.ts`의 `assembleRun`. 이행 C-4 전에는 `src/cli/assemble.ts`)은 실행마다 `createChangeRecorder({ workspaceRoot, runId })`를 만들어 `createToolRunner`의 `changeRecorder`로 넘긴다. 따라서 `write_file`은 쓰기 전에 원문을 스냅샷으로 남긴다.
+- 실행 조립(`src/app/assembly.ts`의 `assembleRun`. 이행 C-4 전에는 `src/cli/assemble.ts`)은 실행마다 `createRunRecorders({ workspaceRoot, runId, clock, … })`로 기록기들을 만들고, 그 `changeRecorder`를 `createToolRunner`에 넘긴다. 따라서 `write_file`은 쓰기 전에 원문을 스냅샷으로 남긴다.
 - `src/cli/main.ts`는 `revert` 명령에 `createRevertCommand(revertRun)`을 넘긴다. 이 함수는 journal 확인, 잠금, `revertRun` 호출, 잠금 해제를 한다. 이행 C-9a(U-314)부터 이 함수와 `revert`의 규칙(`startRevert`: S-5, 작업 공간, DR-25의 동의 통로; `revertOnce`; `revertOutput`)은 앱의 `src/app/revert-command.ts`에 있다. CLI(`src/cli/revert.ts`)에는 인자 해석, DR-25의 터미널 질문(동의하면 한 번 더 부름), 계획 실행의 안내(`appliedPlanHint`), 출력이 남는다.
 - 유닛 검증(`tests/unit/cli/sc-wire.test.ts`)에서 실제 저장소로 실행하고 되돌려 다음을 확인했다.
   - 원래 바이트가 복원된다.

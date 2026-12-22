@@ -55,10 +55,10 @@
 
 | 항목 | (a) Windows 11 x64만 | (b) (a) + macOS arm64 + Linux x64 | (c) 기록에 나오는 그 밖: Windows arm64 |
 | --- | --- | --- | --- |
-| 기록 | [결정] DR-20 "Windows 11 64비트(x64) 먼저"(`docs/design/standalone-gui.md:1011`, `docs/decisions.md:392`) | [권고] "2차는 macOS(arm64)와 Linux(x64)이고, CLI 통합 시험을 그 OS에서 통과한 뒤에 한다"(`docs/design/standalone-gui.md:1012`, `docs/manual-checks.md:1755`) | [미정](`docs/design/standalone-gui.md:1012`, `docs/manual-checks.md:2837`). Windows 10 등 다른 OS는 [기록 없음] |
+| 기록 | [결정] DR-20 "Windows 11 64비트(x64) 먼저"(`docs/design/standalone-gui.md:1011`, `docs/decisions.md:392`) | [권고] "2차는 macOS(arm64)와 Linux(x64)이고, CLI 통합 시험을 그 OS에서 통과한 뒤에 한다"(`docs/design/standalone-gui.md:1012`, `docs/manual-checks.md:1755`) | [미정] (`docs/design/standalone-gui.md:1012`, `docs/manual-checks.md:2837`). Windows 10 등 다른 OS는 [기록 없음] |
 | 약속하게 되는 것 | 이 OS에서의 동작과, 넣기로 한 파일시스템에서의 조건부 내구성. 폴더 이름 연결의 영속은 1.2대로 약속할 근거가 없다 | (a)에 더해 두 OS에서 같은 공개 동작. OS마다 확인할 차이(경로·대소문자, 설정 위치, 프로세스 트리 종료, 접근성, 환경 변수, 단일 인스턴스, 하드 링크 없는 볼륨)를 다룬다(`docs/design/standalone-gui.md:1013`). POSIX 폴더 sync를 보장 조건에 넣을지도 정해야 한다 | (a)와 같은 win32 코드 경로를 arm64에서 약속한다. 아키텍처 차이가 동작에 주는 영향은 [기록 없음] |
 | 지금 코드 | win32 분기: 원문·색인은 파일 sync만 한다(1.1) | POSIX 분기: 파일 sync와 폴더 sync(허용 오류는 넘김), `ps`·`/proc` 분기(1.1) | (a)와 같다 |
-| 지금 검증된 것 | 이 PC(Windows 11, x64; `docs/reviews/2026-11-12-f6-review-policy-security.md:14`)에서 CP-101 보드 unit 4,958건·integration 692건·GUI 781건·Electron 연기 227건(`docs/pm-status.md:112`), 단위 1 합성 I/O 46/46(`:111`). 전원 유실·강제 종료 뒤 보존은 검증하지 않았다(`docs/usage.md:1339`, `docs/privacy.md:252`) | macOS·Linux는 한 번도 실행하지 않았다(`docs/decisions.md:392`, `docs/decision-register.md:385`) | 실행 기록이 없다 |
+| 지금 검증된 것 | 이 PC(Windows 11, `docs/reviews/2026-11-12-f6-review-policy-security.md:14`; x64는 1.2의 [확인] 조건)에서 CP-101 보드 unit 4,958건·integration 692건·GUI 781건·Electron 연기 227건(`docs/pm-status.md:112`), 단위 1 합성 I/O 46/46(`:111`). 전원 유실·강제 종료 뒤 보존은 검증하지 않았다(`docs/usage.md:1339`, `docs/privacy.md:252`) | macOS·Linux는 한 번도 실행하지 않았다(`docs/decisions.md:392`, `docs/decision-register.md:385`) | 실행 기록이 없다 |
 | 결정 뒤 필요한 검증 | 자동: 합성 I/O로 순서와 단계별 실패. 별도 허가 뒤 전용 볼륨: 프로세스 강제 종료 뒤 다시 열기, 실제 장치(`docs/operations/pending-user-decisions.md:152`) | (a)에 더해 각 OS에서 CLI 통합 시험 통과(`docs/design/standalone-gui.md:1012`)와 그 OS의 실기 시험(`docs/operations/pending-user-decisions.md:152`). 수동 점검: APFS 대소문자(`docs/manual-checks.md:1993`), ext4 대소문자(`:2022`). GUI를 넣으면 그 OS의 GUI 시험·연기 시험 | arm64 Windows 장치에서 (a)의 검증. 계획은 [기록 없음] |
 | 일의 크기 | 설계 보고 어림: 단위 2는 400~700줄, 단위 3은 200~350줄(`docs/operations/pending-user-decisions.md:152`). 범위별로 나눈 어림은 [기록 없음] | 같은 어림. POSIX 실기 환경 마련과 그 시험의 크기는 [기록 없음] | [기록 없음] |
 
@@ -76,10 +76,10 @@
 
 | 대상 | 기록 | 지금 코드·동작 | 지금 검증 | 범위에 넣으면 필요한 것 |
 | --- | --- | --- | --- | --- |
-| NTFS | 이 PC의 볼륨(`docs/reviews/2026-11-12-f6-review-policy-security.md:14`, 소스 주석 `src/store/common.ts:177`). 대소문자 구분 폴더는 지원 조건 밖(`docs/privacy.md:441`) | 하드 링크 있음. 파일 sync, 폴더 sync 안 함(1.1) | 모든 시험이 이 PC에서 돌았다(2절 (a)). [확인] 폴더 fsync는 `EPERM` | 강제 종료·실제 장치 검증(별도 허가) |
+| NTFS | 이 PC의 볼륨(`docs/reviews/2026-11-12-f6-review-policy-security.md:14`, 소스 주석 `src/store/common.ts:177`). 대소문자 구분 폴더에서는 대소문자만 다른 이름도 함께 제외될 수 있다(`docs/privacy.md:441`) | 하드 링크 있음. 파일 sync, 폴더 sync 안 함(1.1) | 모든 시험이 이 PC에서 돌았다(2절 (a)). [확인] 폴더 fsync는 `EPERM` | 강제 종료·실제 장치 검증(별도 허가) |
 | ReFS | [기록 없음] | [기록 없음] | 없음 | 전부 새로 확인 |
 | FAT32·exFAT | 하드 링크가 없다. 이동과 그 되돌리기는 사람의 동의가 있어야 한다(DR-21, `docs/decision-register.md:111`, `docs/usage.md:1341`·18.5절 `:1895`). 잠금은 하드 링크 없이 배타 생성한다(DR-27 (b), `docs/decision-register.md:126`). 실제 볼륨은 확인하지 않았다(`docs/decision-register.md:385`) | 링크 실패 오류 목록에 `EISDIR`가 [assumed]로 들어 있다(`src/store/common.ts:174–180`). 내구성 동작은 [기록 없음] | 하드 링크 실패를 같은 프로세스 안에서 흉내 내기만 했다(`docs/reviews/2026-11-12-r9b-rereview-plan-store-and-revert.md:20`·`:113`) | 실제 볼륨에서 링크 오류 코드·동의 흐름·파일 sync 동작 확인 |
-| 드라이브 문자로 매핑한 네트워크 드라이브 | 수동 점검 M-4.5의 참고 항목이며 "설계에 정한 동작이 없다"(`docs/manual-checks.md:1670–1676`) | UNC가 아니어서 S-5 거부 목록에 없다(`src/app/input/security/paths.ts:17–21`, 코드 읽기). 내구성 동작은 [기록 없음] | 없음(환경 없음, `docs/manual-checks.md:1676`) | 동작 설계부터 [기록 없음] |
+| 드라이브 문자로 매핑한 네트워크 드라이브 | 수동 점검 M-4.5의 참고 항목이며 "설계에 정한 동작이 없다"(`docs/manual-checks.md:1670–1676`) | UNC가 아니어서 S-5 거부 목록에 없다(`src/app/input/security/paths.ts:17–21`, 코드 읽기). 실경로 풀이 뒤의 꼴은 [기록 없음]. 내구성 동작은 [기록 없음] | 없음(환경 없음, `docs/manual-checks.md:1676`) | 동작 설계부터 [기록 없음] |
 | OneDrive 자리표시 파일이 있는 폴더 | M-4.5 참고 항목(`docs/manual-checks.md:1670–1673`) | 정한 동작 없음. 내구성은 [기록 없음] | 없음 | 동작 설계부터 [기록 없음] |
 | UNC·장치 경로 | 작업 공간으로 쓸 수 없다(S-5, `docs/decisions.md:143`, `docs/usage.md:488`, `docs/design/standalone-gui.md:136`) | 파일 접근 전에 거부한다 | 기존 시험 | 이미 정해져 범위 밖이다 |
 | `subst` 드라이브 | 검토의 "확인하지 않은 경로 계열"에만 나온다(`docs/reviews/2026-11-12-m-review-integrity-candidate.md:208`) | [기록 없음] | 없음 | [기록 없음] |

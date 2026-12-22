@@ -1,6 +1,6 @@
 # 사용자 결정 대기 항목
 
-- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목). 뒤에 더한 15·16번의 줄은 main `8c1b26c5a1bd61d85d028be50e94d078213cd21e` 기준이다.
+- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목). 뒤에 더한 15·16번의 줄은 main `8c1b26c5a1bd61d85d028be50e94d078213cd21e` 기준이다. 17~21번과 항목마다 더한 "이 결정에 따라 함께 바뀌는 문서 줄"은 main `98ec25a9465282668561159159045af947be00c4` 기준이다.
 - **결정은 사용자가 한다. 이 문서는 흩어진 기록을 한곳에 정리했을 뿐 결정을 대신하지 않는다.**
 - 항목마다 선택지(가·나…) 가운데 하나를 고르거나 "보류"(지금 상태로 두고 나중에 다시 본다)를 고르면 된다.
 - 권고는 기록(PM 결정, 검토 보고, 설계 문서)에 있는 것만 옮겼다. 기록에 없으면 "권고 없음"이라 적었고, 이 문서가 새로 권고하지 않는다.
@@ -35,6 +35,7 @@
 - **정할 것:** 고정된 사람용 문구를 바꿀지, 바꾼다면 카탈로그 문구만 바꿀지 새 hint 줄을 더할지.
 - **왜 사용자 결정인가:** 시험이 고정한 사람용 출력이 바뀐다. PM 결정 IR21-D1로 사용자 결정 대기다(`docs/pm-status.md:164`, CP-93).
 - **근거:** 검토 보고 `00a0181a…681d1ce`(Git 밖, `.worktrees/codex-verify/.codaryn/session-comms/ir21-error-hints-review-codex2-01/report.md`). 사람용 오류 출력은 카탈로그의 `what`·`fix`와 hint 줄로 이루어지고 JSON `message`는 보이지 않는다(`src/cli/human/output-errors.ts:116–130`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:595`·`:602`(영어 `To fix` 예), `:772`(한국어 `고치는 법` 예), `:1602`(apply 간편 형식 오류의 `To fix` 예). 모두 지금 `error.invalid_config.fix` 글을 인용한다.
 - **문구 후보:** 나·다의 영·한 후보와 출력 예는 [문구 후보 1번](pending-user-decisions-wording.md#item-1)에 있다(후보일 뿐이다).
 
 **지금 문장**
@@ -105,6 +106,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 그 드문 경우까지 맞도록 안내 문구를 바꿀지.
 - **왜 사용자 결정인가:** "IR19-4의 안내 문구를 바꾸는 대안은 고정 사람 출력이라 사용자 결정 목록에 둔다"(`docs/pm-status.md:101`, CP-100).
 - **근거:** `docs/pm-status.md:99, 101`. 원 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir19-residue-review-codex3-01/report.md`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:396`("`config_write_failed`(종료 2, 파일은 그대로)"), `:1464`(오류 코드 표의 "파일은 그대로다").
 - **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 3번](pending-user-decisions-wording.md#item-3)에 있다(후보일 뿐이다).
 
 **지금 문장**
@@ -138,6 +140,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
   3. 단위 3(문서·플랫폼 표)에서 사용 안내·민감정보 처리 문서의 보장 문구를 고칠지.
 - **왜 사용자 결정인가:** 지원 OS는 제품 범위다("사용자가 제품 방향과 범위를 정한다", `AGENTS.md:11`). 단위 2는 기록 형식과 공개 동작을 바꾼다.
 - **근거:** `docs/pm-status.md:89–95`. 설계 보고와 그 질문(Git 밖, `.worktrees/claude-general/.codaryn/session-comms/durability-design-codex1-01/`), 기록별 sync 표(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir18-durability-review-codex4-01/report.md`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:13`("검증은 Windows에서 했고 다른 OS는 확인하지 않았다"), `docs/privacy.md:252`의 보장 문구("저장 성공을 보고한 뒤에도 … 보장은 없다. 장애 뒤 보존은 검증하지 않았다").
 - **후보 표:** 지원 OS·파일시스템 범위별로 지금 코드·기록·검증과 결정 뒤 일을 정리한 [O-2 후보 표](pending-user-decisions-o2.md)가 있다(결정이 아니며 새 권고를 하지 않는다).
 
 **설계의 방향 선택지(`docs/pm-status.md:91`, PM이 "나"를 골랐다)**
@@ -165,6 +168,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** doctor를 공용 판정으로 연결할지. 연결한다면 시험판·불명 버전의 새 결과와 새 문구 id를 승인할지, 옛 상수 `REQUIRED_NODE_MAJOR`를 유지할지, GUI 꾸러미의 루트 manifest에 `engines.node`를 넣을지.
 - **왜 사용자 결정인가:** "`doctor`를 공용 판정으로 옮기는 일(시험판·불명의 고정 출력 변화)은 뒤 결정이다"(`docs/pm-status.md:113`). 공개 `DoctorOutput`과 GUI 꾸러미 형식에 닿는다.
 - **근거:** PM 결정 RC-D2 `docs/design/readiness-check.md:108` "`doctor` 공용 판정 연결은 후속 결정이다.", 영향 `:74`, 후속 범위 `:114`.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:641`(doctor 출력 예의 Node.js 판정 줄, 지금 안정판 `ok`).
 - **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 5번](pending-user-decisions-wording.md#item-5)에 있다(후보일 뿐이다).
 
 **지금 doctor 문장**
@@ -297,6 +301,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **PM 결정 IR4-D2(`docs/pm-status.md:142`, CP-95):** 방향은 설계의 선택지 가(자기 프로세스의 OS 생성 시각을 다른 PID와 같은 방법으로 조회해 별도 필드에 기록, 옛 형식 잠금은 PID 생존만으로 판단)이고 구현은 보류한다. 까닭: "실제 거짓 회수가 관측되지 않았고(11-12 측정 차이 −14.6ms), 잠금 형식과 관측 값이 바뀌며, Codex 사용량이 낮기 때문이다." 셋째 까닭에 관해서는, 그 뒤 사용자 지시 D07이 "한도 여유 충분하니 작업자 다 돌려"라고 했다(`docs/pm-status.md:51`, CP-106). 이 변화가 IR4-D2에 주는 영향을 PM이 다시 판단한 기록은 없다.
 - **정할 것:** 보류를 풀고 구현할지(잠금 기록 형식과 관측 값 변경을 받아들일지), 실제 Windows 측정을 승인할지. 기록은 이 항목을 "보류"로 분류했고(`docs/pm-status.md:54`), 사용자 승인을 명시한 것은 실기 측정이다(설계 보고는 실기 측정을 별도 사용자 승인 뒤에만 한다고 적었다).
 - **근거:** 설계 보고 `39d4cc0a…54bca1`와 그 질문(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir4-1-start-time-design-codex3-01/`), 검토(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir4-lock-time-review-codex4-01/report.md`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1135–1136`(잠금 판정 순서). Windows의 시작 시각 원천(PowerShell 조회, `src/store/lock.ts:228–233`)과, 조회에 실패하면 아직 쥔 것으로 보는 처리(`:461`)를 적지 않는다.
 
 **바뀌는 기록 형식과 공개 동작(방향 가, 설계 보고의 요약)**
 
@@ -329,6 +334,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 위 문장을 그대로 둘지 바꿀지.
 - **왜 사용자 결정인가:** 권한 규칙의 뜻이 바뀐다(PM 답, 작업 지시 `user-decision-packet-codex1-01`, CP-108).
 - **근거:** 위 문장들과 `pm-control.json`의 `on_revoke`·`implementation_workers`. 관련 지적으로, 독립 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/d06-docs-drift-review-codex3-01/report.md`)는 위 Codex 규칙이 아니라 관리자를 "(현재 active 위임의 PM)"으로 적은 표현(지금 `AGENTS.md:45, 55, 69`, `docs/personas.md:134`)을 가리켜, 위임이 회수되면 그 표현이 가리키는 주체가 비어 읽힌다고 했고 이 결정과 함께 정리할 일로 적었다.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/README.md:3`("Codex가 최종 기술 판단과 개발 관리를 맡는다(위임 기간에는 임시 PM)"), `:72`("관리자(기본은 Codex, 위임이 active인 동안은 그 위임의 PM)").
 
 **선택지**
 
@@ -369,6 +375,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 이 줄을 그대로 둘지, 검증 전에 끝난 실행에서 뺄지, 검증 수를 넘겨 다른 문구를 쓸지.
 - **왜 사용자 결정인가:** 고정된 사람용 출력이 바뀐다. PM 판단(CP-110): 같은 줄의 선례 T-2는 기존 TODO 시험이 이미 그 동작을 고정해 두어(앞선 결정) PM이 정했다. 15번은 그런 기록이 없고 고정 사람 출력을 더 넓게 바꾸므로 1번(IR21) 선례대로 사용자 결정이다.
 - **근거:** 문구 `src/i18n/en.ts:66` "Checks: none configured", `src/i18n/ko.ts:65` "검증: 지정한 검증 없음". 독립 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/followups-tests-review-codex3-01/report.md`)가 실제 CLI로 재현했다: 검증 하나와 모델 턴 한도 2를 둔 task가 `budget-exhausted/max_model_turns`·종료 4·검증 결과 0으로 끝나며 이 줄을 냈다. 선례로 취소된 실행은 T-2(U-295)로 이 줄을 뺐다(계약 변경 없음, JSON 그대로, `docs/pm-status.md:45`, CP-109). 첫 턴 전에 끝난 실행의 같은 줄은 U-295 때부터 기록에 있었다(`docs/pm-status.md:852`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:2461`(`failed/plan_stale` 예)·`:2490`(`failed/model_error` 예)의 `Checks: none configured` 줄.
 
 **선택지**
 
@@ -389,6 +396,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 아래 두 문구 id의 글을 바꿀지.
 - **왜 사용자 결정인가:** 고정 사람 출력(doctor 출력)이 바뀐다. PM 판단(CP-110): 15번처럼 앞서 그 동작을 고정한 기록이 없고 고정 사람 출력을 더 넓게 바꾸므로 1번(IR21) 선례대로 사용자 결정이다.
 - **근거:** doctor는 `doctor.language.from_${source}`를 고른다(`src/app/doctor.ts:561`). JSON `message`는 "messages use … (from os)"라 "display language"가 없다(:560).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1114`(언어 출처 문구를 `language.source.<출처>`로 적음), `docs/usage.md:1498`(문제 해결 표의 언어 행, doctor의 메시지 언어 항목이 출처를 알려 준다고 적음. 17번과도 닿는다).
 
 **지금 문장**
 

@@ -103,6 +103,36 @@ describe("R-12 L-3: changes keeps the recorded tokens and masks only the text be
     assertNoValue(file.path, [crossing]);
   });
 
+  test("T-3 L-1: a value inside a token's fixed letters CODARYN_SECRET keeps the path; one touching [[ masks it all again", async () => {
+    // Every token shows these letters, so keeping the path shows no new value (docs/cli-contract.md 18.6).
+    const [kept] = await changesOf([`notes-${A}.md`], ["SECRET"]);
+    assert.equal(kept?.path, `notes-${A}.md`);
+    const [again] = await changesOf([`notes-${A}.md`], ["[["]);
+    assert.ok(again !== undefined);
+    assert.equal(again.path.includes(A), false, `a value touching the token's [[ masks the whole path again: ${again.path}`);
+  });
+
+  test("T-3 I-1, DR-42 (a): a key-like value split by a joiner in the visible text is masked; the recorded token stays", async () => {
+    // Synthetic and assembled from pieces (a digit and both cases, 16 letters and digits); not a real key's shape.
+    const keyLike = ["Zq7W", "m3Pk", "9Rt2", "Lx5N"].join("");
+    const [head, tail] = [keyLike.slice(0, 8), keyLike.slice(8)];
+    const [file] = await changesOf([`${A}-${head}͏${tail}.md`], [keyLike]);
+    assert.ok(file !== undefined);
+    assert.equal(file.path.startsWith(`${A}-`), true, file.path);
+    assert.equal(countPrivacyTokens(file.path), 2, file.path);
+    for (const piece of [keyLike, head, tail]) assert.equal(file.path.includes(piece), false, `a piece of the value is shown: ${file.path}`);
+  });
+
+  test("T-3 I-1, DR-40 (a): a long value split by separators in the visible text is masked; the recorded token stays", async () => {
+    // 21 letters, no digit (so not key-like): only the split-form rule finds it, across a zero-width space and a space.
+    const words = "Plain" + "Words" + "Across" + "Lines";
+    const [file] = await changesOf([`${A}-PlainWords​Across Lines.md`], [words]);
+    assert.ok(file !== undefined);
+    assert.equal(file.path.startsWith(`${A}-`), true, file.path);
+    assert.equal(countPrivacyTokens(file.path), 2, file.path);
+    for (const piece of ["PlainWords", "Across", "Lines"]) assert.equal(file.path.includes(piece), false, `a piece of the value is shown: ${file.path}`);
+  });
+
   test("token-like text that is not a well-formed token (a damaged or edited record) is masked, for viewing only", async () => {
     const forged = [
       "notes-[[CODARYN_SECRET:XYZ]].md",

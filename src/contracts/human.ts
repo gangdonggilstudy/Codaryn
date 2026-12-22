@@ -61,8 +61,9 @@ export type MessageLanguage = (typeof MESSAGE_LANGUAGES)[number];
  * N-4: what decides the language. First match wins:
  * 1. `env`: CODARYN_LANG, trimmed and lowercased; only `ko` or `en` counts, anything else is ignored.
  * 2. `config`: the config file's `language`, when a config file was read and is valid.
- * 3. `osLocale`: the display language (`Intl.DateTimeFormat().resolvedOptions().locale` in the
- *    real CLI). A tag whose primary subtag is `ko` gives `ko`.
+ * 3. `osLocale`: the runtime's default locale (`Intl.DateTimeFormat().resolvedOptions().locale` in
+ *    the real CLI, runtimeLocale); on Windows it can follow the regional format rather than the
+ *    display language. A tag whose primary subtag is `ko` gives `ko`.
  * 4. Otherwise `en`.
  */
 export interface MessageLanguageInput {

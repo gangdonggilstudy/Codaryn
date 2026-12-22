@@ -1,11 +1,11 @@
 # 사용자 결정 대기 항목
 
-- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목). 뒤에 더한 15·16번의 줄은 main `8c1b26c5a1bd61d85d028be50e94d078213cd21e` 기준이다.
+- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목). 뒤에 더한 15·16번의 줄은 main `8c1b26c5a1bd61d85d028be50e94d078213cd21e` 기준이다. 17~19번과 항목마다 더한 "이 결정에 따라 함께 바뀌는 문서 줄"은 main `98ec25a9465282668561159159045af947be00c4` 기준이다.
 - **결정은 사용자가 한다. 이 문서는 흩어진 기록을 한곳에 정리했을 뿐 결정을 대신하지 않는다.**
 - 항목마다 선택지(가·나…) 가운데 하나를 고르거나 "보류"(지금 상태로 두고 나중에 다시 본다)를 고르면 된다.
 - 권고는 기록(PM 결정, 검토 보고, 설계 문서)에 있는 것만 옮겼다. 기록에 없으면 "권고 없음"이라 적었고, 이 문서가 새로 권고하지 않는다.
 - 일의 크기는 모두 어림이다([추정]). 저장소의 소스·시험·문서에서 인용한 문장은 그대로 옮겼다.
-- 항목 출처: pm-status CP-106 "배정할 수 없는 것", CP-107 "남은 위험", 작업 지시 `user-decision-packet-codex1-01`의 질문 1. 15·16번은 그 뒤 검토가 찾은 고정 사람 출력의 어긋남이다(작업 지시 `wording-fix-items-codex1-01`).
+- 항목 출처: pm-status CP-106 "배정할 수 없는 것", CP-107 "남은 위험", 작업 지시 `user-decision-packet-codex1-01`의 질문 1. 15·16번은 그 뒤 검토가 찾은 고정 사람 출력의 어긋남이다(작업 지시 `wording-fix-items-codex1-01`). 17~19번은 사용자 문서 정확성 점검(작업 지시 `docs-accuracy-audit-codex1-01`)이 결정 필요로 넘긴 새 항목 N3~N5다. 같은 점검의 N1·N2는 사용자 결정 기록과 어긋나지 않는 문서·코드 정리로 풀려 이 문서에 넣지 않았다(아래 "이 문서에 없는 것").
 - 작업자 보고서처럼 Git 밖에 있는 운영 기록(작업자 worktree의 `.codaryn/` 보고, 관리용 `.codaryn/`의 패킷 등)은 경로와 한두 줄 요약만 적었다. 이 기록은 관리용 PC에만 있고 원격에 백업되지 않아(14번 항목) 독자가 원문과 대조할 수 없다.
 
 ## 요약 표
@@ -28,6 +28,9 @@
 | 14 | `.codaryn/` 백업 | Git 밖 운영 기록을 원격에 올릴지·어디로 | 2 (두기·올리기) | 권고 없음 | 올리면 대상 추리기·비밀 검사·공개 범위 확인 |
 | 15 | 검증 전에 끝난 실행의 검증 줄 | 검증을 둔 task도 검증 전에 끝나면 "Checks: none configured"라고 함 | 3 (유지·줄 뺌·새 문구) | 권고 없음 | 줄 뺌: 2~3파일 10~40줄. 새 문구: 6~9파일 50~120줄 |
 | 16 | doctor의 "display language" | doctor 언어 출처 글이 실제 판단(로캘)과 다름 | 2 (유지·바꿈) | 권고 없음 | 2~3파일 10~20줄 |
+| 17 | 간편 형식 hint | `apply --workspace`의 hint가 plan·review도 한도를 읽는다고 하고, 설정 파일이 없을 때 `config_missing` 안내를 가림 | 3 (유지·글만·글과 코드) | 권고 없음 | 글만: 4~6파일 10~25줄. 글과 코드: 6~8파일 30~80줄 |
+| 18 | 계획 없이 끝난 실행의 안내 | 정책 거부로 계획 없이 끝나도 "모델 요청 실패, doctor·models로 확인" | 3 (유지·조언 글·따로 알림) | 권고 없음 | 조언 글: 5~6파일 10~25줄. 따로 알림: 8~15파일 80~200줄 |
+| 19 | 작업 종류 오류의 고치는 법 | 작업 종류·읽기 제외 경로가 원인이어도 "task 파일이 있는지 확인" | 3 (유지·글·hint가 대신) | 권고 없음 | 글: 3~4파일 10~30줄. hint가 대신: 3~5파일 20~60줄 |
 
 ## 1. IR21-1·IR21-2 — 입력 오류의 사람용 안내
 
@@ -35,6 +38,7 @@
 - **정할 것:** 고정된 사람용 문구를 바꿀지, 바꾼다면 카탈로그 문구만 바꿀지 새 hint 줄을 더할지.
 - **왜 사용자 결정인가:** 시험이 고정한 사람용 출력이 바뀐다. PM 결정 IR21-D1로 사용자 결정 대기다(`docs/pm-status.md:164`, CP-93).
 - **근거:** 검토 보고 `00a0181a…681d1ce`(Git 밖, `.worktrees/codex-verify/.codaryn/session-comms/ir21-error-hints-review-codex2-01/report.md`). 사람용 오류 출력은 카탈로그의 `what`·`fix`와 hint 줄로 이루어지고 JSON `message`는 보이지 않는다(`src/cli/human/output-errors.ts:116–130`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:595`·`:602`(영어 `To fix` 예), `:772`(한국어 `고치는 법` 예), `:1602`(apply 간편 형식 오류의 `To fix` 예). 모두 지금 `error.invalid_config.fix` 글을 인용한다.
 - **문구 후보:** 나·다의 영·한 후보와 출력 예는 [문구 후보 1번](pending-user-decisions-wording.md#item-1)에 있다(후보일 뿐이다).
 
 **지금 문장**
@@ -105,6 +109,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 그 드문 경우까지 맞도록 안내 문구를 바꿀지.
 - **왜 사용자 결정인가:** "IR19-4의 안내 문구를 바꾸는 대안은 고정 사람 출력이라 사용자 결정 목록에 둔다"(`docs/pm-status.md:101`, CP-100).
 - **근거:** `docs/pm-status.md:99, 101`. 원 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir19-residue-review-codex3-01/report.md`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:396`("`config_write_failed`(종료 2, 파일은 그대로)"), `:1464`(오류 코드 표의 "파일은 그대로다").
 - **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 3번](pending-user-decisions-wording.md#item-3)에 있다(후보일 뿐이다).
 
 **지금 문장**
@@ -138,6 +143,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
   3. 단위 3(문서·플랫폼 표)에서 사용 안내·민감정보 처리 문서의 보장 문구를 고칠지.
 - **왜 사용자 결정인가:** 지원 OS는 제품 범위다("사용자가 제품 방향과 범위를 정한다", `AGENTS.md:11`). 단위 2는 기록 형식과 공개 동작을 바꾼다.
 - **근거:** `docs/pm-status.md:89–95`. 설계 보고와 그 질문(Git 밖, `.worktrees/claude-general/.codaryn/session-comms/durability-design-codex1-01/`), 기록별 sync 표(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir18-durability-review-codex4-01/report.md`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:13`("검증은 Windows에서 했고 다른 OS는 확인하지 않았다"), `docs/privacy.md:252`의 보장 문구("저장 성공을 보고한 뒤에도 … 보장은 없다. 장애 뒤 보존은 검증하지 않았다").
 - **후보 표:** 지원 OS·파일시스템 범위별로 지금 코드·기록·검증과 결정 뒤 일을 정리한 [O-2 후보 표](pending-user-decisions-o2.md)가 있다(결정이 아니며 새 권고를 하지 않는다).
 
 **설계의 방향 선택지(`docs/pm-status.md:91`, PM이 "나"를 골랐다)**
@@ -157,7 +163,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 **결정 뒤 크기와 검증:** 설계 보고의 어림으로 단위 2는 400~700줄, 단위 3은 200~350줄이다. 자동 시험은 합성 I/O로 순서와 단계별 실패를 확인한다. 프로세스 강제 종료 뒤 다시 열기와 실제 장치 검증은 별도 허가 뒤 전용 볼륨에서 한다. POSIX는 한 번도 실행하지 않았으므로 지원 목록에 넣으면 그 OS의 실기 시험이 필요하다.
 
-참고 사실: `docs/privacy.md:252`의 "파일을 명시적으로 동기화하는 곳은 작업 공간 파일 쓰기뿐이다"는 단위 1이 원문·색인을 sync하게 된 뒤로 맞지 않는다. 이 문장 갱신은 단위 3의 문서 범위와 겹친다.
+참고 사실: 기준판 `1cf85e58`의 `docs/privacy.md:252` "파일을 명시적으로 동기화하는 곳은 작업 공간 파일 쓰기뿐이다"는 단위 1이 원문·색인을 sync하게 된 뒤로 맞지 않았다. 이 문장은 `21588848`에서 원문·색인 sync를 적도록 고쳐졌다(main `98ec25a9`, 위 "이 결정에 따라 함께 바뀌는 문서 줄"). 같은 줄의 보장 문구 갱신은 단위 3의 문서 범위다.
 
 ## 5. doctor를 준비 점검 공용 판정으로 옮기기
 
@@ -165,6 +171,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** doctor를 공용 판정으로 연결할지. 연결한다면 시험판·불명 버전의 새 결과와 새 문구 id를 승인할지, 옛 상수 `REQUIRED_NODE_MAJOR`를 유지할지, GUI 꾸러미의 루트 manifest에 `engines.node`를 넣을지.
 - **왜 사용자 결정인가:** "`doctor`를 공용 판정으로 옮기는 일(시험판·불명의 고정 출력 변화)은 뒤 결정이다"(`docs/pm-status.md:113`). 공개 `DoctorOutput`과 GUI 꾸러미 형식에 닿는다.
 - **근거:** PM 결정 RC-D2 `docs/design/readiness-check.md:108` "`doctor` 공용 판정 연결은 후속 결정이다.", 영향 `:74`, 후속 범위 `:114`.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:641`(doctor 출력 예의 Node.js 판정 줄, 지금 안정판 `ok`. 안정판이라 어느 선택지에서도 그대로).
 - **문구 후보:** 나의 영·한 후보와 출력 예는 [문구 후보 5번](pending-user-decisions-wording.md#item-5)에 있다(후보일 뿐이다).
 
 **지금 doctor 문장**
@@ -297,6 +304,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **PM 결정 IR4-D2(`docs/pm-status.md:142`, CP-95):** 방향은 설계의 선택지 가(자기 프로세스의 OS 생성 시각을 다른 PID와 같은 방법으로 조회해 별도 필드에 기록, 옛 형식 잠금은 PID 생존만으로 판단)이고 구현은 보류한다. 까닭: "실제 거짓 회수가 관측되지 않았고(11-12 측정 차이 −14.6ms), 잠금 형식과 관측 값이 바뀌며, Codex 사용량이 낮기 때문이다." 셋째 까닭에 관해서는, 그 뒤 사용자 지시 D07이 "한도 여유 충분하니 작업자 다 돌려"라고 했다(`docs/pm-status.md:51`, CP-106). 이 변화가 IR4-D2에 주는 영향을 PM이 다시 판단한 기록은 없다.
 - **정할 것:** 보류를 풀고 구현할지(잠금 기록 형식과 관측 값 변경을 받아들일지), 실제 Windows 측정을 승인할지. 기록은 이 항목을 "보류"로 분류했고(`docs/pm-status.md:54`), 사용자 승인을 명시한 것은 실기 측정이다(설계 보고는 실기 측정을 별도 사용자 승인 뒤에만 한다고 적었다).
 - **근거:** 설계 보고 `39d4cc0a…54bca1`와 그 질문(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir4-1-start-time-design-codex3-01/`), 검토(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir4-lock-time-review-codex4-01/report.md`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1135–1136`(잠금 판정 순서). Windows의 시작 시각 원천(PowerShell 조회, `src/store/lock.ts:228–233`)과, 조회에 실패하면 아직 쥔 것으로 보는 처리(`:461`)를 적지 않는다. 나·다에서는 Windows의 새 필드와 옛 형식 잠금의 PID 판정(아래 "바뀌는 기록 형식과 공개 동작")에 따라 `docs/usage.md:1444`(잠금 판정), `:1504`(잠금 파일의 시작 시각 필드), `:1511`(시작 시각이 있는 잠금을 회수하는 행)도 바뀐다[설계 요약으로 추론].
 
 **바뀌는 기록 형식과 공개 동작(방향 가, 설계 보고의 요약)**
 
@@ -329,6 +337,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 위 문장을 그대로 둘지 바꿀지.
 - **왜 사용자 결정인가:** 권한 규칙의 뜻이 바뀐다(PM 답, 작업 지시 `user-decision-packet-codex1-01`, CP-108).
 - **근거:** 위 문장들과 `pm-control.json`의 `on_revoke`·`implementation_workers`. 관련 지적으로, 독립 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/d06-docs-drift-review-codex3-01/report.md`)는 위 Codex 규칙이 아니라 관리자를 "(현재 active 위임의 PM)"으로 적은 표현(지금 `AGENTS.md:45, 55, 69`, `docs/personas.md:134`)을 가리켜, 위임이 회수되면 그 표현이 가리키는 주체가 비어 읽힌다고 했고 이 결정과 함께 정리할 일로 적었다.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/README.md:3`("Codex가 최종 기술 판단과 개발 관리를 맡는다(위임 기간에는 임시 PM)"), `:72`("관리자(기본은 Codex, 위임이 active인 동안은 그 위임의 PM)").
 
 **선택지**
 
@@ -369,6 +378,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 이 줄을 그대로 둘지, 검증 전에 끝난 실행에서 뺄지, 검증 수를 넘겨 다른 문구를 쓸지.
 - **왜 사용자 결정인가:** 고정된 사람용 출력이 바뀐다. PM 판단(CP-110): 같은 줄의 선례 T-2는 기존 TODO 시험이 이미 그 동작을 고정해 두어(앞선 결정) PM이 정했다. 15번은 그런 기록이 없고 고정 사람 출력을 더 넓게 바꾸므로 1번(IR21) 선례대로 사용자 결정이다.
 - **근거:** 문구 `src/i18n/en.ts:66` "Checks: none configured", `src/i18n/ko.ts:65` "검증: 지정한 검증 없음". 독립 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/followups-tests-review-codex3-01/report.md`)가 실제 CLI로 재현했다: 검증 하나와 모델 턴 한도 2를 둔 task가 `budget-exhausted/max_model_turns`·종료 4·검증 결과 0으로 끝나며 이 줄을 냈다. 선례로 취소된 실행은 T-2(U-295)로 이 줄을 뺐다(계약 변경 없음, JSON 그대로, `docs/pm-status.md:45`, CP-109). 첫 턴 전에 끝난 실행의 같은 줄은 U-295 때부터 기록에 있었다(`docs/pm-status.md:852`).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:2461`(`failed/plan_stale` 예)·`:2490`(`failed/model_error` 예)의 `Checks: none configured` 줄.
 
 **선택지**
 
@@ -389,6 +399,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **정할 것:** 아래 두 문구 id의 글을 바꿀지.
 - **왜 사용자 결정인가:** 고정 사람 출력(doctor 출력)이 바뀐다. PM 판단(CP-110): 15번처럼 앞서 그 동작을 고정한 기록이 없고 고정 사람 출력을 더 넓게 바꾸므로 1번(IR21) 선례대로 사용자 결정이다.
 - **근거:** doctor는 `doctor.language.from_${source}`를 고른다(`src/app/doctor.ts:561`). JSON `message`는 "messages use … (from os)"라 "display language"가 없다(:560).
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/cli-contract.md:1114`(언어 출처 문구를 `language.source.<출처>`로 적음. id만 적어 그대로). 문제 해결 표의 언어 행 `docs/usage.md:1498`은 이 결정과 상관없이 그대로이고, 그 줄의 어긋남(설정 `language`를 `run`만 읽음)은 아래 "이 문서에 없는 것"의 N1에 적었다.
 
 **지금 문장**
 
@@ -410,6 +421,83 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 **결정 뒤 크기와 검증:** 나는 영·한 각 두 줄과 새 고정 시험 하나로 2~3파일 10~20줄 [추정]이다. 글자 그대로 고정한 시험은 없다(git grep: `gui/tests/unit/u78-window-language.test.ts:54`는 시험 이름, `tests/support/cli.ts:84`는 주석이다). 사용 안내의 doctor 예(`docs/usage.md:654`)는 출처가 CODARYN_LANG이라 바뀌지 않는다. 검증은 카탈로그 형식 unit과 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
 
+## 17. 간편 형식 hint의 "plan과 review도 한도를 읽는다"
+
+- **요약:** 간편 형식(`--workspace`)이 설정 파일에 필수 한도가 없어 실패하면 hint 줄 `error.hint.quick_form_needs_task`가 붙는다(`src/app/plan-view.ts:183–186`, 사람용 줄 `src/cli/human/output-errors.ts:126–127`). 그 글은 "plan, apply, review의 간편 형식은 한도를 포함한 실행 설정을 설정 파일에서 읽는다"고 하지만, U-17 뒤로 plan·review는 빠진 한도를 읽기 전용 한도로 바꿔 실패하지 않는다(`src/app/input/task.ts:348`). 그래서 이 hint는 실제로 `apply --workspace`에서만 나오고, 나올 때마다 plan·review에 대해 틀린 말을 한다. JSON `message`에도 같은 뜻의 문장이 더해진다(`plan-view.ts:184`). 설정 파일이 아예 없을 때는 먼저 붙은 hint `config_missing`(`src/app/prepare.ts:608`)을 이 hint가 덮어쓴다. 그러면 "There is no config file yet …" hint 줄(`src/i18n/en.ts:32`)이 사라지고, 필드 줄을 "값이 없음"으로 바꾸는 U-190 보정(`src/cli/error-text.ts:17–20`)도 빠져 그 줄이 "has an invalid value"라고 한다[코드로 판단, 이 경우를 고정한 시험 없음]. 고치는 법 줄의 "codaryn init" 안내(`en.ts:561`)는 남는다.
+- **정할 것:** 이 hint의 글(과 JSON `message`)을 지금 동작에 맞게 바꿀지, 설정 파일이 없을 때 `config_missing` 안내를 지킬지.
+- **왜 사용자 결정인가:** 고정 사람 출력(hint 줄)이 바뀐다. 사용 안내는 이미 지금 출력을 그대로 인용하고 어긋남도 적었으므로(`docs/usage.md:1608`) 문서만 고쳐서는 풀리지 않는다. 같은 종류의 1번(IR21)도 사용자 결정 대기다.
+- **근거:** 문구 `src/i18n/en.ts:17–18`, `src/i18n/ko.ts:16–17`. 계약 hint 표 `docs/cli-contract.md:307`도 같은 말을 한다. 문서 정확성 점검(보고 `41b5f978…`, Git 밖, `.worktrees/claude-general/.codaryn/session-comms/docs-accuracy-audit-codex1-01/report.md`)이 N3으로 찾았다.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:1604`(영어 hint 예)·`:1608`(어긋남 설명)·`:1609`(한국어), `docs/cli-contract.md:307`(hint 표).
+
+**지금 문장**
+
+| 문구 id | 영어 (`src/i18n/en.ts:18`) | 한국어 (`src/i18n/ko.ts:17`) |
+| --- | --- | --- |
+| `error.hint.quick_form_needs_task` | "The quick form (--workspace) of plan, apply and review reads the run settings, limits included, from the config file. Give the plan run's task with --task instead: it brings its own settings and secrets." | "plan, apply, review의 간편 형식(--workspace)은 한도를 포함한 실행 설정을 설정 파일에서 읽습니다. 대신 계획 실행의 task를 --task로 주세요. …" |
+
+**선택지**
+
+- 가. 유지. 남는 문제: 이 hint가 나올 때마다 plan·review도 한도를 읽는다고 말하고, 설정 파일이 없을 때는 `config_missing` hint 줄과 필드 줄 보정이 가려진다.
+- 나. hint 글만 지금 동작(apply만)에 맞게 바꾼다(같은 id). 비용: 영·한 각 한 줄과 위 문서 줄, 같은 뜻을 적은 코드 주석(`src/app/plan-view.ts:176–178`, `src/contracts/engine-errors.ts:246–248`). JSON `message`의 같은 뜻 문장(`plan-view.ts:184`)은 코드를 함께 고치지 않으면 남는다.
+- 다. 나에 더해 코드도 고친다: JSON `message`를 맞추고, 설정 파일이 없을 때는 `config_missing` hint를 지킨다. 비용: 그 경우의 JSON `hint` 값이 바뀌고(`quick_form_needs_task` → `config_missing`), `hint`는 값이 하나라 그 경우에는 `--task` 안내가 빠지며, 새 시험이 필요하다.
+
+**기록의 권고:** 권고 없음. 사용 안내가 어긋남을 적었을 뿐이다(`docs/usage.md:1608`).
+
+**결정 뒤 크기와 검증:** 나는 카탈로그 두 줄과 문서·주석으로 4~6파일 10~25줄 [추정]이다. 다는 `src/app/plan-view.ts`와 시험을 더해 6~8파일 30~80줄 [추정]이다. 지금 글을 글자 그대로 고정한 시험은 없다(`tests/unit/i18n/catalog.test.ts:370–374`는 `--workspace`·`--task`만, `tests/unit/cli/g-r12.test.ts:53–60`과 `tests/unit/cli/g-r11.test.ts:207–219`는 "quick form"·"--task"와 hint 값만 본다). 검증은 카탈로그 형식 unit, 관련 unit, 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
+
+## 18. 계획 없이 끝난 계획 실행의 `model_error` 안내
+
+- **요약:** 계획을 만드는 실행이 계획 없이 끝나면 엔진은 `failed/model_error`(진행 줄의 종류는 `malformed_response`)로 끝낸다(`src/engine/index.ts:185–192`, `src/engine/pure.ts:55`). 정책이 계획 파일 쓰기를 거부해 끝난 경우(예: 계획 파일이 `writablePaths` 밖)도 같다. 그러면 머리 줄은 "the model request failed", 끝 줄 조언은 `advice.model_error` "Check with codaryn doctor and codaryn models, then try again later."(`src/cli/human/output-summary.ts:235`)라 진짜 원인(정책 거부)과 맞지 않는다. 다만 같은 실행의 진행 줄은 `writablePaths` 거부와 허용하는 법을, 끝 요약은 거부 수를 보인다(`docs/usage.md:2488`, `:2492–2493`). 사용 안내와 계약은 이를 알려진 한계로 적었다(`docs/usage.md:2502, 2527`, `docs/cli-contract.md:1403`).
+- **정할 것:** 그대로 둘지, 조언 글을 모든 `model_error`에 맞게 바꿀지, "계획 없음"을 따로 알리는 끝을 둘지.
+- **왜 사용자 결정인가:** 고정 사람 출력이 바뀌고, 따로 알리려면 JSON 계약(실행 사유 등)까지 바뀔 수 있다. 문서는 이미 코드와 맞고 한계로 적었으므로 문서만으로는 풀리지 않는다.
+- **근거:** 조언 `src/i18n/en.ts:642`·`src/i18n/ko.ts:641`, 머리 줄 `reason.model_error`(`en.ts:621`·`ko.ts:620`), 진행 줄 `progress.model_error`(`en.ts:158`·`ko.ts:157`). 문서 정확성 점검(위 17번과 같은 보고)이 N4로 찾았다.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:2497`(조언 줄 예)·`:2502`(어긋남 설명)·`:2527`·`:1367`(한계), `docs/cli-contract.md:1403`(아직 없는 것). 조언 글을 바꾸면 `docs/usage.md:802`(같은 조언을 인용)와 `docs/design/ux-design.md:253`(조언 표)도 바뀐다.
+
+**지금 문장**
+
+| 문구 id | 영어 (`src/i18n/en.ts:642`) | 한국어 (`src/i18n/ko.ts:641`) |
+| --- | --- | --- |
+| `advice.model_error` | "Check with codaryn doctor and codaryn models, then try again later." | "codaryn doctor와 codaryn models로 확인하고 잠시 뒤 다시 실행하세요." |
+
+**선택지**
+
+- 가. 유지(알려진 한계로 둔다). 남는 문제: 정책이 계획을 거부해 끝난 실행에도 "doctor와 models로 확인하고 잠시 뒤 다시"라고 하고, 머리 줄·진행 줄도 모델 요청 실패라고 한다(`writablePaths` 거부 줄은 진짜 원인을 보인다).
+- 나. `advice.model_error` 글을 모든 `model_error`에 맞게 바꾼다(같은 id). 비용: 실제 API 실패에도 나오는 글이라 그 경우의 안내가 덜 구체적일 수 있다. 머리 줄·진행 줄은 그대로 맞지 않는다.
+- 다. "계획 없음"을 따로 알린다. 비용: 새 실행 사유나 모델 오류 종류를 두면 JSON 계약·GUI·엔진 시험이 바뀌고, 렌더러에서만 가르려면 요약 문맥의 새 칸과 두 언어 새 문구 id가 필요하다.
+
+**기록의 권고:** 권고 없음. 한계로 적었을 뿐이다(`docs/usage.md:2527`).
+
+**결정 뒤 크기와 검증:** 나는 카탈로그 두 줄과 문서 예닐곱 줄, 5~6파일 10~25줄 [추정]이다. 다는 계약·엔진·렌더러·카탈로그·GUI·시험까지 8~15파일 80~200줄 [추정]이다. 지금 `advice.model_error` 글이나 이 끝 요약을 고정한 시험은 없다. 계획 없이 끝난 실행의 `failed`/`model_error`는 `tests/unit/engine/u180-propose-changes-engine.test.ts:107`, `tests/unit/engine/g-workflow-engine.test.ts:374–378`, `tests/unit/engine/u170-plan-run-mode.test.ts:82`, `tests/unit/engine/u59-plan-summary.test.ts:75`(u59는 사유만), `tests/unit/engine/g-real-combination.test.ts:290`이 고정한다(다에서 바뀔 수 있음). 진행 줄 `progress.model_error`의 글은 `tests/integration/n20-c6a-run-pins.test.ts:238, 245`(영·한 진행 줄)와 `tests/unit/i18n/catalog.test.ts:168`(한국어)이 고정하므로, 다에서 이 id의 글을 바꾸면 이 시험들도 바뀐다. 검증은 관련 unit, 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
+
+## 19. 작업 종류 해석 오류의 `invalid_task` 고치는 법
+
+- **요약:** task 파일을 준 실행에서 작업 종류 해석이 실패하면, 문제 필드가 `profiles`·`workflows` 아래가 아닌 한 `invalid_task`가 되고(`src/app/prepare.ts:643–649`), 고치는 법 줄은 `error.invalid_task.fix`다(`src/cli/human/output-errors.ts:120`). 아래 두 원인도 `invalid_task`다. 그런데 원인이 설정 파일에만 정의된 작업 종류를 `--config` 없이 쓴 경우(필드 줄 없음, `docs/usage.md:2260–2263`)나 `analyze-private`의 빈 `policy.unreadablePaths`(설정 파일·프로필에서도 고칠 수 있음, `src/app/prepare.ts:626–627`, `docs/usage.md:2685–2688`)일 때도 "파일이 있는지·작업 공간 밖인지 확인하라"고 한다. 머리 줄도 "the task file cannot be read or has an invalid value"(`src/i18n/en.ts:558`)다. 원인은 뒤따르는 hint 줄(`error.hint.task_type_not_found` `en.ts:31`, `error.hint.unreadable_paths_required` `en.ts:37–38`)이 바로 말한다.
+- **정할 것:** 그대로 둘지, 고치는 법 글을 원인과 상관없이 맞게 바꿀지, 이 두 원인에서는 hint가 고치는 법 줄을 대신하게 할지.
+- **왜 사용자 결정인가:** 고정 사람 출력이 바뀐다. 18.10 예(`docs/usage.md:2260–2263`)는 integration n10이 실제 CLI 출력과 줄마다 대조하므로(`tests/integration/n10-example-walkthroughs.test.ts:36, 358–363`) 출력과 문서를 함께 바꿔야 하고, 문서만 고칠 수는 없다. 1번(IR21, `invalid_config`의 고치는 법)과 같은 종류다.
+- **근거:** 문구 `src/i18n/en.ts:559`, `src/i18n/ko.ts:558`. 형식 고정 `tests/unit/i18n/catalog.test.ts:481–495`(U-19, 영·한 글의 짜임을 정규식으로 본다). 문서 정확성 점검(위 17번과 같은 보고)이 N5로 찾았다.
+- **이 결정에 따라 함께 바뀌는 문서 줄**(main `98ec25a9`): `docs/usage.md:2261`(18.10, n10 고정), `:2686`(18.12). 다에서는 `:2263`·`:2688`(hint 줄)도.
+
+**지금 문장**
+
+| 문구 id | 영어 (`src/i18n/en.ts:559`) | 한국어 (`src/i18n/ko.ts:558`) |
+| --- | --- | --- |
+| `error.invalid_task.fix` | "Check that the file given with --task exists and is outside the workspace. If a field is named, fix that field. codaryn doctor --task <file> checks it." | "--task에 준 파일이 있는지, 작업 공간 밖에 있는지 확인하세요. 필드를 알려 주었으면 그 필드를 고치세요. …" |
+
+**선택지**
+
+- 가. 유지. 남는 문제: 18.10 경우는 고치는 법 줄이 원인과 맞지 않고, 18.12 경우는 필드 줄은 맞게 나오지만(`docs/usage.md:2685`) 고칠 곳이 설정 파일·프로필일 수도 있다(뒤의 hint 줄이 원인을 바로 말한다).
+- 나. 고치는 법 글을 원인과 상관없이 맞게 바꾼다(같은 id). 비용: 모든 `invalid_task`의 글이 바뀌고, U-19 형식 시험(`catalog.test.ts:488–493`, 부분 일치 정규식)을 글에 따라 다시 써야 할 수 있으며, `docs/usage.md:2261`을 같은 변경에서 바꾸지 않으면 n10이 실패한다.
+- 다. 두 원인(위 두 hint)일 때는 hint가 고치는 법 줄을 대신하게 한다(`run_not_plan`의 `plan_kind_differs`와 같은 꼴, `src/cli/human/output-errors.ts:113–120`). JSON은 그대로다. 비용: 그 경우 고치는 법 줄이 hint 글로 바뀌고 따로 있던 hint 줄(`docs/usage.md:2263, 2688`)이 없어져, 18.10 예(n10 고정)와 18.12 예를 함께 바꾸고 새 시험이 필요하다.
+
+1번과 함께 고를 수도 있다. 1번의 문구 후보 나-A는 이 글(`invalid_task.fix`)의 짜임을 따른다([문구 후보 1번](pending-user-decisions-wording.md#item-1)).
+
+**기록의 권고:** 권고 없음.
+
+**결정 뒤 크기와 검증:** 나는 카탈로그·형식 시험·문서로 3~4파일 10~30줄 [추정]이다. 다는 렌더러·시험·문서로 3~5파일 20~60줄 [추정]이다. 검증은 카탈로그 형식 unit, 관련 unit, integration n10, 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
+
 ## 이 문서에 없는 것
 
 - 기준 뒤 main `56f0fdf3`의 CP-108 낮음 항목 점검이 "결정 필요로 넘길 것"으로 적은 R-33 L1, R-36 L-2, R-12 L-1, 14.1절 10행, R-13 L-2 동작안과, T-3 계약 문장(`docs/cli-contract.md:1344`)이 사용자 결정 대상인지의 PM 판단은 이 문서를 만든 지시의 범위(CP-106·CP-107) 뒤에 생겨 넣지 않았다.
+- 문서 정확성 점검의 N1·N2는 사용자 결정 기록과 어긋나지 않는 정리로 풀려 넣지 않았다(main `98ec25a9`에서 다시 확인).
+  - N1: 설정 `language`는 `run`(과 그 오류 설명, 계획을 수행하는 실행)의 글에만 쓰이고, 다른 명령의 글은 `CODARYN_LANG` → OS 로캘 → en이다(`src/cli/main.ts:192, 207, 243, 398, 435`). 다만 `doctor`의 언어 점검은 설정 `language`를 읽어(`src/app/doctor.ts:553`) `run`이 쓸 언어와 그 출처를 알리고, `doctor` 자신의 글은 language(null)이다(`src/cli/main.ts:207`). 그래서 설정 `language`가 ko이고 OS가 영어이면 doctor는 영어로 쓰면서 "message language ko (from the config file's language)"(`src/i18n/en.ts:540`)를 낸다[코드로 판단, 실행하지 않음]. 사용 안내 `docs/usage.md:767, 1443`은 모든 사람용 글이라 적고, `:1498`(문제 해결 표의 언어 행)은 설정 파일의 `language`로 사람용 글의 언어를 바꾸라고 적는다. 사용자 결정 DR-77은 이미 "다른 CLI 출력의 language(null)"라 적고(`docs/decision-register.md:621`), 모든 사람용 글을 적은 N-4는 PM 결정이다(`docs/work-orders/phase-4-usability.md:7, 14`). PM 판단(CP-112): 문서를 `run`의 언어로 좁히고 N-4 행(`docs/decision-register.md:254`, `docs/work-orders/phase-4-usability.md:14`)에 PM 주석을 다는 것과, doctor 언어 점검이 "run이 쓸 언어를 알린다"(`src/app/doctor.ts:553`)고 문서에 설명하는 것은 PM 범위다. doctor 자신의 글을 바꾸는 것은 고정 사람 출력이라 16번과 같은 종류의 사용자 결정이다. 다른 명령도 설정을 읽게 바꾸려면 DR-77 문장과 어긋나므로 그때 결정 항목이 된다.
+  - N2: 계약은 `--env-file`·`--env-file-if-exists`를 "어느 명령에서든" 같은 안내로 거부한다고 적는다(`docs/cli-contract.md:57`, 코드 주석 `src/app/input/args.ts:85`도 같음). 그런데 `runs`·`cleanup`만 그 검사가 없어 알 수 없는 옵션으로 거부한다(`src/cli/runs.ts:68–69`, `src/cli/cleanup.ts:157`). PM 판단(CP-112): `runs`·`cleanup`에도 env-file 검사를 더해 계약 `:57`("모든 명령")을 지킨다(계약을 좁히지 않는다). 까닭: 두 명령의 hint가 `unknown_option`에서 env-file 안내로 바뀌지만, 그 출력을 고정한 시험이 없다. 코드 단위는 PM이 따로 배정한다.

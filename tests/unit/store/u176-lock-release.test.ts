@@ -38,7 +38,10 @@ const windowsOnly = process.platform === "win32" ? false : "a handle that does n
 /** A real owned handle; null means the parent explicitly releases it. */
 interface HeldFile { readonly closed: Promise<void>; release(): Promise<void> }
 async function holdOpen(t: TestContext, file: string, autoCloseMs: number | null = null, share: "Read" | "None" = "Read"): Promise<HeldFile> {
-  const wait = autoCloseMs === null ? 'if ([Console]::In.ReadLine() -ne "release") { exit 2 }' : 'Start-Sleep -Milliseconds ' + autoCloseMs;
+  // The timed hold is a .NET sleep, not Start-Sleep: PowerShell finds the Start-Sleep command only when it
+  // first runs it, after "held", and that took about 0.4-0.7 s here, so a "300 ms" hold lasted 0.7-0.9 s,
+  // as long as the release's whole retry window (RELEASE_RETRY_DELAYS_MS, 775 ms), and the case flaked.
+  const wait = autoCloseMs === null ? 'if ([Console]::In.ReadLine() -ne "release") { exit 2 }' : '[System.Threading.Thread]::Sleep(' + autoCloseMs + ')';
   const script = '$h = [System.IO.File]::Open($env:U176_FILE, "Open", "Read", "' + share + '"); try { [Console]::Out.WriteLine("held"); ' + wait + ' } finally { $h.Dispose() }';
   const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, U176_FILE: file }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
   let ended = false, released = false, expired = false, output = "", errors = "";

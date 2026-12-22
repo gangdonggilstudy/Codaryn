@@ -40,6 +40,13 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-111, 2026-12-23) — 두 번째 재부팅 복구
+
+- **경과:** 01:05 공유 계정 5시간 한도로 함대가 멈췄고 01:30 PC가 재부팅됐다(02:30 한도 초기화). 세션은 이전 대화로 복원됐고 terminal ID가 모두 바뀌었으며 작업자 Herdr 이름이 다시 사라졌다. 감시기(PID 44052, `99d77534…`)는 `finished.json` 없이 사라졌다(실행 폴더 `watch-99d77534-dead-reboot-20261223/`, 미해결 전송 0).
+- **복구(런북 2단계):** 권한 기준 그대로(`pm-20261128-claude-01`·active·w3:pP·cdr-claude05). PM terminal `term_6633c5fd2c3f04`. 감시기·시험·`config.json`·`accepted.json`·native-dispatch의 terminal 다섯을 바꿨다(기록 `.codaryn/pm-tools/claude-handoff-20261128/d06b-rebind-20261223/`). 자체 시험 65/65. 작업자 이름을 슬롯 이름으로 다시 붙였다(`herdr agent rename`). 감시기 PID 19396(`35360a65…`), `hold_reason` null, 신원 5/5. 알림 줄 `WATCHER_START`·`RESUME`.
+- **진행 중이던 단위:** 넷 모두 STARTED 뒤 READY 전이었다(codex-worker 문서 사실 점검, codex-worker-3 U-213 검토, codex-worker-4 문구 후보 재확인, codex-worker-2 잠금 잡기 검토). 작업자 worktree는 모두 깨끗했고, 원격 백업은 main(`a5b005fe`)과 작업 브랜치 모두 로컬과 같았다(잃은 커밋 없음). 넷에게 재개 알림(입력 상자가 비었을 때만)을 보내 같은 단위를 잇게 했다.
+- **지시 강조:** 사용자가 하위 에이전트 적극 활용을 다시 강조했다(D07). 메모리는 재부팅 뒤 커밋 한도가 50 GB로 줄었다. 무거운 실행은 프로젝트당 한 번에 하나, 시작 전 사용 가능 6 GB 이상, 하위 에이전트의 시험·빌드도 같은 규칙이다. 주간 사용량은 00:4x 기준 78%(12-25 15:00 초기화).
+
 ## 진행 요약 (CP-110, 2026-12-23) — 검토 고리 2·3 병합, u176 흔들림 해소, O-2 후보 표
 
 - **병합(모두 작성자가 아닌 세션의 D06 예외 검토 통과, D08로 바로 병합):** 문서 문구 후속(`f1ecabf7`: 취소 실행 예, 결정·설계 기록의 언어 판단 덧붙임 — CLI는 Node `Intl` 기본 로캘, GUI는 Electron `app.getLocale()`), 검토 후속(`3767adf8`: `docs/cli-contract.md:1346` 예외 문장을 실제 동작대로, `:1029` 언어 판단, 코드 주석, 시험 보강; 검토자의 낮음 셋을 검토자가 반영하고 PM이 차이 확인), u176 흔들림 고침(`010641d4`: PowerShell `Start-Sleep`의 명령 찾기 시간 0.4–0.7 s 때문에 "300 ms" 잡기가 0.7–1.0 s가 되어 release 재시도 창 775 ms를 넘었다. 시험만 `Thread.Sleep`으로 바꿨고 잠금 코드는 그대로, 검토자 재현 고치기 전 10/10 실패·후 10/10 통과), O-2 후보 표(`9ec94023`, [O-2 후보 표](operations/pending-user-decisions-o2.md), 결정 문서 4번에서 링크, 결정이 아니며 새 권고 없음).

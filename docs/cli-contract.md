@@ -1341,7 +1341,9 @@ codaryn changes [--task <task.json> | --workspace <dir> [--profile <name>]] [--c
 
 - 인자: `--workflow`는 받지 않는다(앱 계층 `TaskForm`과 같다, 18.2). `--task`와 `--workspace`가 모두 없으면 현재 폴더를 쓴다(18.14, main `1e54ca9`의 실제 CLI로 확인). CLI의 사용법 줄(`codaryn help changes`)은 아직 `(--task <task.json> | --workspace <dir> [--profile <name>])` 꼴이다.
 - 실행이 바꾼 파일마다 아래를 보인다.
-  - 경로: 실행의 기록에 남은 가린 경로를 지금 가릴 값으로 한 번 더 가린 것(`masking: "current_secrets"`)
+  - 경로: 실행의 기록에 남은 가린 경로. 기록의 올바른 토큰(`[[CODARYN_SECRET:` 뒤 소문자 16진 16자와 `]]`)은 그대로 두고, 토큰 밖의 보이는 글만 지금 가릴 값으로 다시 가린다(`masking: "current_secrets"`, 검토 R-12 L-3).
+    - 지금 가릴 값이 토큰 안에 있거나 토큰을 걸쳐 있으면 경로 전체를 다시 가린다. 이때는 토큰이 겹쳐 보일 수 있다.
+    - 올바른 토큰이 아닌 `CODARYN_SECRET` 조각(손상되거나 고쳐진 기록)은 다른 글처럼 가린다.
   - 실행이 만든 파일인지
   - 상태: `as_run_left`, `changed_since_run`, `missing`, `unknown`
 - DR-29(검토 R-11과 같은 구조)
@@ -1394,7 +1396,6 @@ codaryn changes [--task <task.json> | --workspace <dir> [--profile <name>]] [--c
 
 ### 18.9 아직 없는 것
 
-- 간편 형식 `plan`·`apply`·`review`의 설정 안내(R-11 L-2)는 JSON `message`에만 있다. 사람용 stderr에는 일반 고치는 법만 나온다(검토 R-12 L-2). 안내 문구 id(계약 담당)와 두 언어 글(N-B)이 생기면 stderr에도 붙인다. 재현은 `tests/unit/cli/g-r12.test.ts`에 `todo`로 있다.
 - 영어 고정 글
   - `plan`·`review`의 글 출력과 질문 세 개(`Apply this plan?`, 적용과 되돌리기의 위험한 이동 동의)는 아직 영어 고정 글이다. 문구 id가 생기면 카탈로그로 옮긴다.
 - run 계획의 사람용 글 가운데 CLI가 아직 쓰지 않는 것(U-216·U-238, main `529fcea`의 실제 CLI로 확인):

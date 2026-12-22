@@ -33,6 +33,8 @@ import {
   JOURNAL_FILE_NAME,
   MAX_REPORT_FILE_BYTES,
   PRIVACY_TOKEN_FRAGMENT_PATTERN_SOURCE,
+  PRIVACY_TOKEN_PATTERN_SOURCE,
+  PRIVACY_TOKEN_PREFIX,
   RUNS_DIR_NAME,
   STATE_DIR_NAME,
   changeShownMatches,
@@ -48,6 +50,36 @@ import { appError } from "./errors.js";
 import type { AppCallOutcome, ChangedFileUnavailable, ChangedFileView, ChangesOutput } from "./types.js";
 
 const TOKEN_FRAGMENT = new RegExp(PRIVACY_TOKEN_FRAGMENT_PATTERN_SOURCE, "i");
+/** The text every well-formed token holds between its "[[" and its ":". */
+const TOKEN_FRAGMENT_TEXT = PRIVACY_TOKEN_PREFIX.slice(2, -1);
+
+/**
+ * R-12 L-3: a recorded path is masked text already, from the run's gateway. The gateway made now
+ * does not know the run's tokens, so masking the whole path again masked the `CODARYN_SECRET`
+ * fragment inside each of them (a token inside a token). The path's well-formed tokens are kept as
+ * they are, as a gateway keeps the tokens it issued, and only the text between them is masked now.
+ * That path is used only when masking it once more changes nothing but those fragments: a value
+ * registered now that reaches into a kept token's other characters or across one would change more,
+ * and then the whole path is masked again as before (nested tokens, never a value shown). Text that
+ * only looks like a token (a damaged or edited record) is not kept: it is masked like any other text.
+ */
+function maskRecordedPath(recorded: string, mask: (text: string) => MaskedText | null): MaskedText | null {
+  const kept = recorded.match(new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g")) ?? [];
+  if (kept.length === 0) return mask(recorded);
+  const between = recorded.split(new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE)).map(mask);
+  const fragment = mask(TOKEN_FRAGMENT_TEXT);
+  if (fragment === null || between.some((part) => part === null)) return null;
+  let joined: string = between[0] ?? "";
+  let maskedAgain = joined;
+  kept.forEach((token, at) => {
+    const after = between[at + 1] ?? "";
+    joined += token + after;
+    maskedAgain += `[[${fragment}${token.slice(PRIVACY_TOKEN_PREFIX.length - 1)}${after}`;
+  });
+  // `joined` is masked text: its parts between the tokens came from the gateway, and masking it once
+  // more changes only the kept tokens' fragments.
+  return mask(joined) === maskedAgain ? (joined as MaskedText) : mask(recorded);
+}
 
 /** DR-32 (c): the digest of a masked text's visible parts, as the writing tool computes it. */
 export function partsDigest(masked: string): ContentHash {
@@ -150,7 +182,7 @@ export async function readChanges(
 
   const files: ChangedFileView[] = [];
   for (const change of originals) {
-    const shownPath = mask(change.path);
+    const shownPath = maskRecordedPath(change.path, mask);
     // A path that cannot be masked is not shown, and no partial list is returned in its place.
     if (shownPath === null) return { ok: false, error: appError("internal_error", "the changes could not be masked") };
     const created = change.created;

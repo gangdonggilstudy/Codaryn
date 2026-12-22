@@ -1702,10 +1702,11 @@ node dist/src/cli/main.js doctor --workspace "<그 폴더>"
 - 오래(5초) 쥘 때: 끝에 무엇이 보이는지, 다음 시작이 막히는지, 앱을 다시 띄우면 풀리는지
 
 **여기서 못 한 까닭**
-- CLI는 `tests/integration/n13-lock-release.test.ts`가 확인한다(U-194).
+- CLI는 `tests/integration/n13-lock-release.test.ts`가 확인한다(U-194, U-220).
   - 잠깐 쥐면 `done`이다.
-  - 오래 쥐면 실행 기록은 완전하지만 CLI는 `internal_error`(종료 70)로 끝난다.
-  - 그 잠금은 끝난 CLI의 pid라 죽은 잠금이 되고, 다음 실행이 거둔다.
+  - 오래 쥐면 실행 기록은 완전하고(`result.json`은 `done`), CLI는 실행 자신의 결과로 끝난다(`done`, 종료 0). U-220 전에는 `internal_error`(종료 70)였다. 결과를 쓴 뒤 잠금을 풀고, 끝내 못 풀면 결과와 종료 코드는 그대로 두고 알리기만 한다(`src/app/assembly.ts:199-208`, `src/app/run-life.ts:278-281`).
+  - 사람용 끝 요약에는 다음 명령 안내 바로 앞에 `lock.release_failed` 줄이 나온다. "작업 공간 잠금을 풀지 못했습니다. Codaryn을 모두 닫으면 다음 실행이 정리합니다. 그 전에 실행이 거부되면 codaryn doctor로 확인하세요."
+  - 그 잠금은 끝난 CLI의 pid라 죽은 잠금이 되고(`doctor`: "끝난 프로세스가 남긴 잠금이 있습니다. 다음 실행이 회수합니다"), 다음 실행이 거둔다.
 - GUI는 다르다. 엔진 호스트가 앱이 켜진 동안 살아 있다. 그래서 남은 잠금이 살아 있는 잠금으로 판정되어, 앱을 다시 띄울 때까지 다음 시작이 막힐 것이다(U-176, 코드 기준).
 - 연기 시험은 이것을 강제로만 재현했다(보고 smoke-flake). 실제 백신·색인기가 이렇게 여는지는 이 환경에서 만들 수 없다.
 
@@ -1713,6 +1714,7 @@ node dist/src/cli/main.js doctor --workspace "<그 폴더>"
 - M-3.1의 GUI와 체험 예시(`$gdemo`)를 쓴다.
 - 아래 스크립트를 PowerShell 창 하나에 붙여 둔다. `$ws`는 GUI로 연 작업 공간, `$hold`는 결과가 생긴 뒤 쥘 시간(ms)이다.
 - 이 스크립트는 `lock.json`이 생길 때까지 쉬지 않고 확인하므로, 그동안 CPU 하나를 쓴다.
+- 두 기다림은 `Start-Sleep`이 아니라 `[System.Threading.Thread]::Sleep`이다. PowerShell은 `Start-Sleep`을 처음 부를 때 명령을 찾는데, 이 PC에서 메모리가 빠듯할 때 0.4–1.0초, 한가할 때 50–60ms쯤 걸렸다. 그만큼 쥐는 시간이 늘어 0.1초 쥐기가 풀기의 재시도(모두 775ms)보다 길어질 수 있었다(시험 n13과 `tests/support/held-file.ts`도 같다).
 
 ```powershell
 $ws = "$HOME\codaryn-demo-gui\workspace"
@@ -1722,8 +1724,8 @@ $count = { if ([IO.Directory]::Exists($runs)) { @([IO.Directory]::GetFiles($runs
 $before = & $count
 "lock.json을 기다립니다. 이제 GUI에서 실행을 시작하세요."
 $f = $null; while ($f -eq $null) { if ([IO.File]::Exists($lock)) { try { $f = [IO.File]::Open($lock, "Open", "Read", "Read") } catch {} } }
-while ((& $count) -le $before) { Start-Sleep -Milliseconds 5 }
-Start-Sleep -Milliseconds $hold
+while ((& $count) -le $before) { [System.Threading.Thread]::Sleep(5) }
+[System.Threading.Thread]::Sleep($hold)
 $f.Close(); "놓았습니다."
 ```
 
@@ -1735,17 +1737,17 @@ $f.Close(); "놓았습니다."
 **기대 결과**(1은 시험 기준, 2·3은 코드 기준)
 - 1: 실행이 정상으로 끝나고, 다음 실행도 시작된다. `.codaryn\lock.json`은 남지 않는다.
 - 2
-  - 실행이 바꾼 파일과 기록은 남는다. 끝에는 오류(내부 오류)가 보일 것이다.
+  - 실행이 바꾼 파일과 기록은 남고, 결과는 실행 자신의 것(체험 예시면 `done`)이다. 결과 아래에 경고 줄 "실행이 끝난 뒤 작업 공간 잠금을 풀지 못했습니다. Codaryn을 모두 닫으면 다음 실행이 정리합니다. 그 전에 실행이 거부되면 점검 화면에서 확인하세요."(`run.lockLeft`, U-226)가 보일 것이다(`gui/src/renderer/run/run-screen.ts:219-220`, 시험 `gui/tests/unit/u226-run-plan-apply.test.ts:401-403`).
   - 그 뒤 시작은 "다른 실행이나 되돌리기가 작업 공간을 쓰는 중입니다"(`workspace_locked`)로 막힐 것이다. `lock.json`의 pid는 엔진 호스트의 것이다.
 - 3: 다시 띄운 뒤에는 남은 잠금이 죽은 잠금이 되어 다음 실행이 거두고 시작된다.
-- 끝의 오류가 "실행은 끝났고 잠금만 남았다"를 말하는지, 그냥 내부 오류로만 보이는지 적는다. CLI는 지금 내부 오류로만 말한다.
+- 2에서 결과와 함께 위 경고 줄이 보이는지, 아니면 내부 오류로 보이는지 적는다. 경고 대신 내부 오류가 보이면 기대와 다르다. CLI는 U-220부터 `done`과 `lock.release_failed` 줄로 말한다.
 
 **다르면 볼 곳**
 - `src/store/lock.ts`(`releaseLock`, `RELEASE_RETRY_DELAYS_MS`)
-- `src/app/assemble.ts`(실행의 풀기)
+- `src/app/assembly.ts`(결과를 쓴 뒤 풀기, 못 풀면 `lockLeft`), `src/app/run-life.ts`(CLI가 결과·종료 코드를 지키고 알림), `src/app/assemble.ts`(`onLockLeft`, 다시 풀지 않음)
 - 보고 `report-smoke-flake.md`
 
-**관련**: U-176, U-178, U-194
+**관련**: U-176, U-178, U-194, U-220, U-226
 
 ---
 

@@ -151,10 +151,14 @@ test("U-213 visible listing: no try starts 2 s or more after the search began (s
 test("U-213 visible listing: the run's signal ends a wait at once", { skip: !junctions && "no junctions here" }, async (t) => {
   const { workspace, links } = await burstWorkspace(Infinity);
   // Aborted as the first wait begins (after the two tries at once): the wait is cut, and no 200 or 500 ms wait follows.
+  // The search's own 2 s limit is on the guard's clock (performance.now), held still here so that only the abort
+  // ends the tries, whatever the machine's speed (review u213-wall-clock-review-codex3-01 L2).
   const controller = new AbortController();
+  const clock = t.mock.method(performance, "now", () => 0);
   const timers = abortAtFirstWait(t, controller);
   const outcome = await search(workspace, controller.signal);
   timers.restore();
+  clock.mock.restore();
   assert.deepEqual(waitsSeen(timers.waits), [[50, false, true]], "the 50 ms wait was cleared and never ran; no later wait was registered");
   assert.equal(outcome.ok ? "listed" : outcome.code, "io_error");
   assert.equal(links(), 3, "three tries, none after the abort");

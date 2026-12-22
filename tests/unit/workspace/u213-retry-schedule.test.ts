@@ -352,9 +352,10 @@ test("U-213: a search's listing and reads share one time limit, so files that ch
   const payload = outcome.payload as unknown as { entries: unknown[]; truncated: boolean };
   assert.deepEqual([payload.entries.length, payload.truncated], [0, true], "not read: the result says it is not complete (V-10b)");
   // One limit, 2 s from the search's start on the guard's clock, for the listing and every read: the first file's
-  // six tries end at 1,500 ms, the second file's two at 2,000 ms, and each later file has only the first try every
-  // read makes: 14 at most. Reads without the search's limit would make six each, 48.
-  assert.ok(every.opens() <= 14, `${every.opens()} tries`);
+  // six tries end at 1,500 ms, the second file's two at 2,000 ms, and each of the six later files has only the
+  // first try every read makes: 6 + 2 + 6 = 14 exactly. Reads without the search's limit would make six each (48);
+  // a search that read no file once its limit had passed would stop at 8 (review u213-wall-clock-review-codex3-01 L1).
+  assert.equal(every.opens(), 14, `${every.opens()} tries`);
 });
 
 function inspectCall(dir: string): EffectiveWorkflowToolCall {
@@ -400,11 +401,15 @@ test("U-213: inspect_files is limited in time and ends with the signal, in its o
   clock.mock.restore();
   tries = 0;
   slowMs = 0;
-  // Aborted as the first wait begins: the wait is cut, and no 200 or 500 ms wait follows.
+  // Aborted as the first wait begins: the wait is cut, and no 200 or 500 ms wait follows. inspect_files' own 2 s
+  // limit is on the guard's clock, held still here so that only the abort ends the tries, whatever the machine's
+  // speed (review u213-wall-clock-review-codex3-01 L2). read_file above has no limit of its own.
   const controller = new AbortController();
+  const still = t.mock.method(performance, "now", () => 0);
   const timers = abortAtFirstWait(t, controller);
   const cut = await tools.executeWorkflowTool(inspectCall("insp"), controller.signal);
   timers.restore();
+  still.mock.restore();
   assert.deepEqual(waitsSeen(timers.waits), [[50, false, true]], "the 50 ms wait was cleared and never ran; no later wait was registered");
   assert.equal(tries, 3, "three tries, none after the abort");
   assert.deepEqual(cut.ok ? "listed" : [cut.code, cut.message], ["cancelled", "inspect_files cancelled"], "its existing words");

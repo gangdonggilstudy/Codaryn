@@ -94,7 +94,7 @@
 | --- | --- | --- |
 | D-1 | 매번 `--config`를 주지 않는 방법 | **(a) C-3 개정**을 권한다. 작업 공간 밖 고정 위치 한 곳만 자동으로 읽는다(Windows `%APPDATA%\Codaryn\config.json`, POSIX `$XDG_CONFIG_HOME/codaryn/config.json`). 우선순위는 `--config` > `CODARYN_CONFIG` > 기본 위치. 작업 공간 안이면 S-1로 거부하고, 사용 사실을 진행 줄에 적는다. 작업 공간 안 자동 탐색 금지는 유지한다 |
 | D-2 | `init`의 범위 | 키는 받지 않는다. 터미널에서만 묻는다. 모델은 `models` 구현 뒤 연결하고, 그 전에는 자리표시자를 남기고 `doctor`가 표시한다 |
-| D-3 | 메시지 언어 | `CODARYN_LANG`(ko·en)과 설정 `language`로 고른다. 없으면 OS 표시 언어가 한국어일 때 ko, 아니면 en으로 한다. 코드·JSON은 영어로 고정한다 |
+| D-3 | 메시지 언어 | `CODARYN_LANG`(ko·en)과 설정 `language`로 고른다. 없으면 OS 표시 언어가 한국어일 때 ko, 아니면 en으로 한다. 코드·JSON은 영어로 고정한다(구현: OS 자리는 로캘의 언어 부분으로 판단한다. CLI는 Node `Intl` 기본 로캘, GUI 창은 Electron `app.getLocale()`이고, 로캘을 읽지 못하면 en) |
 | D-4 | 키 보관 편의 | 자동 키 파일 로드는 하지 않는다. `init`과 `doctor`가 사용자 환경 변수 등록 명령을 안내한다. `varsFile` 설정 필드는 보류한다 |
 | D-5 | 실행 중 권한 확인(A12) | 단계 4 이후로 미룬다. 지금은 거부 사유와 허용 방법만 보여 준다 |
 | D-6 | R-1 문서 갱신 담당 | `usage.md`·`README.md` 소유자에게 배정한다. 이 문서는 설계 문서만 소유한다 |

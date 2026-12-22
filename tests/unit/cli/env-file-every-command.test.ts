@@ -2,8 +2,9 @@
  * T-15, V-3, PM decision N2 (review n2-review-codex3-01 L1): every command refuses Node's own
  * `--env-file` and `--env-file-if-exists` (alone or with `=value`) with the one shared message and no
  * hint, wherever the name stands, and a name that only begins the same way is not that refusal. One
- * table holds every command word of the help (HELP_COMMANDS) with its parser, so a command added later
- * without the refusal, or a parser that loses it, fails here by name. The forms are v3.test.ts's and
+ * table holds every command word of the help (HELP_COMMANDS) with its parser, so a command added to
+ * HELP_COMMANDS without the refusal, or a parser that loses it, fails here by name (the table is not
+ * checked against the command switch in main.ts; review env-file-shared-review-codex3-01 L1). The forms are v3.test.ts's and
  * n2-env-file-runs-cleanup.test.ts's. Parsers only: nothing is read and nothing is sent.
  */
 

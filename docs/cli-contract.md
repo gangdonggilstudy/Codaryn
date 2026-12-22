@@ -54,7 +54,7 @@ node dist/src/cli/main.js --help | help <명령> | <명령> --help | --version
 - `--task`와 간편 형식은 함께 쓸 수 없다. `--workspace`와 `--goal`은 함께 써야 한다. 같은 옵션을 두 번 쓰거나 모르는 옵션을 쓰면 `invalid_arguments`다.
 - task 파일과 설정 파일에는 비밀 값이나 API 키를 넣지 않는다.
 - 취소는 `SIGINT`/`SIGTERM`, 또는 `--cancel-file`로 지정한 파일이 생기는 것으로 받는다(P-2). 둘 다 `EngineDeps.signal`을 abort한다. 취소 파일은 작업 공간 밖이어야 한다. 실행이 그 파일을 만들어 스스로 취소하지 못하게 하기 위해서이며, 안이면 `invalid_arguments`다(T-12).
-- `--env-file`과 `--env-file-if-exists`는 쓰지 않는다. 두 이름 모두 어느 명령에서든(`=값` 형식 포함) 같은 안내와 함께 `invalid_arguments`다(T-15, V-3). 변수 파일은 `--vars-file`로 준다.
+- `--env-file`과 `--env-file-if-exists`는 쓰지 않는다. 두 이름 모두 어느 명령에서든(`=값` 형식 포함) 같은 안내와 함께 `invalid_arguments`다(T-15, V-3). 다만 `--help`가 함께 있으면 도움말이 먼저다(아래 "`<명령> --help`", `src/cli/help.ts`). 변수 파일은 `--vars-file`로 준다.
   - Node 26은 스크립트 이름 뒤의 두 옵션도 스스로 처리한다. `--env-file`은 파일이 없으면 CLI보다 먼저 종료 9로 끝나고, `--env-file-if-exists`는 없는 파일을 stderr에 알리고 계속한다. 어느 쪽이든 경로가 UNC면 CLI의 검사(S-5)보다 먼저 접근할 수 있다.
   - CLI의 거부는 안내일 뿐이다. Node가 먼저 그 경로에 접근하는 것은 CLI가 막을 수 없으므로, 명령줄에 두 이름을 아예 쓰지 않는다.
 

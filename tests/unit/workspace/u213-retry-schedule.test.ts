@@ -369,7 +369,8 @@ test("U-213: inspect_files is limited in time and ends with the signal, in its o
   let slowMs = 0;
   // inspect_files takes its limit from the guard's clock (performance.now, REAL_CLOCK) and offers no option for
   // it, so for the counts the clock is the test's own and moves only by each try's `slowMs`: the counts do not
-  // hang on the machine's speed. The guard's waits stay real; the signal case below uses the real clock.
+  // hang on the machine's speed. The guard's waits stay real; the signal case below holds the guard's clock at 0, so
+  // only the abort ends the tries.
   let now = 0;
   const workspace = await createWorkspace({ root });
   // Each entry's lstat runs once per try: the folder changes there on every try.

@@ -56,7 +56,7 @@
 - 구성(349726a)
   - 유닛 51개 파일. 모듈별: cli 17(security 5 포함), contracts 4, engine 8, model 2, policy 2, privacy 1, scripts 1, store 4, tools 8, verify 3, workspace 1.
   - 통합 26개 파일.
-  - 도움 파일: `tests/support/` 10개(CLI 구동, 가짜 서버, 누출 검사, 네트워크 가드, 재수정 대본 등), `tests/fixtures/` 6개(실행 시점에 만드는 TypeScript 빌더).
+  - 도움 파일: `tests/support/` 21개(CLI 구동, 가짜 서버, 누출 검사, 네트워크 가드, 재수정 대본 등), `tests/fixtures/` 6개(실행 시점에 만드는 TypeScript 빌더).
 - 알려진 건너뜀
   - Windows에서 유닛 1건: `tests/unit/policy/protected-paths.test.ts`의 대소문자 구분 파일 시스템 전용 사례.
   - 조건부 건너뜀

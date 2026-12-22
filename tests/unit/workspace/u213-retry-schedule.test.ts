@@ -13,7 +13,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import type { TestContext } from "node:test";
 
 import type { EffectiveWorkflowToolCall } from "../../../src/contracts/index.js";
 import { createToolRunner } from "../../../src/tools/index.js";
@@ -24,6 +23,7 @@ import type { RetryClock } from "../../../src/workspace/guard.js";
 import { createWorkspace } from "../../../src/workspace/index.js";
 import { createWorkspaceWithFileLayer } from "../../../src/workspace/workspace.js";
 import { createFakePrivacy } from "../tools/doubles.js";
+import { abortAtFirstWait, waitsSeen } from "../../support/guard-waits.js";
 
 /** A clock whose time moves only by the test's tries and by the waits retried asks for. */
 function fakeClock(onSleep?: () => void): RetryClock & { time: number; slept: number[] } {
@@ -263,41 +263,6 @@ function burstReads(folder: string, burst: number): { layer: FileLayer; opens: (
   };
 }
 
-/** A guard wait (GUARD_PAUSES_MS above zero: 50, 200 and 500 ms) as the host's scheduler saw it. */
-interface GuardWait { readonly ms: number; fired: boolean; cleared: boolean; handle?: ReturnType<typeof setTimeout> }
-
-/**
- * No wall clock (review u213-exact-review-codex2-01 L-1): records the guard's waits and aborts `controller`
- * as soon as the first one is registered, in a microtask, so that the wait has added its abort listener.
- * Every timer stays the host's own; the test's other timers (a burst's 20 ms) pass through. `restore` puts
- * setTimeout and clearTimeout back (node:test does too at the test's end).
- */
-function abortAtFirstWait(t: TestContext, controller: AbortController): { readonly waits: readonly GuardWait[]; restore(): void } {
-  const nativeSetTimeout = globalThis.setTimeout;
-  const nativeClearTimeout = globalThis.clearTimeout;
-  const guardMs = new Set(GUARD_PAUSES_MS.filter((ms) => ms > 0));
-  const waits: GuardWait[] = [];
-  const setTimer = t.mock.method(globalThis, "setTimeout", (callback: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
-    if (ms === undefined || !guardMs.has(ms)) return nativeSetTimeout(callback, ms, ...args);
-    const wait: GuardWait = { ms, fired: false, cleared: false };
-    wait.handle = nativeSetTimeout((...inner: unknown[]) => {
-      wait.fired = true;
-      callback(...inner);
-    }, ms, ...args);
-    waits.push(wait);
-    if (waits.length === 1) queueMicrotask(() => controller.abort());
-    return wait.handle;
-  });
-  const clearTimer = t.mock.method(globalThis, "clearTimeout", (handle: Parameters<typeof clearTimeout>[0]) => {
-    for (const wait of waits) if (wait.handle === handle) wait.cleared = true;
-    nativeClearTimeout(handle);
-  });
-  return { waits, restore: () => { setTimer.mock.restore(); clearTimer.mock.restore(); } };
-}
-
-/** The waits as [ms, fired, cleared]: the signal cut the first wait when this is [[50, false, true]]. */
-const waitsSeen = (waits: readonly GuardWait[]): [number, boolean, boolean][] => waits.map((wait) => [wait.ms, wait.fired, wait.cleared]);
-
 test("U-213: a read whose folder changed on its first three tries is read on the fourth (three tries alone refused it)", async () => {
   const { layer, opens } = burstReads(path.join(root, "parent"), 3);
   const workspace = await createWorkspaceWithFileLayer({ root }, layer);
@@ -387,9 +352,10 @@ test("U-213: a search's listing and reads share one time limit, so files that ch
   const payload = outcome.payload as unknown as { entries: unknown[]; truncated: boolean };
   assert.deepEqual([payload.entries.length, payload.truncated], [0, true], "not read: the result says it is not complete (V-10b)");
   // One limit, 2 s from the search's start on the guard's clock, for the listing and every read: the first file's
-  // six tries end at 1,500 ms, the second file's two at 2,000 ms, and each later file has only the first try every
-  // read makes: 14 at most. Reads without the search's limit would make six each, 48.
-  assert.ok(every.opens() <= 14, `${every.opens()} tries`);
+  // six tries end at 1,500 ms, the second file's two at 2,000 ms, and each of the six later files has only the
+  // first try every read makes: 6 + 2 + 6 = 14 exactly. Reads without the search's limit would make six each (48);
+  // a search that read no file once its limit had passed would stop at 8 (review u213-wall-clock-review-codex3-01 L1).
+  assert.equal(every.opens(), 14, `${every.opens()} tries`);
 });
 
 function inspectCall(dir: string): EffectiveWorkflowToolCall {
@@ -435,11 +401,15 @@ test("U-213: inspect_files is limited in time and ends with the signal, in its o
   clock.mock.restore();
   tries = 0;
   slowMs = 0;
-  // Aborted as the first wait begins: the wait is cut, and no 200 or 500 ms wait follows.
+  // Aborted as the first wait begins: the wait is cut, and no 200 or 500 ms wait follows. inspect_files' own 2 s
+  // limit is on the guard's clock, held still here so that only the abort ends the tries, whatever the machine's
+  // speed (review u213-wall-clock-review-codex3-01 L2). read_file above has no limit of its own.
   const controller = new AbortController();
+  const still = t.mock.method(performance, "now", () => 0);
   const timers = abortAtFirstWait(t, controller);
   const cut = await tools.executeWorkflowTool(inspectCall("insp"), controller.signal);
   timers.restore();
+  still.mock.restore();
   assert.deepEqual(waitsSeen(timers.waits), [[50, false, true]], "the 50 ms wait was cleared and never ran; no later wait was registered");
   assert.equal(tries, 3, "three tries, none after the abort");
   assert.deepEqual(cut.ok ? "listed" : [cut.code, cut.message], ["cancelled", "inspect_files cancelled"], "its existing words");

@@ -10,6 +10,13 @@
  * The listing's leaveOut resolves a link in a listed folder through Workspace.resolve; the test's
  * workspace wraps resolve to change the folder there (a burst), inside a try, after the folder was
  * looked at.
+ *
+ * The time limit comes before the count by design (Codex V-16: no try starts at or after it, even when a
+ * wait ends late), so on a busy machine six tries need not fit in 2 s and fewer is right. The cases
+ * about the count therefore give the listing an ample limit through the contract's
+ * ListOptions.retryUntil (the test's workspace wraps list), and the time limit is checked on its own:
+ * the limit the search hands its listing, a limit already passed, and tries too slow for a fourth.
+ * The exact schedule of the tries with a clock of the test's own is tests/unit/workspace/u213-retry-schedule.test.ts.
  */
 
 import assert from "node:assert/strict";
@@ -22,7 +29,7 @@ import type { Workspace } from "../../../src/contracts/index.js";
 import { compilePathSet } from "../../../src/policy/path-set.js";
 import { createToolRunner } from "../../../src/tools/index.js";
 import { leaveOutUnreadable } from "../../../src/tools/hidden-entries.js";
-import { GUARD_ATTEMPTS } from "../../../src/workspace/guard.js";
+import { GUARD_ATTEMPTS, GUARD_TIME_LIMIT_MS } from "../../../src/workspace/guard.js";
 import { createWorkspace } from "../../../src/workspace/index.js";
 import { createFakePrivacy } from "./doubles.js";
 
@@ -50,15 +57,30 @@ after(() => {
   fs.rmSync(base, { recursive: true, force: true });
 });
 
+/** Far beyond any of these cases: the count alone decides. */
+const AMPLE_LIMIT_MS = 600_000;
+
+/** A listing call as the test's workspace saw it: when, and the retryUntil it was given. */
+interface ListCall { readonly at: number; readonly given: number | undefined }
+
 /**
  * The workspace with resolve wrapped: resolving `vis/link` (the listing's leaveOut does, for a link) waits
- * `slowMs` and, for the first `burst` times, changes `vis` past the clock tick of its last change.
+ * `slowMs` and, for the first `burst` times, changes `vis` past the clock tick of its last change. Its list
+ * keeps each call's retryUntil and passes the caller's (`"caller"`), an ample one (`"ample"`) or one
+ * already passed (`"passed"`) to the real listing.
  */
-async function burstWorkspace(burst: number, slowMs = 0): Promise<{ workspace: Workspace; links: () => number }> {
+async function burstWorkspace(burst: number, slowMs = 0, limit: "caller" | "ample" | "passed" = "caller"): Promise<{ workspace: Workspace; links: () => number; calls: () => readonly ListCall[] }> {
   const real = await createWorkspace({ root });
   let links = 0;
+  const calls: ListCall[] = [];
   const workspace: Workspace = {
     ...real,
+    list: async (dir, options) => {
+      const at = performance.now();
+      calls.push({ at, given: options?.retryUntil });
+      if (limit === "caller") return real.list(dir, options);
+      return real.list(dir, { ...options, retryUntil: limit === "ample" ? at + AMPLE_LIMIT_MS : at - 1 });
+    },
     resolve: async (input, access) => {
       if (input === "vis/link") {
         links += 1;
@@ -73,7 +95,7 @@ async function burstWorkspace(burst: number, slowMs = 0): Promise<{ workspace: W
       return real.resolve(input, access);
     },
   };
-  return { workspace, links: () => links };
+  return { workspace, links: () => links, calls: () => calls };
 }
 
 async function search(workspace: Workspace, signal = new AbortController().signal) {
@@ -81,8 +103,8 @@ async function search(workspace: Workspace, signal = new AbortController().signa
   return tools.execute({ id: "c1", name: "search_files", args: { path: "vis" } }, signal);
 }
 
-test("U-213 visible listing: a folder changed on its first three tries is listed on the fourth", { skip: !junctions && "no junctions here" }, async () => {
-  const { workspace, links } = await burstWorkspace(3);
+test("U-213 visible listing: a folder changed on its first three tries is listed on the fourth (time ample)", { skip: !junctions && "no junctions here" }, async () => {
+  const { workspace, links } = await burstWorkspace(3, 0, "ample");
   const outcome = await search(workspace);
   assert.ok(outcome.ok, JSON.stringify(outcome));
   const paths = (outcome.payload as unknown as { entries: { path: string }[] }).entries.map((entry) => entry.path);
@@ -90,18 +112,37 @@ test("U-213 visible listing: a folder changed on its first three tries is listed
   assert.equal(links(), 4);
 });
 
-test("U-213 visible listing: a folder that changes on every try is io_error after six, in the search's words", { skip: !junctions && "no junctions here" }, async () => {
-  const { workspace, links } = await burstWorkspace(Infinity);
+test("U-213 visible listing: a folder that changes on every try is io_error after six, in the search's words (time ample)", { skip: !junctions && "no junctions here" }, async () => {
+  const { workspace, links } = await burstWorkspace(Infinity, 0, "ample");
   const outcome = await search(workspace);
   assert.deepEqual(outcome.ok ? "listed" : [outcome.code, outcome.message], ["io_error", "cannot list directory: io_error"]);
   assert.equal(links(), GUARD_ATTEMPTS);
+});
+
+test("U-213 visible listing: the search hands its listing its own limit, GUARD_TIME_LIMIT_MS after it began", { skip: !junctions && "no junctions here" }, async () => {
+  const { workspace, calls } = await burstWorkspace(0);
+  const began = performance.now();
+  const outcome = await search(workspace);
+  assert.ok(outcome.ok, JSON.stringify(outcome));
+  const [call] = calls();
+  assert.ok(call !== undefined && call.given !== undefined, JSON.stringify(calls()));
+  const from = call.given - GUARD_TIME_LIMIT_MS;
+  assert.ok(from >= began && from <= call.at, `the limit counts from ${from}, not between the search's start ${began} and its listing ${call.at}`);
+});
+
+test("U-213 visible listing: the time limit comes before the count: once it has passed, only the first try runs (io_error, the search's words)", { skip: !junctions && "no junctions here" }, async () => {
+  const { workspace, links } = await burstWorkspace(Infinity, 0, "passed");
+  const outcome = await search(workspace);
+  assert.deepEqual(outcome.ok ? "listed" : [outcome.code, outcome.message], ["io_error", "cannot list directory: io_error"]);
+  assert.equal(links(), 1, "no try after the first starts at or after the limit, so fewer than six is the design (Codex V-16)");
 });
 
 test("U-213 visible listing: no try starts 2 s or more after the search began (slow tries of a large tree)", { skip: !junctions && "no junctions here" }, async () => {
   const { workspace, links } = await burstWorkspace(Infinity, 700);
   const outcome = await search(workspace);
   assert.equal(outcome.ok ? "listed" : outcome.code, "io_error");
-  assert.equal(links(), 3, "tries of over 700 ms: the fourth would start after 2 s");
+  // Tries of 700 ms or more: a fourth would start after 2 s. A busier machine stops sooner, as the limit allows.
+  assert.ok(links() >= 1 && links() <= 3, `${links()} tries of 700 ms or more within 2 s`);
 });
 
 test("U-213 visible listing: the run's signal ends a wait at once", { skip: !junctions && "no junctions here" }, async () => {
@@ -123,5 +164,6 @@ test("U-213 visible listing: called without options it keeps its own 2 s limit, 
   const hidden = await compilePathSet(["secret"], { match: "prefix", onUnusable: "covers" }).snapshot(workspace);
   const listed = await workspace.list(dir.path, { leaveOut: leaveOutUnreadable(workspace, hidden) });
   assert.equal(listed.ok ? "listed" : listed.code, "io_error");
-  assert.equal(links(), 3, "tries of over 700 ms: the fourth would start after 2 s");
+  // Without its own limit, six tries of 700 ms would be made; its 2 s stops them by the third, sooner on a busier machine.
+  assert.ok(links() >= 1 && links() <= 3, `${links()} tries of 700 ms or more within 2 s`);
 });

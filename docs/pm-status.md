@@ -40,6 +40,14 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-114, 2026-12-23) — 지휘관 D07 전속 재개(08:4x)
+
+- **재개 순서 1 끝:** 공용 env-file 검사와 모든 명령 표 시험 병합(`d3cd5d3d`, codex-worker-4 작성·codex-worker-3 검토). 검토 낮음 L1(표 시험 주석)·L3(`--help`가 함께 있으면 도움말이 먼저, cli-contract.md:57)은 PM이 고쳤다(`fd7415fc`). 보드(판 `fd7415fc`, 설정 폴더 가둠, GUI 생략): build 통과, unit 4,983건 4,969 통과·실패 0·취소 0·건너뜀 14·TODO 0, integration 692건 691 통과·실패 0·건너뜀 1.
+- **배정(정식, 모두 `fd7415fc`에서, 작업 지시에 하위 에이전트 병렬 사용을 넣음):** codex-worker `adapter-contract-facts-codex1-01`(adapter-contract.md 사실 18+낮음 11, 프로세스 밖 어댑터 규칙에 DR-20 표시, :31–32는 그대로), codex-worker-3 `architecture-facts-codex3-01`(architecture.md 24, implementation-map.md 2와 env-file 행), codex-worker-4 `standalone-gui-facts-codex4-01`(standalone-gui.md 38, DR-63·DR-72 어긋남 조사), codex-worker-2 `decisions-testing-codex2-01`(결정 문서 20 R-33 L1·21 R-12 L-1·22 DR-20 단계 5 완료 기준, testing·development-workflow 사실과 Q-1 맞춤, 등록부·usage 줄 참조).
+- **PM 판단:** CP-108 분류를 받아들인다(R-33 L1·R-12 L-1은 사용자 결정, R-36 L-2는 PM 구현 단위로 뒤에, 나머지 할 것 없음). 사용자 결정 Q-1(훅 설치 안 함)에 문서를 맞추는 것은 PM 범위다. DR-20과 단계 5 완료 기준 "두 어댑터"는 사용자 결정 후보(22번)다.
+- **감시기:** 작업자 창 바닥에 새 안내 줄 "new task? /clear to save Nk tokens"가 생겨 배정 게이트가 네 건 모두 막았다. 그 꼴만 허용하고 시험을 더해(67/67) 감시기를 다시 띄웠다(`2e8656ed`). 막힌 네 건은 청구 파일이 없어 다시 보냈다.
+- **다음:** 네 단위 READY → 문서별 비작성자 검토(파이프라인) → 병합·푸시. R-36 L-2 구현 단위는 빈 작업자에게. 사용자 결정 대기는 [결정 문서](operations/pending-user-decisions.md).
+
 ## 진행 요약 (CP-113, 2026-12-23) — 주간 한도 97%로 멈춤 전 체크포인트(재개는 12-25 15:00 KST 초기화 뒤)
 
 - **CP-112 뒤 병합(모두 작성자가 아닌 세션 검토, 보드 통과 뒤 푸시):** M-4.6 낮음 셋(`6fd4d6b5`), N2 `runs`·`cleanup` env-file 거부(`400dfc9a`, 문서 `71f9178c`), U-213 도우미 하나로·정확한 14(`5aeaa16e`, 주석 `3671bc02`), 문서 단위 C(`ea2633fd`, privacy·README 둘). 마지막 보드(판 `3671bc02`): unit 4,979건 4,965 통과·실패 0·건너뜀 14·TODO 0, integration 692건 691 통과·실패 0·건너뜀 1. GUI는 `gui/node_modules`가 없어 생략.

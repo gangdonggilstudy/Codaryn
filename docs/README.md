@@ -2,7 +2,9 @@
 
 Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루프, 민감정보 처리, 검증과 협업 절차를 관리한다. 사용자가 제품 방향을 정하고 Codex가 최종 기술 판단과 개발 관리를 맡는다(위임 기간에는 임시 PM).
 
-현재 PM은 codex-worker(`w3:pJ`)다. 권한 기준은 관리용 main의 [pm-control.json](pm-control.json)의 `pm-20261127-codex-01`·`active`·`owner_pane=w3:pJ`이며, 현재 배정과 운영 상태는 [PM 상태](pm-status.md)의 최신 체크포인트와 [2026-11-27 인계](operations/pm-handoff-2026-11-27.md)를 따른다. 작업자는 Codex인 codex-worker-2(`w3:pK`)·codex-worker-3(`w3:pM`)·codex-worker-4(`w3:pN`)다. 새 작업자 3·4는 PM이 사전 교육 보고를 읽고 수동 ACK하여 교육을 통과했다(2026-11-27 추가 배정 지시). 작업마다 전문 페르소나를 지정하며 Claude에는 새 일을 배정하지 않는다.
+현재 PM은 사용자 지시 D01(2026-11-28)로 인수한 Claude Code `cdr-claude05`(`w3:pP`)다. 권한 기준은 관리용 main의 [pm-control.json](pm-control.json)의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`이며, 현재 배정과 운영 상태는 [PM 상태](pm-status.md)의 최신 체크포인트와 [D01 인계](operations/pm-handoff-2026-11-28.md)를 따른다. 작업자는 넷이다: codex-worker(`w3:pJ`, 이전 PM), codex-worker-2(`w3:pK`)·codex-worker-3(`w3:pM`)·codex-worker-4(`w3:pN`). 2026-12-22 사용자 지시 D06부터 넷 모두 Claude Code 세션이고 슬롯 이름은 도구·기록의 고정 ID이며, 각 작업자는 PM이 사전 교육 보고를 읽고 ACK한 뒤 배정받는다. 작업마다 전문 페르소나를 지정한다.
+
+이력(2026-11-27, D01 전): PM은 codex-worker(`w3:pJ`)였다. 권한 기준은 `pm-20261127-codex-01`·`active`·`owner_pane=w3:pJ`, 인계는 [2026-11-27 인계](operations/pm-handoff-2026-11-27.md)였다. 작업자는 Codex인 codex-worker-2(`w3:pK`)·codex-worker-3(`w3:pM`)·codex-worker-4(`w3:pN`)였다. 새 작업자 3·4는 PM이 사전 교육 보고를 읽고 수동 ACK하여 교육을 통과했다(2026-11-27 추가 배정 지시). 그때는 Claude에 새 일을 배정하지 않았다.
 
 현재 상태(CP-58 기준, GU-9는 CP-64로 보완. 판정은 [임시 PM 상태](pm-status.md)의 최신 체크포인트가 우선한다):
 - 2026-11-15 사용자 결정으로 새 저장소에서 다시 시작했다. 그 전의 커밋 해시는 private `Codaryn-archive`의 이력을 가리킨다.
@@ -67,7 +69,7 @@ Codaryn의 범용 작업 엔진, CLI 우선 설계, 코딩과 자기 개발 루�
 
 ## 문서 적용 원칙
 
-사용자의 최신 지시가 문서에 우선한다. 확정된 요구와 관리자 판단, 아직 결정하지 않은 항목을 구분해 기록한다. 문서가 충돌하면 임의로 구현하지 말고 Codex(위임 기간에는 임시 PM)가 해결한다. 설계 문서 사이의 알려진 어긋남은 [설계 문서 색인](design/README.md)에 모은다.
+사용자의 최신 지시가 문서에 우선한다. 확정된 요구와 관리자 판단, 아직 결정하지 않은 항목을 구분해 기록한다. 문서가 충돌하면 임의로 구현하지 말고 관리자(기본은 Codex, 위임이 active인 동안은 그 위임의 PM)가 해결한다. 설계 문서 사이의 알려진 어긋남은 [설계 문서 색인](design/README.md)에 모은다.
 
 검증은 층을 나눠 기록한다.
 - 설계 문서: 문서 간 충돌과 Git 작업 분리를 확인한다.

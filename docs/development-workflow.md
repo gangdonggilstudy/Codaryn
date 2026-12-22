@@ -64,7 +64,7 @@ git -C <지정 worktree> rev-parse --show-toplevel
 | 보고 | 보고서 위치와 대화 답 형식 |
 
 - [운영] **결정 번호**
-  - 지시서 `docs/work-orders/<단계>.md`에 표로 남긴다. 계열은 P, C, R, S, T, U, V, W, X, Y다.
+  - 지시서 `docs/work-orders/<단계>.md`에 표로 남긴다. 계열은 P, C, R, S, T, U, V, W, X, Y, N, DR 등이다.
   - 각 행은 "번호, 결정, 대상 결함, 담당"이다. 고치지 않고 한계로 기록하는 것도 같은 절에 적는다.
   - 요약과 연결은 [decisions.md](decisions.md) 3절에 있다.
 - [운영] **소유 분할**
@@ -105,7 +105,7 @@ git -C <지정 worktree> rev-parse --show-toplevel
   - 공용 `.git/hooks/pre-commit`을 설치하면 `scripts/check-secrets.mjs --staged`와 같은 사본을 실행하고, 모든 worktree에 적용된다. 지금 관리용 저장소에는 설치되어 있지 않으므로(2026-11-23 PM 확인, 공용 hooks 폴더에 샘플만 있음) 아래 "훅이 없는 환경" 방식으로 진행한다.
   - 문서와 시험에 키 모양 문자열이나 키 대입 형태를 쓰면 훅이나 PM의 staging 검사(`scripts/check-secrets.mjs --staged`)에서 거부된다. 가짜 값은 실제 키 형식과 구별되게 쓴다.
   - `--no-verify`는 금지다.
-  - 훅은 Git이 추적하지 않으므로 새로 복제한 저장소에는 관리자가 다시 설치한다. 설치: `scripts/check-secrets.mjs`를 공용 hooks 폴더에 복사하고 `pre-commit`에서 `--staged`로 실행한다.
+  - [확정] 훅은 설치하지 않는다(사용자 결정 Q-1, [결정 등록부](decision-register.md#t13)). 커밋마다 수동 검사(`node scripts/check-secrets.mjs --staged`)를 한다(다음 줄).
   - [확정] 훅이 없는 환경에서는 커밋 전에 `node scripts/check-secrets.mjs --staged`를 직접 실행하고 결과를 보고서에 적는다. 관리자는 병합 전에 한 번 더 검사한다(2026-11-12 사용자 확인, G-1. 현재 작업 환경은 훅 없이 이 방식으로 진행한다). [운영] 이 검사는 환경의 실제 키 값을 읽어 비교하므로 커밋을 만드는 PM이 staging 때 실행하고, 작업자는 실행하지 않는다.
 - [확정] **도구 주의**: TypeScript 7 컴파일러는 정규식 리터럴 안의 U+2028 이스케이프를 원문자로 내보내 실행 때 구문 오류가 난다. 그런 정규식은 리터럴 대신 문자열로 만든다(`new RegExp("...")`) (2026-11-12 사용자 확인, G-5).
 - [확정] **시험의 프로세스 종료**: 시험은 자기가 띄운 자식의 핸들로만 프로세스를 끝낸다. 기록해 둔 pid 번호로 끝내지 않는다(끝난 pid는 다른 프로세스에 다시 주어진다). 유닛과 통합 시험 모두에 적용한다(2026-11-12 사용자 확인, G-7).
@@ -137,7 +137,7 @@ git -C <지정 worktree> rev-parse --show-toplevel
      - 추가된 줄의 비밀 검사
   2. 작업자 보고서와 diff의 내용을 검토한다.
   3. **main과 합친 트리에서 typecheck, 유닛, 통합을 모두 실행한다.** 브랜치마다 따로 통과해도 합친 결과가 깨질 수 있다. review-branch는 시험을 돌리지 않는다.
-  4. 통과하면 "merge: accept …" 형식으로 병합하고 수치를 `pm-status.md`에 남긴다.
+  4. 통과하면 "merge: <하는 일>" 형식으로 병합하고 수치를 `pm-status.md`에 남긴다.
 - 병합, cherry-pick, 브랜치 삭제, push는 관리자만 한다. 작업자는 지시 없이 하지 않는다.
 - [확정] 원격 push는 오케스트레이터(관리자) 한 세션만 한다. 작업자는 자기 브랜치도 push하지 않는다. 오케스트레이터는 합친 트리에서 타입 검사, 유닛, 통합, 비밀 검사를 직접 실행해 통과를 확인한 변경만 main에 병합해 push하고, 작업 브랜치는 검수한 상태로만 원격에 올린다(2026-11-12 사용자 확인, G-6). 작업 브랜치의 백업 push는 2026-12-22 D08로 바뀌었다(다음 줄).
 - [확정] D08(2026-12-22 사용자 지시, [PM 상태](pm-status.md) CP-107)은 작업 브랜치의 원격 백업을 이렇게 바꿨다: 작업자는 지시가 허용하면 진행 중 작업도 의미 있는 체크포인트마다 자기 작업 브랜치에 커밋하고, 오케스트레이터는 작업자 단위가 끝나 보고를 읽을 때와 약 3시간마다 새 커밋이 있는 작업 브랜치를 `node scripts/check-secrets.mjs --range main...<브랜치>`로 따로 검사하고 결과를 읽은 뒤 강제 없이 push하고 `ls-remote`로 원격 SHA를 확인한다. 작업자는 여전히 push하지 않는다. main 병합·push는 위 G-6 게이트 그대로다.
@@ -188,7 +188,7 @@ git -C <지정 worktree> rev-parse --show-toplevel
 | `.gitignore`, `.gitattributes` | 추적 파일, 병합 뒤 다른 worktree에 적용 | 소유 파일이 아니면 수정하지 않는다 |
 | 브랜치·태그·원격 refs, 객체 저장소 | 공용 | 자기 브랜치에 커밋을 더하는 것만 한다 |
 | stash | 공용(`refs/stash`) | `git stash`를 쓰지 않는다. 임시 보관은 자기 브랜치의 임시 커밋으로 하거나 보고한다 |
-| 공통 Git 설정, hooks, `.git/info/exclude` | 추적되지 않고 모든 worktree에 즉시 적용 | 변경하지 않는다. 비밀 검사 훅은 관리자가 설치·관리한다 |
+| 공통 Git 설정, hooks, `.git/info/exclude` | 추적되지 않고 모든 worktree에 즉시 적용 | 변경하지 않는다. 비밀 검사 훅은 설치하지 않고(Q-1) 커밋마다 수동 검사(`node scripts/check-secrets.mjs --staged`)를 한다(7절) |
 
 - 현재 사용자 지시(2026-11-14)로 `git worktree add`는 관리자와 스크립트 경유에도 금지다. 기존 작업 worktree를 재사용하고 독립 검증은 지정 archive 사본을 쓴다. 13절의 `scripts/new-candidate.mjs`는 제품 기능 설명이며 현재 작업의 실행 허가가 아니다. `git worktree remove/prune`, `git gc`가 관리자 전용이라는 기존 범위는 그대로다.
 
@@ -251,7 +251,7 @@ worktree/브랜치: D:\project\Codaryn\.worktrees\<이름> / claude/<브랜치> 
 
 ## 14. 자격증명
 
-- [관리] 키는 로컬 환경 변수 `ANTHROPIC_API_KEY`로만 받는다(또는 작업 공간 밖의 `--vars-file`로 적재). 모델은 task, `CODARYN_MODEL`, 설정 파일 중 하나로 명시한다.
+- [관리] 키는 고른 제공자의 로컬 환경 변수(`ANTHROPIC_API_KEY` 또는 `OPENAI_API_KEY`)로만 받는다(또는 작업 공간 밖의 `--vars-file`로 적재). 모델은 task, 제공자의 모델 변수(`CODARYN_MODEL` 또는 `CODARYN_OPENAI_MODEL`), 설정 파일 중 하나로 명시한다.
 - 키 값은 채팅, 문서, 로그, 커밋에 넣지 않는다. 작업자는 키 파일을 읽거나 출력하지 않는다.
 - [확정] API 전송 전 민감정보를 가역 치환하고 로컬에서 복원한다. 세부는 [privacy.md](privacy.md).
 - [관리] PM과 작업자는 실제 API를 호출하지 않는다. 실제 호출 점검(`tests/live`)은 사용자가 직접 실행한다.
@@ -267,4 +267,4 @@ worktree/브랜치: D:\project\Codaryn\.worktrees\<이름> / claude/<브랜치> 
 | --- | --- | --- |
 | WF-D1 | 대화 답 형식(3줄·2줄)이 문서에 없고 지시마다 적혀 왔다 | 이 문서 11절을 기준으로 삼고 지시에서는 "11절 형식"으로 인용한다 |
 | WF-D2 | 병합마다 합친 트리 실행 수치를 남기는 곳 | `pm-status.md`의 병합 기록 행에 유닛·통합 수치를 함께 적는다 |
-| WF-D3 | 비밀 검사 훅이 추적되지 않는다 | `scripts/`에 설치 스크립트를 두고 doctor가 훅 유무를 알려 주는 방안을 검토한다. 그 전까지는 7절 설치 절차를 따른다 |
+| WF-D3 | 비밀 검사 훅이 추적되지 않는다 | `scripts/`에 설치 스크립트를 두고 doctor가 훅 유무를 알려 주는 방안을 검토한다. Q-1(훅 설치 안 함)로 닫음: 7절의 수동 검사(`node scripts/check-secrets.mjs --staged`)를 따른다 |

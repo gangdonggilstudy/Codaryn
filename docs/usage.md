@@ -788,11 +788,11 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 | `fail`만 있음, 같은 실패가 `maxSameFailures`번 연속 | `failed`/`repeated_failure` |
 | `fail`만 있음, 그 밖 | 재수정 |
 
-- **같은 실패:** 실패한 검증기의 id, 결과, 근거가 직전 회차와 같으면 같은 실패다. 근거 속 숫자(연속한 숫자와 소수)는 비교에서 무시하므로 실행 시간이나 실패 개수만 다르면 같은 실패다. 테스트 이름이나 메시지 단어가 바뀌면 다른 실패다. `maxSameFailures`가 1이면 어떤 실패도 재수정하지 않는다.
+- **같은 실패:** 실패한 검증기의 id, 결과, 근거가 직전 회차와 같으면 같은 실패다. 근거에서는 날짜·시각(ISO 날짜와 시각, `20261112T031500Z` 꼴, 초까지 적은 `07:37:48` 꼴), `0x`로 시작하거나 a–f 글자가 든 8자리 이상의 16진수, 시간 단위(`ms`·`s`·`µs`·`ns`)가 붙은 수, 이름을 `_`·`-`·대소문자 경계로 나눈 낱말 하나가 `duration`·`elapsed`·`time`·`timestamp`·`runtime`인 키(`timeout`은 아님)의 수 값만 `#`로 바꿔 비교하고(단위, 키 이름, 가림 토큰은 그대로), 줄·열 번호(`6:10`), 개수, 실제값·기대값, 그 밖의 숫자와 테스트 이름은 그대로 비교한다. 그래서 실행 시간이나 시각만 다르면 같은 실패이고, 실패 개수, 줄·열, 기대값, 테스트 이름, 메시지 단어가 바뀌면 다른 실패다. `maxSameFailures`가 1이면 어떤 실패도 재수정하지 않는다.
 - **예시**(`maxRepairAttempts` 2, `maxSameFailures` 2). 어느 회차든 모두 통과하면 `done`이다.
   - 1회차 실패 A → 재수정 1. 2회차도 실패 A → `failed`/`repeated_failure`.
   - 2회차가 다른 실패 B → 재수정 2. 3회차가 실패 → 재수정 횟수를 다 써서 `failed`/`verifier_failed`.
-- 재수정 메시지에는 실패한 검증기의 id, 결과, 가린 근거가 들어간다. 근거는 검증기마다 8192바이트, 메시지 전체 8192바이트 안에서 앞뒤를 남기고 가운데를 생략한다.
+- 재수정 메시지에는 실패한 검증기의 id, 결과, 가린 근거가 들어간다. 근거는 기록할 때 검증기마다 8192바이트 안으로, 메시지에서는 실패한 검증기들이 8192바이트를 똑같이 나눈 몫 안으로(둘이면 4096바이트씩) 앞뒤를 남기고 가운데를 생략한다. 고정 머리말, 회차 줄, 검증기마다의 머리 줄은 이 몫 밖이다.
 - 재수정 전에 다음 모델 호출이 예산 한도 안인지 확인하고, 아니면 그 한도로 `budget-exhausted`다. 검증 도중 실행 시간 한도가 지나도 `budget-exhausted`/`max_duration`이다. 기록에는 `repair_started`(`attempt`, `failedVerifiers`, `feedbackTruncated`)가 남는다. 결과의 `verifiers`는 마지막 회차, `usage.repairAttempts`는 시작한 재수정 수다.
 - **주의:** 명령형 검증기는 모델이 고친 코드를 실행한다(예: `node --test`). 재수정을 켜면 그 출력(가린 뒤)이 모델에 돌아간다. 명령 허용 목록이 비어 있어도 마찬가지다. 모델이 쓴 코드를 실행해도 되는 작업 공간에서만 켠다. `file_rules`만 쓰는 문서 작업은 코드를 실행하지 않는다.
 
@@ -804,7 +804,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
   - **모델 오류로 끝났으면 `modelError`**(U-55, U-82): `{kind, turn, retryable?}`. `kind`는 모델 오류 종류, `turn`은 실패한 요청의 턴(1부터)이다. `retryable`은 나중에 다시 하면 될 수 있는지다(아래 "다시 해도 되는지"). `result.json`과 `report --json`의 `result`에도 같다. 키, 요청 본문, 제공자의 응답은 들어가지 않는다. 사람용 끝 요약과 진행 줄은 바뀌지 않았다(진행 줄은 전처럼 `turn 1 — model request failed (api_error)`, 끝 요약은 `Check with codaryn doctor and codaryn models, then try again later.`).
   - **실행 계획을 수행한 실행이면 `planRunId`와 `planDigest`**(U-195, 18.11절): 그 계획을 만든 실행의 id와 승인한 다이제스트다. 실행 계획의 `apply`는 이 `kind:"run"` 결과를 낸다.
   - **계획 실행이면 `plan`과 `planSummary`**(U-59): `plan`은 `{digest, actions}`이고(실행 계획이면 `kind: "changes"`가 더 붙는다, 18.11절), `planSummary`는 에이전트가 `propose_plan`에 쓴 계획 설명이다. 가린 뒤 마지막 답과 같은 처리를 거친 글이다. 다이제스트와 `plan.json`에 들지 않으므로 승인하는 대상이 아니다(18.3절 "에이전트의 설명"과 같은 글). `result.json`에도 같다. 설명이 비었으면 필드가 없다. 확인(main `bc3305d`): 2절의 정리 체험(18.2절)에서 `"planSummary":"사진과 영수증을 연도 폴더로 옮기고 임시 파일을 폐기한다"`(JSON에서는 `\uXXXX`)였고 `finalMessage`는 없었다.
-- **되돌리기는 `kind:"revert"`**(11절). **시작 전에 멈췄으면 `kind:"error"`:** `code`, `exitCode`, `message`, 선택 `diagnostic`(6절), `category`, `retryable`(U-55). 메시지에는 값 대신 필드 이름만 적힌다.
+- **되돌리기는 `kind:"revert"`**(11절). **시작 전에 멈췄으면 `kind:"error"`:** `code`, `exitCode`, `message`, 선택 `diagnostic`(6절), `category`, `retryable`(U-55), 선택 `hint`(원인을 아는 오류의 조언 이름. 예: 17절 `run_not_plan`의 `plan_kind_differs`). 메시지에는 값 대신 필드 이름만 적힌다.
   - `category`는 무엇을 고쳐야 하는지의 종류다: `input`(준 인자·파일·경로를 고침), `state`(작업 공간이나 기록이 명령이 바라는 상태가 아님), `environment`(키·설정·제공자·모델 목록·설정 파일 쓰기), `internal`(Codaryn 자신의 실패).
   - 종료 코드와 `message`는 바뀌지 않았다. 필드를 더하기만 했다.
 - **다시 해도 되는지(`retryable`)**(U-55, U-82): 같은 명령을 그대로 나중에 다시 하면 될 수 있으면 `true`다. 된다는 약속은 아니다. 제공자 어댑터는 이미 할 수 있는 만큼 다시 시도했다(`maxRetries`, `retry-after`).
@@ -831,7 +831,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **터미널에서(DR-49, DR-56, U-23, U-45):** stdout과 stderr가 **둘 다** 터미널이면(콘솔에서 그대로 칠 때) 두 가지 JSON 줄을 내지 않는다. `run`·`apply`·`revert`의 결과 JSON 줄과, 어느 명령이든 오류 JSON 줄이다. 사람용 글(끝 요약, 되돌림 요약, 오류 설명)은 stderr에 그대로 나오고, 종료 코드도 같다.
   - JSON 줄이 나오는 때: 인자 어디에든 `--json`이나 `--quiet`가 있을 때, stdout이 파이프나 파일일 때(`| ConvertFrom-Json`, `> out.json`), stderr를 파일로 돌릴 때(`2> log.txt`). stderr를 돌리면 화면에는 JSON 줄이 남는다.
   - `--quiet`이면 사람용 글 없이 JSON 한 줄만 낸다. 콘솔에서도 그렇다.
-  - 글을 내는 명령(`report`, `runs`, `plan`, `changes`, `cleanup`, `doctor`, `models`, `init`, 도움말)은 콘솔에서도 그대로다. 그 명령들의 `--json`도 그대로 JSON 한 줄이다.
+  - 글을 내는 명령(`report`, `runs`, `plan`, `changes`, `cleanup`, `review`, `doctor`, `models`, `init`, 도움말)은 콘솔에서도 그대로다. 그 명령들의 `--json`도 그대로 JSON 한 줄이다.
   - 계획 실행의 다이제스트는 콘솔에서도 끝 요약의 마지막 줄(`Apply after approval: …` 아래)에 전체가 나온다.
   - **인자 없이** `codaryn`만 치면, stdout이 터미널일 때 `--help`와 같은 도움말을 보이고 종료 0이다. stdout이 파이프나 파일이면 예전처럼 `invalid_arguments`(종료 2)다. `codaryn --quiet`는 콘솔에서도 오류 JSON 한 줄이다.
   - 확인(main `9934a9a`의 실제 CLI): 터미널은 시험과 같은 방식으로 흉내 냈다. 미리 읽기로 `process.stdout`·`process.stderr`의 `isTTY`를 참으로 둔 것이고, 실제 콘솔 창은 쓰지 않았다. "없음"은 stdout 0바이트다.
@@ -910,7 +910,7 @@ node dist/src/cli/main.js report --workspace D:\work\notes --run latest
 node dist/src/cli/main.js report --workspace D:\work\notes --run 20261112T031500Z-9f2c41ab --json
 ```
 
-- 그 실행의 `result.json`과 `journal.jsonl`(가림본)만 읽어 Markdown 요약을 낸다. 아무것도 바꾸지 않고 잠금도 잡지 않는다.
+- 그 실행의 `result.json`과 `journal.jsonl`(가림본)을 읽어 Markdown 요약을 낸다. 그 밖에 기록 변경 표시(`records-changed.json`), 사람 확인을 기다리는 실행이면 판정(`review.json`), 그리고 실행 목록(`--run latest`의 선택과 손상 판정, 계획 실행이면 적용 상태 줄)을 읽는다. 아무것도 바꾸지 않고 잠금도 잡지 않는다.
 - **보고서 언어(DR-77):** CLI의 사람용 Markdown은 `CODARYN_LANG`(ko/en) → OS 로캘(Node `Intl` 기본 로캘, 8절 "언어") → en 순서이며, 이 명령은 설정 파일의 `language`를 추가로 읽지 않는다. 한국어가 선택되면 한국어 보고서다. GUI의 보고서 저장은 저장할 때의 창 언어를 쓴다. 앱·CLI 어댑터의 직접 호출에서 언어를 생략하면 기존 영어다. 모델·검증기·사용자가 쓴 글과 코드·경로는 번역하지 않으며, `report --json`·실행 기록·종료 코드는 그대로다.
 - 절: 실행 요약(실행 id, 작업, 제공자, 결과), 검증(마지막 회차와 통과하지 않은 검증기의 근거. 검증기는 순번), 보호 대상, 변경, 에이전트의 마지막 답(있을 때. 검증된 사실이 아니라는 머리말과 함께, 8절), 사용량(한도 대비, 거부된 도구 호출 수, 실패한 도구 호출 수), 검사하지 않은 범위.
 - 사용량의 도구 호출 줄은 실패가 있으면 그 수를 함께 적는다(U-18). 8절 "실패한 호출"의 실행에서는 `- Tool calls: 5 of 12 (denied: 1, failed: 3)`였다. 실패가 없으면 `, failed`가 붙지 않아 예전과 같다(3절 체험의 `Tool calls: 3 of 8 (denied: 1)`).
@@ -919,7 +919,7 @@ node dist/src/cli/main.js report --workspace D:\work\notes --run 20261112T031500
 - `--json`은 `kind:"report"` 한 줄이다. `result`는 그 실행의 `result.json`(마지막 답은 `result.finalMessage`. 없으면 `null`이고 `incomplete`다), `journal`은 기록에서 읽은 요약이다.
 - 종료: `complete`(0)는 두 파일을 모두 읽음, `incomplete`(3)는 `result.json`이 없음(실행 중이거나 쓰지 못하고 멈춤)이다. 이때는 기록만으로 만들고 "Result: none"과 기록의 종료 기록을 적는다.
 - 오류(종료 2): 그 runId의 기록이 없으면 `run_not_found`, 기록을 읽거나 해석할 수 없으면 `invalid_run_record`, 작업 공간이 없으면 `workspace_not_found`다.
-- 보고서는 이 두 파일만큼만 믿을 수 있다. 상태 디렉터리는 파일 도구에만 닫혀 있으므로, 실행 중 허용된 명령이 기록을 바꿀 수 있다.
+- 보고서는 읽는 기록만큼만 믿을 수 있다. 상태 디렉터리는 파일 도구에만 닫혀 있으므로, 실행 중 허용된 명령이 기록을 바꿀 수 있다.
 - 계획 실행은 동작 수와 다이제스트를, 사람 확인을 기다리는 실행은 확인 항목과 판정을 함께 보여 준다(18.6절). 적용 실행은 따로 만든 형식(`# Codaryn apply run report`)으로 보여 준다(18.2절).
 - 검사하지 않은 범위(`## Not checked`)의 끝에는 가림이 가리지 않는 것이 한 줄 붙는다(U-166). 실제 줄(main `07cd600`): `Masking hides only the values registered for this run and the forms of them it looks for. A secret that was not registered, another form of a value or text in another encoding (such as UTF-16) is not masked.` 적용 실행의 보고서에는 이 줄이 없다(모델에 보내는 것이 없다).
 
@@ -938,14 +938,17 @@ node dist/src/cli/main.js report --workspace D:\work\notes --run 20261112T031500
 
 작업 공간의 `.codaryn/` 폴더:
 
-- `runs/<runId>/journal.jsonl`: 한 줄에 사건 하나. `run_started`, `model_request`, `model_response`, `model_error`, `tool_decision`, `tool_result`, `file_changed`, `verifier_result`, `repair_started`, `integrity_checked`, `run_finished`. 가림본만 담는다.
+- `runs/<runId>/journal.jsonl`: 한 줄에 사건 하나. `run_started`, `model_request`, `model_response`, `model_error`, `tool_decision`, `tool_result`, `confirmation_requested`, `confirmation_answered`, `file_changed`, `verifier_result`, `repair_started`, `integrity_checked`, `state_checked`, `run_finished`. 가림본만 담는다.
 - `runs/<runId>/result.json`: stdout과 같은 객체.
 - `runs/<runId>/revert.json`: 마지막 되돌리기의 시각과 상태(11절).
 - `runs/<runId>/snapshots/`: 실행이 파일 도구로 바꾼 파일의 변경 전 원문(11절). **가림본이 아니다.**
 - `runs/<계획 실행 id>/plan.json`, `applied.json`: 제안된 계획(동작과 원본 해시)과 적용 표시(18.3절). 계획 실행의 폴더는 그 적용을 되돌리는 데 필요하다(18.8절).
 - `runs/<runId>/review.json`: 사람 확인의 판정(18.6절).
+- `runs/<runId>/records-changed.json`: 실행이 아닌 것이 그 실행의 기록을 바꿨다는 표시(16절 "실행 기록 변조").
 - `discarded/<적용 실행 id>/`: 파일 정리에서 폐기한 **사람의 파일**(18.8절). 실행 기록이 아니다.
+- `parked/<되돌린 실행 id>/`: 파일 정리의 되돌리기가 옆으로 옮겼다가 제자리에 놓지 못한 파일(되돌리기 JSON의 `skipped[].parkedAt`). Codaryn과 `cleanup`은 지우지 않으며, `doctor`의 잠금 항목이 그 수를 알린다.
 - `lock.json`: 실행 중 잠금. 기록된 프로세스가 이미 끝났으면 다음 실행이 회수한다.
+- `lock.json.reclaim`: 끝난 실행의 잠금을 회수하는 동안 회수하는 프로세스가 쥐는 파일. 그 프로세스가 아직 돌거나 파일을 읽을 수 없는 동안에는 잠금을 회수하지 않고, 회수하던 프로세스가 끝났으면 다음 시도가 치운다(17절 "멈춘 실행의 잠금이 남아 막힐 때").
 
 도구는 `.codaryn/` 안을 읽거나 쓸 수 없다. 거부된 도구 호출은 `tool_result`의 `errorCode`(`policy_denied`, `protected_span_violation`, `conflict` 등)와 `tool_decision`의 `code`(`protected_path`, `command_not_allowed` 등)로 남는다.
 
@@ -980,7 +983,7 @@ changes of run 20261112T081531Z-dfd155bd, masked with the secrets registered now
 - 다음 경우에는 그 파일의 경로와 상태만 보이고(JSON의 `unavailable`은 `masking_unverified`), 머리에 그 사실을 한 줄로 알린다.
   - 실행 뒤에 파일이 바뀌었을 때(상태 `changed_since_run`). 예: 위 실행 뒤 `summary.md`에 한 줄을 더하면
     ```
-    no text for some files: a file's text is shown only when the secrets registered now mask it as the run did and the file is as the run left it; the others have their path and state only (DR-29)
+    no text for some files: a file's text is shown only when the secrets registered now mask it as the run did and the file is as the run left it; the others have their path and state only
     == summary.md: created by the run; changed again since the run
        the text is not shown (masking_unverified)
     ```
@@ -1211,13 +1214,13 @@ codaryn: writablePaths에 없는 파일이라 거부된 쓰기: 1건. 그 파일
 ── 결과: 확인 필요 — 검증 없음 (needs-input/no_verifier) ──
 ```
 
-- 끝 요약에는 `거부된 호출: 1건`이 나온다. 마지막 안내 줄은 사람용 진행 줄이고 결과 JSON에는 들어가지 않는다.
+- 끝 요약에는 `거부된 호출: 1건`과 그 다음 줄의 `writablePaths에 없는 파일이라 거부된 쓰기: 1건`이 나온다(U-198, 코드 기준). 허용하는 법은 위 블록의 마지막 안내 줄에만 있다. 그 줄은 사람용 진행 줄이고 결과 JSON에는 들어가지 않는다.
 - 거부된 쓰기는 실행을 멈추지 않는다. 모델은 실행 기록의 도구 결과에 남은 이 글을 받는다: `error (policy_denied): denied by policy: path/path_not_writable. This task may write only certain files and this is not one of them; do not write to it.`
 - 같은 폴더에서 확인한 것:
   - 설정 파일(`--config`)에 `["src"]`, task 파일에 `["src", "todo.md"]`: `todo.md`는 여전히 거부됐다. task 파일이 넓히지 못한다.
   - 프로필 `p`에 `["src"]`, 작업 종류 정의에 `["src/new.txt", "todo.md"]`, task 파일에 `["src", "todo.md"]`를 두고 `--profile p`로 task 파일을 실행: 세 목록이 모두 덮는 `src/new.txt`만 써졌다. `todo.md`(프로필이 덮지 않음)와 `src/other.txt`(정의가 덮지 않음)는 거부되어 안내 줄이 `거부된 쓰기: 2건`이었다.
   - task 파일에 `[]`: 두 쓰기가 모두 거부됐다.
-- 잘못된 항목은 실행 전에 거부하고 실행 기록을 만들지 않는다. task 파일에 `["../outside"]`를 둔 경우의 stderr와 오류 JSON의 `message`:
+- 잘못된 항목은 실행 전에 거부하고 실행 기록을 만들지 않는다. task 파일에 `["../outside"]`를 둔 경우의 stderr 앞 두 줄과 오류 JSON의 `message`다. stderr에는 그 뒤에 `고치는 법:` 줄과 `점검: codaryn doctor` 줄이 더 붙는다:
 
 ```
 codaryn: 오류 — task 파일을 읽을 수 없거나 값이 올바르지 않습니다 (invalid_task)
@@ -1255,7 +1258,7 @@ codaryn: 오류 — task 파일을 읽을 수 없거나 값이 올바르지 않�
 - 무결성 확인의 대상에도 든다(보호 경로처럼 실행 앞뒤의 해시).
 - 명령과 함께 둘 수 없다(R-5). 읽기 제외가 하나라도 있으면 명령 규칙과 명령 검증기는 실행 전에 거부되고, `doctor`의 허용 명령 항목이 실패다(18.12절 5).
 - 사람의 화면(변경 보기, GUI의 파일 보기)과 `revert`는 읽기 제외를 보지 않는다. 막는 것은 모델로 가는 것이다.
-- GUI의 설정 화면에는 이 목록을 보이거나 고치는 칸이 없다. 설정 파일을 손으로 고친다. 설정 변경이 항목을 빼면 넓히기 확인을 거친다(18.12절 9).
+- GUI의 설정 화면 "개인정보 자료(읽기 제외)" 칸에서 설정 파일의 이 목록을 보고 더하거나 뺄 수 있다(U-247, 18.12절). 프로필·작업 종류 정의·task 파일의 목록은 거기 보이지 않는다. 설정 변경이 항목을 빼면 넓히기 확인을 거친다(18.12절 9).
 
 **묶음 크기 k(`minGroupSize`):** 읽기 제외 아래 표에서 `query_table`이 보이는 묶음의 최소 행 수다. 둘 수 있는 곳은 읽기 제외와 같다.
 - 5부터 1,000까지의 정수다. 5 아래면 `policy.minGroupSize must be a whole number from 5 to 1000`이다(18.12절 5).
@@ -1368,7 +1371,7 @@ node --test dist/tests/live/openai-live.js
 - **되돌리기:** 명령이 바꾼 파일은 대상이 아니다. 실행 중 다른 프로그램이 같은 파일을 바꾸면 스냅샷이 실제 실행 전 상태와 다를 수 있다.
 - **실행 계획(18.11절 "알려진 한계"):** 계획 기록을 다른 작업 공간에 복사하면 거기서 원래 다이제스트로 수행된다(DR-74 (4), Codex V-14 M-1). 요약은 강제되지 않고 허용한 명령은 승인한 파일에 묶이지 않는다. 계획 파일이 `writablePaths` 밖이라 계획 없이 끝난 계획 실행은 `model_error`이고 끝 요약이 모델 설정 점검을 권한다.
 - **개인정보 표(18.12절 "알려진 한계"):** 보장은 행을 보내지 않는다는 것뿐이다. 여러 질의의 차로 작은 묶음의 값을 알아낼 수 있다(Q-8). 5행 이상인 묶음의 키와 열 이름은 모델에게 간다. 읽기 제외가 걸린 확인은 대본 모델과 모의 API뿐이다.
-- **같은 실패 판정:** 숫자만 바뀌는 진전(실패 3건 → 1건)도 같은 실패로 보아 `maxSameFailures`에서 멈춘다. 임시 경로처럼 숫자가 아닌 내용이 매번 바뀌면 다른 실패로 보아 `maxRepairAttempts`와 예산 한도만 반복을 멈춘다.
+- **같은 실패 판정:** 근거에서 `#`로 바꾸는 것은 날짜·시각, 긴 16진수, 단위가 붙은 시간, 시간 키의 값뿐이다(9절 "같은 실패"). 그 밖의 값이 매번 바뀌면(임시 경로, 프로세스 번호, 포트 등) 다른 실패로 보아 `maxRepairAttempts`와 예산 한도만 반복을 멈춘다. 거꾸로 진전이 `#`로 바뀌는 값에서만 드러나면(기대한 해시나 시각만 바뀜) 같은 실패로 보아 `maxSameFailures`에서 멈출 수 있다.
 - **가림의 빈틈:** 12절 목록 밖의 변형, 다른 값과 함께 인코딩된 Base64, UTF-16·CP949 출력은 가려지지 않는다. 출력 끝에서 4096바이트보다 긴 변형이 잘리면 일부가 남을 수 있다. 아주 짧은 가릴 값이나 변수 파일의 흔한 값(예: `postgres`)은 엉뚱한 곳까지 가릴 수 있다.
 - **파일 해시 노출:** 파일 해시가 모델과 기록에 남는다. 짧은 비밀이 든 파일은 추측 검증이 가능하다.
 - **가림 개수(사용자 결정 DR-54):** 끝 요약의 가림 줄과 결과의 `masking`은 개수만 담지만 세 가지를 알린다(12절 "가림 개수가 알리는 것").
@@ -1407,9 +1410,9 @@ node --test dist/tests/live/openai-live.js
     - `run`과 `revert`의 옵션 오류일 때
     - 그 묶음은 `codaryn plan|apply|review ... | codaryn --help | codaryn --version`으로 끝나고 `changes`와 `cleanup`이 없다. 두 명령의 사용법은 `codaryn help changes`, `codaryn help cleanup`으로 본다. 다른 명령의 옵션 오류는 그 명령의 사용법만 보인다.
     - 콘솔에서는 오류 JSON 줄이 나오지 않으므로, 이 묶음을 보려면 `--json`을 준다(10절 "터미널에서").
-  - 한국어 `doctor` 표는 열이 맞지 않는다(`[정상]      설치 위치       …`, `[건너뜀]     보호 대상 경로    …`, main `76c5280`). 영어 표는 맞는다.
+  - **고쳐진 것(U-127):** 한국어 `doctor` 표의 열이 맞지 않던 것(main `76c5280`의 `[정상]      설치 위치       …`)은 화면 칸(한글은 두 칸)으로 맞추게 고쳤다(코드 기준). 영어 표는 그대로다.
 - **실행 기록 변조(결정 DR-38, DR-37 (b)):** `report`, `changes`, `revert`는 `.codaryn\`의 실행 기록을 믿는다. 이 폴더는 모델의 파일 도구로는 쓸 수 없지만, 허용한 명령이나 같은 사용자의 다른 프로그램은 쓸 수 있다.
-  - **실행 중의 변경은 알아챈다.** 실행의 시작과 끝, 그리고 명령을 돌린 뒤마다 `.codaryn\`을 살피고, 그 실행이 쓴 것 말고 바뀐 것이 있는지 본다. 다른 것이 바뀌었으면 실행을 `failed`/`state_changed`(종료 1)로 끝내고 그 실행에 "기록이 바뀜" 표시를 남긴다. 확인(main `6df2eae`, 허용한 `node` 명령이 고침): 그 실행 자신의 기록, 이미 끝난 다른 실행의 `result.json`, `.codaryn\`에 새 파일 하나 모두 이렇게 끝났다. 끝 요약은 `the state directory was changed by something other than the run, or could not be checked (failed/state_changed)`와 "허용한 명령과 검사를 살펴보라"는 안내를 낸다.
+  - **실행 중의 변경은 알아챈다.** 실행의 시작과 끝, 허용한 명령을 돌리기 전과 뒤, 검증 회차마다 검증 전과 후에 `.codaryn\`을 살피고, 그 실행이 쓴 것 말고 바뀐 것이 있는지 본다. 다른 것이 바뀌었으면 실행을 `failed`/`state_changed`(종료 1)로 끝내고 그 실행에 "기록이 바뀜" 표시를 남긴다. 확인(main `6df2eae`, 허용한 `node` 명령이 고침): 그 실행 자신의 기록, 이미 끝난 다른 실행의 `result.json`, `.codaryn\`에 새 파일 하나 모두 이렇게 끝났다. 끝 요약은 `the state directory was changed by something other than the run, or could not be checked (failed/state_changed)`와 "허용한 명령과 검사를 살펴보라"는 안내를 낸다.
   - 표시가 붙는 것은 그때 돌던 실행이다. 기록이 고쳐진 다른 실행에는 표시가 없다.
   - 표시가 있는 실행: `report`가 `This run has a records-changed mark: … this report may not match what happened.`를 낸다. `changes`는 파일 글을 보이지 않고 경로와 상태만 보인다. 사람용 글은 제목 바로 다음 줄에 `This run has a records-changed mark, so no file text is shown; only paths and states.`(한국어 `이 실행에는 기록 변경 표시가 있어 파일 글을 보이지 않습니다. 경로와 상태만 보입니다.`)를 내고, 파일마다의 이유(`masking_unverified` 등)는 따로 나온다(U-43). `changes --json`에는 `recordsChanged: true`가 있다. `revert`는 막지 않고 파일마다 스냅숏과 다이제스트를 확인하며 JSON에 `recordsChanged: true`를 싣는다. 사람용 글에는 파일 목록 뒤에 `This run has a records-changed mark. The revert still checks every file against its snapshot and digest.`(한국어 `이 실행에는 기록 변경 표시가 있습니다. 되돌리기는 그래도 파일마다 스냅샷과 다이제스트를 확인합니다.`)가 나온다(U-139). `runs`는 결과 칸 끝에 짧은 표시를 붙이고, 그 뜻은 표 아래에 한 줄로 한 번 말한다(U-157). `--json`에는 `recordsChanged: true`가 있다. `runs`의 실제 출력(U-157, 파일 하나를 만든 뒤 허용한 `node -e` 명령이 `.codaryn\`에 파일 하나를 쓴 실행):
 
@@ -1426,7 +1429,6 @@ node --test dist/tests/live/openai-live.js
   - 실행이 끝난 뒤 변경 기록 파일의 다이제스트를 지금 값으로 바꿔 넣으면, `changes`를 다른 가릴 값으로 볼 때 실행 때 가렸던 값이 그대로 보인다(DR-37 (b)). 드러나는 값은 작업 공간 파일에 이미 있는 값이다.
   - `report`는 실행 기록만큼만 믿을 수 있다.
 - **출력 언어:** U-36·U-37 뒤의 main `76c5280`을 `CODARYN_LANG=ko`로 실제 CLI로 다시 쟀다. 한국어 설정에서도 영어로 나오는 것은 다음이다.
-  - `report`의 Markdown. 실행 보고서와 적용 실행 보고서 모두다.
   - `review` 결과의 확인 항목. 머리 줄(`실행 <id>의 검토: 받아들임.`)과 끝 줄은 한국어다. 내장 `analyze`의 두 항목(`The report's interpretation matches the result table.`, `No input data the goal names is missing from the analysis.`)은 작업 종류 정의의 고정 값이라 영어다. 그 글의 언어는 사용자에게 묻기로 했다(DR-57).
   - 도움말의 사용법 줄(`usage: codaryn …`), 옵션 이름, 종료 코드 줄의 상태 낱말(`done 0`, `preview 0` 등)
   - 오류 JSON의 `message`와 모든 `--json` 출력(고정)
@@ -1442,6 +1444,7 @@ node --test dist/tests/live/openai-live.js
   - 모든 명령의 도움말 설명, 옵션 설명, 종료 코드 설명(U-35, U-53)
 - 이번에 다시 재지 못한 것:
   - 하드 링크가 없는 드라이브의 동의 질문. DR-59는 그 영어 글이 바뀌었다고 적었다.
+- 그 뒤 고쳐진 것(DR-77, 코드 기준, 다시 재지 않음): `report`의 Markdown. 실행 보고서와 적용 실행 보고서 모두 고른 언어로 나온다(10절 "보고서 언어").
 - **OS 언어 판단:** `CODARYN_LANG`과 설정의 `language`가 없으면 Node의 `Intl` 기본 로캘로 언어를 고른다. Windows에서는 이것이 표시 언어가 아니라 지역 형식을 따를 수 있다. 원하는 언어가 아니면 `CODARYN_LANG`이나 설정의 `language`로 고정한다(8절). Linux·macOS에서는 확인하지 않았다.
 - **잠금 판정:** 프로세스 id는 다시 쓰일 수 있어서, 잠금을 쥔 프로세스가 같은 프로세스인지 시작 시각으로 함께 확인한다(5초 안으로 맞으면 같은 프로세스로 본다). 끝난 실행의 잠금은 다음 실행이 회수한다. 시작 시각이 없는 잠금(이 확인이 생기기 전의 판이 쓴 것)은 프로세스 id만으로 판정하므로, 그 id를 다른 프로그램이 다시 쓰면 그 프로그램이 끝날 때까지 쥔 것으로 보인다(17절 "멈춘 실행의 잠금이 남아 막힐 때"). 생존 조회가 실패했을 때는 `ESRCH`(그런 프로세스 없음)만 종료로 보고, 권한 거부 등 다른 오류는 잠금을 쥔 것으로 보므로 `workspace_locked`(종료 6)로 끝날 수 있다.
 - **심한 부하에서의 잠금:** 시작 시각 조회(Windows PowerShell)가 5초 안에 답하지 않으면 그 잠금을 "쥐고 있음"으로 본다. 그래서 컴퓨터가 몹시 바쁠 때는 이미 끝난 실행의 잠금인데도 `workspace_locked`(종료 6)로 끝날 수 있다. 두 실행이 함께 작업 공간을 쓰지 않게 하려고 안전한 쪽으로 끝내는 것이다. 잠시 뒤 다시 실행하고, 계속되면 `doctor`의 작업 공간 잠금 항목을 본다(17절).
@@ -1476,7 +1479,7 @@ node --test dist/tests/live/openai-live.js
 | `state_dir_not_plain` | 작업 공간의 `.codaryn`이나 그 안의 `runs`가 링크·junction이거나 일반 폴더가 아니다(IR-E1). 잠금을 잡는 명령(`run`·`apply`·`review`·`revert`, GUI의 적용 전 점검과 글 저장)은 아무것도 쓰지 않고 멈춘다. 링크를 지우거나 일반 폴더로 바꾼 뒤 다시 실행한다. `cleanup`도 요약·미리보기·확인 적용 모두 이 code로 멈춘다. 같은 배치를 기록을 읽는 명령(`runs`·`report`)은 `invalid_run_record`로 거부한다 |
 | `plan_run_missing` | 되돌리려는 적용 실행의 계획 실행 폴더나 `plan.json`이 없다. 그 폴더를 지웠다면 되살린다. 없으면 그 적용은 되돌릴 수 없다(18.4절, 18.8절) |
 | `plan_secrets_differ` | 지금 등록한 가릴 값이 계획 실행 때와 다르게 계획의 경로를 가린다. 아무것도 보이거나 옮기지 않았다. 계획 실행에 쓴 task로 다시 하거나, 계획을 새로 만든다(18.3절) |
-| `run_not_plan` | `plan`·`apply`에 준 실행이 계획을 제안하고 멈춘 실행(`plan_pending`)이 아니다. 또는 `apply`의 task가 그 계획의 종류에 맞는 작업 종류를 `workflowRef`로 고르지 않았다: 이동 계획(18.3절)에는 `plan: "apply"`, 실행 계획(18.11절)에는 `plan: "run"`인 작업 종류다. 계획 실행에 쓴 task로 한다. 종류가 맞지 않을 때도 사람용 줄은 `that run has no stored plan (run_not_plan)`이고, 까닭은 오류 JSON의 `message`가 말한다. 실행 계획에 `organize` task를 주면 `that run made a plan of files to write (plan "run"), but the task given to apply resolves to plan "apply"; give the task the plan run used; nothing was moved`, 작업 종류 없는 task를 주면 `the task given to apply does not resolve to a workflow with plan "apply"; nothing was moved`다(main `0df80c6`의 실제 CLI) |
+| `run_not_plan` | `plan`·`apply`에 준 실행이 계획을 제안하고 멈춘 실행(`plan_pending`)이 아니다. 또는 `apply`의 task가 그 계획의 종류에 맞는 작업 종류를 `workflowRef`로 고르지 않았다: 이동 계획(18.3절)에는 `plan: "apply"`, 실행 계획(18.11절)에는 `plan: "run"`인 작업 종류다. 계획 실행에 쓴 task로 한다. 계획은 있는데 종류가 맞지 않으면(U-228, 힌트 `plan_kind_differs`) 사람용 줄은 `that run's plan is not of the kind the task given to apply carries out (run_not_plan)`이고 고치는 법 줄은 `Give apply the same task form the plan run used: …`다. 까닭은 오류 JSON의 `message`가 말한다. 실행 계획에 `organize` task를 주면 `that run made a plan of files to write (plan "run"), but the task given to apply resolves to plan "apply"; give the task the plan run used; nothing was moved`(main `0df80c6`의 실제 CLI), 작업 종류 없는 task를 주면 `that run made a plan of moves and discards (plan "apply"), but the task given to apply resolves to no plan mode; give the task the plan run used; nothing was moved or run`이다(실행 계획이면 괄호 앞이 `a plan of files to write (plan "run")`, 코드 기준) |
 | `plan_not_approved` | `--digest`가 없거나 그 계획의 다이제스트와 맞지 않는다. `plan`으로 다이제스트를 보고 앞 12자 이상을 준다 |
 | `plan_already_applied` | 그 계획은 이미 적용됐다. 결과는 `report --run <적용 실행 id>`로 본다. 다시 하려면 `revert --run <적용 실행 id>`로 되돌린 뒤 `run`으로 새 계획을 만든다. 오류 설명의 고칠 곳은 `To fix: See codaryn report. To do it again, revert it, then make a new plan with codaryn run.`(한국어 `고치는 법: codaryn report로 결과를 보고, 다시 하려면 되돌린 뒤 codaryn run으로 새 계획을 만드세요.`)이다(main `cd1cace`) |
 | `run_not_awaiting_review` | `review`에 준 실행이 `awaiting_review`로 끝나지 않았다 |

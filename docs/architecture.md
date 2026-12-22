@@ -1,6 +1,6 @@
 # Codaryn 아키텍처
 
-현재 의존 방향 보완(2026-11-15, C11 완료 검증 대상 main37fb966a): 공통 규칙을 app으로, JSON/Markdown 표시를 presentation으로 분리했다. 물리 app roots66 전체의 혼합 source union과 새 production runtime에서 각각 CLI0·unknown0·실제 종료0을 확인했고, 별도 독립 검토와 원본 selftest30/입력147 동일성도 통과했다. [최신 CP51](pm-status.md)과 [어댑터 계약 3·7.2절](design/adapter-contract.md)이 현재 상태다. 아래 f8fb993/3aca6b5의 CLI 이행·app→CLI 임시 의존 서술은 그 판의 이력이며 현재 의존 수로 쓰지 않는다. 실제 API·모델과 설치 패키지 등 전체 제품 완료를 뜻하지 않는다.
+현재 의존 방향 보완(2026-11-15, C11 완료 검증 대상 main37fb966a): 공통 규칙을 app으로, JSON/Markdown 표시를 presentation으로 분리했다. 물리 app roots66 전체의 혼합 source union과 새 production runtime에서 각각 CLI0·unknown0·실제 종료0을 확인했고, 별도 독립 검토와 원본 selftest30/입력147 동일성도 통과했다. [PM 상태](pm-status.md)의 최신 체크포인트와 [어댑터 계약 3·7.2절](design/adapter-contract.md)이 현재 상태다(이 보완은 CP51 당시에 썼다). 아래 f8fb993/3aca6b5의 CLI 이행·app→CLI 임시 의존 서술은 그 판의 이력이며 현재 의존 수로 쓰지 않는다. 실제 API·모델과 설치 패키지 등 전체 제품 완료를 뜻하지 않는다.
 
 현재 CLI 구조 확인(2026-11-24, main `944e0e82` 소스 읽기): DR-65의 C1~C11 범위 공통 규칙 이동과 app→CLI 임시 의존 제거는 완료했다. 아래 날짜가 붙은 목록의 “`changes`뿐”은 당시 상태다. 현재 CLI는 실행 준비·조립·수명, 보고·되돌리기·실행 목록의 공통 규칙, doctor·models·init core를 앱 계층과 공유한다. 모든 명령이 `CodarynApp`의 공개 메서드만 부르는 것은 아니며 CLI 고유 인자 해석·질문·출력은 남는다([어댑터 계약 3·7.2절](design/adapter-contract.md)).
 
@@ -51,7 +51,7 @@
   - 단일 패키지의 예외: 독립 GUI는 같은 저장소의 `gui/`에 별도 매니페스트(`gui/package.json`)로 둔다. 루트 `package.json`은 GUI 의존성을 갖지 않는다. **구현(코드 기준)**
     - VS Code 확장의 `vscode/`(VX-D3)는 **중단**(DR-20)이다. 그 전에 커밋된 `vscode/src/core`는 그 시험과 함께 지웠다(DR-66, U-81).
 - [선택] 엔진은 하나다. CLI와 독립 GUI는 엔진을 부르는 어댑터이며 작업 논리를 갖지 않는다(M-2). **일부**
-  - 어댑터가 함께 쓰는 실행 준비(입력 해석, 실행 전 보안 검사, 조립, 실행 수명)를 앱 계층 `src/app`에 둔다(AC-D1). `src/app`은 있고, GUI 엔진 호스트는 앱 계층만 부른다(`gui/src/engine-host/host.ts`).
+  - 어댑터가 함께 쓰는 실행 준비(입력 해석, 실행 전 보안 검사, 조립, 실행 수명)를 앱 계층 `src/app`에 둔다(AC-D1). `src/app`은 있고, GUI 엔진 호스트는 실행·기록·설정을 앱 계층으로 부른다(`gui/src/engine-host/host.ts`). 표시용으로 `i18n`, `cli/text-safety.js`(`app/input/text-safety`를 다시 내보냄), `cli/human/output.js`와 `contracts`의 표도 읽는다(`gui/src/engine-host/main.ts`).
   - CLI의 `run`은 앱의 `prepareTask`·조립·`runLife`를, 계획 적용은 `applyLife`를 공유한다. `report`·`revert`·`runs`도 공통 읽기·되돌리기·작업 공간/실행 참조 규칙을 쓰며, `doctor`·`models`·`init`는 앱 core를 직접 부른다. `changes`는 앱의 공개 명령을 부른다. C1~C11의 공통 규칙 이행은 완료됐지만 CLI 고유 parser·질문·출력까지 모두 이동한 것은 아니다([어댑터 계약 7.2절](design/adapter-contract.md)). 다음 DR-65의 진행 순서·병합 조건은 이행 때 적용한 결정의 이력이다. 사용자 결정으로 이행은 "최종 설계까지 구현"에 들지만, 실행 중 권한 확인·GUI 남은 항목·사용성 지적 뒤에 직렬로 하고, 단위마다 고정 출력이 글자까지 같아야 병합한다(DR-65).
   - AC-D16이 허용한 app→CLI 임시 의존은 C11에서 제거했다. 현재 `src/app` 소스에서 CLI를 향하는 정적 import·재수출, 동적 import·require, 실행 경로 문자열 의존은 없다. 옛 CLI 경로의 재수출은 CLI→app 방향이다.
   - 같은 대본을 CLI와 GUI 엔진 호스트로 돌려 결과와 기록을 비교하는 계약 층 시험은 여덟 사례다. 모두 실제 CLI와 별도 엔진 호스트의 전체 저장 result·journal을 비교한다. CP53의 한 사례(`823486b5`, `gui/tests/unit/cli-host-parity.test.ts`)와 `gui/tests/unit/cli-host-contract.test.ts`의 C-1~C-7이다. C-1~C-4(`d692e8d6`)는 검증 실패 뒤 재수정, 도구 호출 한도, 모델 요청 중 취소, 권한 질문의 기본 거부(`by: "default"`)이고, C-5~C-7(`809cb4f2`)은 사람의 거부(`by: "user"`), 질문 중 취소(`by: "cancelled"`), 질문 대기의 시간 한도(`by: "default"`, `max_duration`)다. C-4~C-7은 루프백 가짜 API를 쓴다.
@@ -62,7 +62,7 @@
 
 ## 2. 모듈
 
-`src/` 아래 열네 개 모듈이 있다(코드 기준).
+`src/` 아래 열다섯 개 모듈이 있다(코드 기준).
 
 | 모듈 | 책임 | 알지 못해야 하는 것 | 상태 |
 | --- | --- | --- | --- |
@@ -70,25 +70,26 @@
 | `cli` | 명령 인자 해석과 5절의 명령 연결, 터미널 질문·사람용 출력(`cli/human`)·진행 표시·프로세스 신호 포트. 설정·task 해석과 보안 검사·조립·실행 수명은 앱의 공통 core를 사용하며 옛 경로는 재수출을 유지한다 | 모델 형식, 도구 내부 | 구현. 연결되지 않았던 줄 프로토콜 코드 `cli/protocol`은 지웠다(DR-20, DR-66, U-81) |
 | `engine` | 상태 기계, 모델↔도구 반복, 한도, 가림 적용 순서, 검증 회차, 재수정 판단, 무결성·상태 디렉터리 점검 시점(DR-38), 에이전트의 마지막 답(`final-message.ts`, DR-47), 승인한 계획의 적용(`apply.ts`, GT-D4) | 파일 시스템, Git, 테스트 러너, 제공자 형식 | 구현 |
 | `model` | 제공자 중립 `complete`·모델 목록. `anthropic`(Messages API), `openai`(Responses API, DR-31), 두 제공자가 함께 쓰는 전송 `http`, 대본 제공자 `scripted.ts` | 파일 시스템, 정책 | 구현. 실제 API 미확인 |
-| `tools` | 내장 도구 네 개(`read_file`, `search_files`, `write_file`, `run_command`), 작업 종류 도구 두 개(`inspect_files`, `propose_plan`, `workflow-tools.ts`), 명령 실행기(`command-runner.ts`, Windows 실행 `windows-launch.ts`), 계획 적용기(`plan-executor.ts`, `plan-files.ts`) | 모델 제공자 | 구현 |
+| `tools` | 내장 도구 네 개(`read_file`, `search_files`, `write_file`, `run_command`), 작업 종류 도구 네 개(`inspect_files`, `propose_plan`, `propose_changes`는 `workflow-tools.ts`, `query_table`은 `query-table.ts`), 명령 실행기(`command-runner.ts`, Windows 실행 `windows-launch.ts`), 계획 적용기(`plan-executor.ts`, `plan-files.ts`) | 모델 제공자 | 구현 |
 | `policy` | 호출 허용·거부 판정(경로, 명령, 네트워크, 파괴적 동작, 계획 행동 `planActions`), 보호 경로 | 모델 출력의 의도 | 구현 |
 | `privacy` | 가림(치환), 토큰 검증, 필드 단위 복원, 원위치 문서 재구성. 실행 단위 메모리 대응표 | 작업 유형 | 구현 |
 | `verify` | 검증기 `command`, `file_rules`, `data_checks`(`tabular`을 쓴다)와 적용 실행마다 만드는 `inventory`(설정할 수 없다). 무결성 목록(`integrity.ts`) | 수정 방법 | 구현 |
 | `store` | journal(가림본 기록), result.json, 작업 공간 잠금(`lock.ts`), 스냅샷과 되돌리기(`changes.ts`, 적용 실행은 `apply-revert.ts`), 계획과 적용 표시(`plan.ts`), 폐기 보관함(`discarded.ts`), 사람 확인(`review.ts`), 실행 목록(`runs.ts`), 정리(`cleanup.ts`), 상태 디렉터리 점검(`state-guard.ts`)과 기록 변경 표시(`marks.ts`, DR-38), 계획 뒤 점검하지 못한 실행 찾기(`unchecked.ts`, U-29) | 모델 제공자 | 구현 |
 | `workspace` | 허용 루트 안의 경로 해석(링크·8.3 이름 해석), 텍스트 읽기, 원자적 쓰기, 목록 | 정책 판단 | 구현 |
-| `app` | 어댑터 공통 계층. 실행 전 입력 검사(`app/input`: 보안 검사, 글 정리, 설치 위치, 실행 id, 사람용 글 꼴. C-3a)도 여기에 있고 CLI가 가져다 쓴다. `startRun`(이벤트, 취소, 결과 저장), `report`·`reportMarkdown`·`revert`·`listRuns`·`resolveRun`, 정리(`stateSummary`, `previewCleanup`, `applyCleanup`), `doctor`, 설정(`readSettings`, `createSettings`, 설정 변경 제안·적용), `listModels`·`selectModel`, `changes`, `plan`·`applyPlan`·`review`(`src/app/types.ts`의 `CodarynApp`, 코드 기준) | 어댑터의 화면과 인자 형식, 프로세스 전역(`process.env`, 신호, stdout) | C1~C11 범위의 공통 규칙 이동·app→CLI 임시 의존 제거 완료. CLI와 GUI가 공통 core를 공유한다. CLI 고유 질문·출력과 일부 명령 parser는 CLI에 남는다 |
-| `i18n` | 사람용 고정 문구 카탈로그(ko, en)와 언어 선택(N-4) | 파일·환경의 값 | 구현. CLI와 GUI 엔진 호스트가 쓴다 |
-| `workflows` | 내장 작업 종류 정의 다섯 개(`general`, `code`, `document`, `analyze`, `organize`). 로직 없는 데이터 상수([범용 작업](design/general-tasks.md) 4절) | 실행 논리 | 구현 |
+| `app` | 어댑터 공통 계층. 실행 전 입력 검사(`app/input`: 보안 검사, 글 정리, 설치 위치, 실행 id, 사람용 글 꼴. C-3a)도 여기에 있고 CLI가 가져다 쓴다. `startRun`(이벤트, 취소, 결과 저장), `report`·`reportMarkdown`·`revert`·`listRuns`·`resolveRun`, 정리(`stateSummary`, `previewCleanup`, `applyCleanup`), `doctor`, 설정(`readSettings`, `createSettings`, `settingsSuggestions`, 설정 변경 제안·적용), `listModels`·`selectModel`, `changes`, 작업 공간 보기(`listWorkspaceDir`, `readWorkspaceText`, `writeWorkspaceText`), 실행 사건 목록 `listRunEvents`, `plan`·`checkApply`·`applyPlan`·`review`(계약 `src/contracts/app.ts`의 `CodarynApp` 메서드 26개. `src/app/types.ts`가 다시 내보낸다, U-254, 코드 기준) | 어댑터의 화면과 인자 형식, 프로세스 전역(`process.env`, 신호, stdout) | C1~C11 범위의 공통 규칙 이동·app→CLI 임시 의존 제거 완료. CLI와 GUI가 공통 core를 공유한다. CLI 고유 질문·출력과 일부 명령 parser는 CLI에 남는다 |
+| `presentation` | 어댑터가 함께 쓰는 표시. ASCII JSON 한 줄(`json.ts`, N-19)과 실행·적용 보고서 Markdown(`report.ts`, `report-core.ts`, 언어별 `report-localized.ts`·`report-words.ts`) | 엔진, 모델 제공자, 파일 시스템(지금 import 없음, 코드 기준) | 구현. 앱 계층(`report-commands.ts`, `settings-commands.ts`)과 CLI(`guard.ts`, `report.ts`)가 쓴다 |
+| `i18n` | 사람용 고정 문구 카탈로그(ko, en)와 언어 선택(N-4) | 파일·환경의 값 | 구현. CLI, 앱 계층(`app/environment.ts`, `app/settings-commands.ts`), `presentation`(`report-words.ts`)과 GUI 엔진 호스트가 쓴다 |
+| `workflows` | 내장 작업 종류 정의 여섯 개(`general`, `code`, `document`, `analyze`, `organize`, `analyze-private`)와 정의를 task 설정으로 펼치는 순수 함수 `resolveWorkflow`. 파일·환경·엔진을 읽지 않는다([범용 작업](design/general-tasks.md) 4절, GT-D12) | 실행 논리 | 구현 |
 | `tabular` | 표(CSV, TSV, JSON Lines) 해석과 집계. 순수 함수. 표를 조각 단위로 읽는다(U-202) | 파일 시스템, 모델 | 구현. `data_checks` 검증기와 `query_table` 도구(U-208)가 쓴다 |
 
 - 의존 방향
-  - 엔진은 `contracts`만 import한다(코드 기준). `cli/assemble.ts`와 `app/assemble.ts`가 모듈을 만들어 `EngineDeps`로 엔진에 넣는다. **구현**
-  - 목표는 `cli` → `app` → (`engine`, `store`, `tools`, `policy`, `privacy`, `verify`, `workspace`, `model`) → `contracts`다. C1~C11에서 공통 규칙을 앱으로 옮기고 app→CLI 역방향 임시 의존을 제거했다(AC-D16은 과거 이력). CLI의 모든 명령을 앱의 단일 공개 메서드로만 연결했다는 뜻은 아니다.
+  - 엔진은 `contracts`만 import한다(코드 기준). 조립 하나(`app/assembly.ts`, U-285)가 모듈을 만들어 `EngineDeps`로 엔진에 넣는다. 앱 계층은 `app/assemble.ts`로 훅을 얹어 부르고, `cli/assemble.ts`는 옛 이름을 다시 내보낸다. **구현**
+  - 목표는 `cli` → `app` → (`engine`, `store`, `tools`, `policy`, `privacy`, `verify`, `workspace`, `model`) → `contracts`다. C1~C11에서 공통 규칙을 앱으로 옮기고 app→CLI 역방향 임시 의존을 제거했다(AC-D16은 과거 이력). CLI의 모든 명령을 앱의 단일 공개 메서드로만 연결했다는 뜻은 아니다. 표시 모듈 `presentation`(JSON 한 줄, 보고서 Markdown)은 `cli`와 `app`이 함께 쓰고, `contracts`, `i18n`과 앱의 입력 도우미(`app/input`, `app/model-text.ts`)를 가져온다.
   - "다른 모듈은 각 모듈의 `index.ts` 공개 export로만 쓴다"는 규칙도 **일부**다. CLI가 `app/input`과 명령별 core 등 앱의 하위 모듈을 직접 가져다 쓰는 경로가 남아 있다.
-  - `src` 밖의 어댑터: `gui/`(Electron, DR-20). 엔진 호스트는 빌드한 엔진(`dist/src`)을 불러 앱 계층을 쓴다. `vscode/src/core`는 지웠다(DR-20, DR-66, U-81).
+  - `src` 밖의 어댑터: `gui/`(Electron, DR-20). 엔진 호스트는 빌드한 엔진(`dist/src`)을 불러 앱 계층을 쓰고, 표시에 쓰는 `i18n`, `cli/text-safety.js`, `cli/human/output.js`와 `contracts`의 표도 읽는다(`gui/src/engine-host/main.ts`). `vscode/src/core`는 지웠다(DR-20, DR-66, U-81).
 - 작업 유형(워크플로)
   - 작업 종류 정의(도구 묶음, 지시문, 계획 방식, 완료 방식, 기본값과 상한)를 내장(`src/workflows`)과 사용자 설정 `workflows`에 두고, task의 `workflowRef`나 간편 형식의 `--workflow <id>`로 고른다(GT-D1, GT-D2). **구현**
-  - CLI가 정의를 펼쳐 명시적 task 필드로 엔진에 넣는다. 엔진은 정의 이름을 모른다.
+  - 앱 계층의 실행 준비(`app/prepare.ts`의 `prepareTask`가 `resolveWorkflow`를 부른다)가 정의를 펼쳐 명시적 task 필드로 엔진에 넣는다. CLI와 GUI가 이 준비를 함께 쓴다. 엔진은 정의 이름을 모른다.
   - `workflowRef`가 없는 task는 단계 4 전과 똑같이 실행된다. task의 `workflow`는 자유 문자열 이름표로 남는다(GT-U14).
 
 분할한 파일(현재 상태 2026-11-26, main `c1b95a5d`; IR-26 3단계). 큰 파일 하나를 옛 경로의 facade와 하위 모듈로 나눴다. facade가 옮긴 공개 이름을 이름으로 다시 내보내므로 공개 경로와 이름은 그대로다. 본문은 바이트 그대로 옮겼고, 단위마다 공개 값과 참조, 빌드 JS 본문, 모듈 평가 순서를 대조하고 다른 세션이 검토했다.
@@ -126,7 +127,7 @@
 | Tool | `ToolDescriptor`, `BUILTIN_TOOLS`, `WORKFLOW_TOOLS`(tool.ts). 표시 등급, 요구 권한, 복원 허용 필드(`restoreFields`), 문서 필드(`documentFields`), 계획으로 끝내는 도구의 `endsRun: "plan"` |
 | Artifact | 별도 타입 없음. 파일 변경 기록 `FileChangeRecord`(경로, 전후 해시, 생성 여부), 저장한 계획 `StoredPlan`, `EngineResult`(result.json)가 대신한다 |
 | Verifier | `VerifierConfig`(`command`, `file_rules`, `data_checks`), `RawVerifierResult`, `VerifierResult`(verify.ts). 결과는 pass, fail, inconclusive와 근거, 검사한 것, 한계. `inventory`는 설정할 수 없는 종류다 |
-| Policy | `PolicyConfig`(명령 허용 규칙, network, destructive, `restorePathTokens`, `protectedPaths`, `planActions`)와 `PolicyGate`(policy.ts) |
+| Policy | `PolicyConfig`(task.ts. 명령 허용 규칙, network, destructive, `restorePathTokens`, `protectedPaths`, `planActions`, 읽기 제외 경로 `unreadablePaths`, 묶음 크기 k `minGroupSize`, 쓰기 허용 경로 `writablePaths`)와 `PolicyGate`(policy.ts) |
 
 그 밖의 계약:
 - `model.ts`: 메시지·응답·사용량, 대본 형식.
@@ -134,19 +135,19 @@
 - `journal.ts`, `changes.ts`, `engine.ts`: 기록 사건, 스냅샷, 결과, 종료 코드. CLI 오류 계약(code, 종료 코드, 범주, hint, 입력 진단)은 `engine-errors.ts`에 있고 `engine.ts`가 같은 이름으로 다시 내보낸다(IR-26 3단계, 2절 끝).
 - `plan.ts`, `workflow.ts`: 계획과 적용(행동, 다이제스트, 적용 기록 사건), 작업 종류 정의와 사람 확인. 계획의 공통 부분(행동, 가린 경로의 보이는 부분, 승인 통로, 동의)은 `plan-core.ts`, 파일 쓰기 계획(DR-69)은 `plan-changes.ts`, 적용 항목·적용 journal·적용 결과는 `plan-apply.ts`에 있고 `plan.ts`가 다시 내보낸다.
 - `state.ts`: 상태 디렉터리 점검(DR-38). `cleanup.ts`: 정리.
-- `config.ts`: 설정 파일과 제공자 표 `API_PROVIDERS`. `integrity.ts`: 무결성. `commands.ts`: report, doctor, models. `human.ts`: 사람용 문구 계약(고정 문구 표 `FIXED_MESSAGES`와 그 id 형은 IR-26으로 `human-messages.ts`에 있고, `human.ts`가 같은 이름으로 다시 내보내 공개 경로는 그대로다). `workspace.ts`: 작업 공간.
+- `config.ts`: 설정 파일과 제공자 표 `API_PROVIDERS`. `integrity.ts`: 무결성. `commands.ts`: report, doctor, models. `human.ts`: 사람용 문구 계약(고정 문구 표 `FIXED_MESSAGES`와 그 id 형은 IR-26으로 `human-messages.ts`에 있고, `human.ts`가 같은 이름으로 다시 내보내 공개 경로는 그대로다). `workspace.ts`: 작업 공간. `query.ts`: 표 집계 도구 `query_table`의 인자·결과, 묶음 크기 k의 기본과 범위, 작업 종류 `analyze-private`의 id와 문제 코드(DR-70).
 
 어댑터 계약([어댑터 계약](design/adapter-contract.md) 4·5절)
 - 타입은 계약 `src/contracts/app.ts`에 있다(U-254). 공통 형은 `app-core.ts`, 설정은 `app-settings.ts`, 파일 보기는 `app-files.ts`, 계획 수명은 `app-plans.ts`에 있고(IR-26 3단계, 모두 형만), `app.ts`가 다시 내보낸다. `src/app/types.ts`는 같은 이름을 그대로 넘긴다(`StartRunRequest`, `RunHandle`, `RunEvent`, `RunObserver`, `AppError` 등, 코드 기준). **일부**
 - 실행 요청의 `workflowRef`(DR-2), 계획 보기·`applyPlan(runId, digest)`·`review`(DR-1), 다시 가린 변경 비교 `changes`(DR-7)는 앱 계층에 있다. **구현**
-- `Journal.append`는 저장한 레코드를 돌려주지 않는다(`append(event): Promise<void>`, 코드 기준). AC-D3은 **없음**이다.
+- `Journal.append`는 저장한 레코드(`seq`·`at`·`runId`)를 돌려준다(`append(event): Promise<JournalRecord>`, U-262, 코드 기준). AC-D3은 **구현**이다.
 - 확인 질문 기록(`confirmation_requested`, `confirmation_answered`)과 `ConfirmRequest`는 **구현**(U-74, DR-1, DR-3)이다. 앱 계층은 엔진의 질문을 `RunObserver.confirm`으로 어댑터에 넘긴다(U-108, `app/permission.ts`). 통로가 없거나, 답하다 실패하거나, 답이 정한 결정이 아니면 `dismissed`이고, 엔진은 그것을 `deny`/`default`로 기록한다(DR-10, 코드 기준).
 
 범용 작업 계약([범용 작업](design/general-tasks.md) 9절, G-A). **구현**
 - task·설정: `workflowRef`, 펼친 `tools`·`instructions`·`plan`·`completion`, 정책 `planActions`, 설정 `workflows`.
 - 도구: `propose_plan`, `inspect_files`.
 - 결과 이유: `plan_pending`·`awaiting_review`·`consent_required`(`needs-input`), `plan_stale`·`apply_incomplete`(`failed`). 적용 결과는 실행 결과와 같은 이유 표를 쓴다(DR-16).
-- 기록 사건: 계획 실행은 일반 실행의 사건을 쓴다(`propose_plan`의 `tool_result`). 적용 실행은 `apply_started`, `plan_checked`, `plan_item_started`, `file_moved`, `file_discarded`, `plan_item_failed`를 쓴다(`plan.ts`, 코드 기준). 설계안의 `plan_proposed`, `plan_rejected`, `plan_approved`는 두지 않았다.
+- 기록 사건: 계획 실행은 일반 실행의 사건을 쓴다(`propose_plan`의 `tool_result`). 적용 실행은 `apply_started`, `plan_checked`, `plan_item_started`, `file_moved`, `file_discarded`, `plan_item_failed`를 쓴다(`plan-apply.ts`, `plan.ts`가 다시 내보낸다, 코드 기준). 설계안의 `plan_proposed`, `plan_rejected`, `plan_approved`는 두지 않았다.
 - 검증기: `data_checks`, `inventory`. `inventory`는 계획 대상의 해시와 나머지의 경로·크기 목록을 쓰고 자체 상한을 둔다(DR-6).
 - `ask`(명령 규칙의 `confirm` 표시)와 `EngineDeps.confirm`은 엔진에 있다(U-74, DR-3). 판정과 기록 차례는 3절 끝에 있다. **구현**
 
@@ -170,9 +171,9 @@
 
 ## 4. 실행 흐름(`codaryn run`)
 
-### 4.1 실행 전(CLI, `src/cli/run.ts`)
+### 4.1 실행 전(앱 계층, `src/app/prepare.ts`)
 
-하나라도 실패하면 아무것도 만들지 않고 오류로 끝난다. 출력 형식은 4.3 끝에 있다. 순서는 `run.ts` 머리 주석의 1~8이다(코드 기준). `plan`, `apply`, `review`도 1~7을 같이 쓴다(DR-17).
+하나라도 실패하면 아무것도 만들지 않고 오류로 끝난다. 출력 형식은 4.3 끝에 있다. 순서는 `src/cli/run.ts` 머리 주석의 1~8이다(코드 기준). 1~7은 앱 계층의 `prepareTask`(`src/app/prepare.ts`, U-287)이고, 8부터는 실행 수명 `runLife`(`src/app/run-life.ts`, U-296)다. CLI와 GUI가 함께 쓴다. `plan`, `apply`, `review`도 1~7을 같이 쓴다(DR-17).
 
 1. 인자를 해석한다. 명령줄의 경로가 UNC·장치 경로이면 거부한다(S-5). `--env-file`과 `--env-file-if-exists`는 거부한다(T-15, V-3).
 2. `--vars-file`을 읽어(BOM이면 거부) 환경에 적재한다. 새로 생긴 값은 비밀 후보로 둔다(S-4). 이미 있는 변수가 이긴다.
@@ -188,13 +189,13 @@
    - 쓰는 제공자의 키는 길이와 상관없이 등록한다. 다른 제공자의 키 변수 값은 20자 이상일 때만 등록한다(DR-34 (b), `MIN_OTHER_PROVIDER_KEY_LENGTH`, 코드 기준).
 8. 모델 제공자를 만든다(6절). 그다음 조립한 엔진에 넘긴다.
 
-### 4.2 조립(`src/cli/assemble.ts`)
+### 4.2 조립(`src/app/assembly.ts`)
 
 - 순서: 작업 공간 → **잠금**(P-4, T-9) → 가림 게이트 → 정책 게이트 → 명령 실행기 하나(도구와 검증기가 공유, T-1) → 실행 기록기 묶음(`createRunRecorders`: journal, 변경 기록기, 계획 기록기, 상태 디렉터리 점검기. DR-38) → 도구 → 검증기 → 무결성 검사기(코드 기준).
 - 상태 디렉터리 점검기는 같은 기록기 묶음에서 만든다. 그래야 실행이 스스로 쓴 기록을 변경으로 보지 않는다(`src/contracts/state.ts`).
 - 무결성 검사기는 보호 경로나 `integrity.paths`가 있을 때만 만든다(U-1).
 - 잠금과 journal은 엔진이 아니라 조립 단계가 연다. 실행이 끝나면 result.json을 쓰고 잠금을 푼다.
-- GUI 쪽은 앱 계층의 `app/assemble.ts`가 같은 일을 한다.
+- 조립은 하나다(U-237, U-285). CLI는 훅 없는 `assembleRun`을 쓰고, 앱 계층(GUI 쪽)은 `app/assemble.ts`의 `createAppAssemble`이 같은 조립에 훅(명령 실행기의 부모 환경 DR-4, `onAssembled`, 잠금을 풀지 못한 알림 U-193)을 얹어 쓴다. `src/cli/assemble.ts`는 옛 이름을 다시 내보낸다.
 
 ### 4.3 엔진(`src/engine`)
 
@@ -228,7 +229,7 @@
    8. `tool_result`(쓰기면 `file_changed`) 기록
    - 모델에 제시하는 도구는 task의 도구 묶음뿐이다. 묶음 밖 호출은 `unknown_tool`이다(GT-E1).
    - 모델이 준 도구 이름과 호출 id는 기록 전에 제한한다. 모르는 이름은 `unknown_tool`로, 안전한 id 규칙에 맞지 않는 id는 `codaryn-call-`로 시작하는 새 id로 기록한다(AC-D15, 코드 기준).
-   - 계획 단계(GT-E3, GT-E5): `endsRun: "plan"`인 도구(`propose_plan`)가 성공하면 `needs-input`/`plan_pending`으로 끝난다. 결과에 계획의 다이제스트와 행동 수(`plan`), 에이전트의 계획 설명(`planSummary`, U-59)을 담는다.
+   - 계획 단계(GT-E3, GT-E5): `endsRun: "plan"`인 도구(`propose_plan`, 계획 방식 `run`에서는 `propose_changes`)가 성공하면 `needs-input`/`plan_pending`으로 끝난다. 결과에 계획의 다이제스트와 행동 수(`plan`), 에이전트의 계획 설명(`planSummary`, U-59)을 담는다.
 4. 모델이 도구 호출 없이 끝나면 검증 회차로 간다.
    1. `before_verify` 무결성·상태 디렉터리 점검
    2. 검증기 실행. 근거는 가린 뒤 자른다(T-6).

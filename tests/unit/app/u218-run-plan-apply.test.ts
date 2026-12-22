@@ -17,16 +17,16 @@
  */
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, test } from "node:test";
-import type { TestContext } from "node:test";
 import { createCodarynApp } from "../../../src/app/index.js";
 import type { AppError, AppHooks, ApplyHandle, ApplyObserver, CodarynApp, PlanCheck, RunEvent, TaskForm } from "../../../src/app/index.js";
 import type { ConfirmRequest, EngineResult, JournalRecord } from "../../../src/contracts/index.js";
 import { runApprovedPlan as engineRunApprovedPlan } from "../../../src/engine/index.js";
 import { releaseLock } from "../../../src/store/index.js";
+import { heldFileOpener } from "../../support/held-file.js";
+import type { HeldFile } from "../../support/held-file.js";
 import { WRITE_NOTES, appEnvironment, exists, readJournal, setupRun, taskForm, taskRequest } from "./support.js";
 
 const windowsOnly = process.platform === "win32" ? false : "a handle that does not share deletion is made with PowerShell on Windows";
@@ -83,40 +83,8 @@ async function started(app: CodarynApp, made: Made, observer?: PlanObserver): Pr
   return applied.handle;
 }
 
-/** A real owned handle; null means the parent explicitly releases it. */
-interface HeldFile { readonly closed: Promise<void>; release(): Promise<void> }
-async function holdOpen(t: TestContext, file: string, autoCloseMs: number | null = null, share: "Read" | "None" = "Read"): Promise<HeldFile> {
-  // A timed hold is a .NET sleep, not Start-Sleep, whose first run looks the command up and adds 0.4-0.7 s
-  // (u176-lock-release.test.ts). The cases here release explicitly (null), so they wait for stdin.
-  const wait = autoCloseMs === null ? 'if ([Console]::In.ReadLine() -ne "release") { exit 2 }' : '[System.Threading.Thread]::Sleep(' + autoCloseMs + ')';
-  const script = '$h = [System.IO.File]::Open($env:U218_FILE, "Open", "Read", "' + share + '"); try { [Console]::Out.WriteLine("held"); ' + wait + ' } finally { $h.Dispose() }';
-  const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, U218_FILE: file }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-  let ended = false, released = false, expired = false, output = "", errors = "";
-  child.stderr.on("data", (chunk: Buffer) => { errors = (errors + chunk.toString()).slice(-2048); });
-  child.stdin.on("error", () => undefined);
-  // A safety bound, independent of the release/retry timing the case verifies.
-  const watchdog = setTimeout(() => { expired = true; if (child.exitCode === null && child.signalCode === null) child.kill(); }, 60_000);
-  watchdog.unref();
-  const closed = new Promise<void>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code) => {
-      ended = true; clearTimeout(watchdog);
-      if (code === 0 && !expired) resolve(); else reject(new Error('holder failed (watchdog=' + expired + ', code=' + code + '): ' + errors));
-    });
-  });
-  void closed.catch(() => undefined);
-  const release = async (): Promise<void> => {
-    if (!ended && !released) { released = true; child.stdin.end("release\n"); }
-    await closed;
-  };
-  t.after(release);
-  await new Promise<void>((resolve, reject) => {
-    child.stdout.on("data", (chunk: Buffer) => { output += chunk.toString(); if (output.includes("held")) resolve(); });
-    child.once("error", reject);
-    child.once("close", () => reject(new Error('holder ended before readiness: ' + errors)));
-  });
-  return { closed, release };
-}
+/** U-218's holder (tests/support/held-file.ts), passing the file in U218_FILE as before. */
+const holdOpen = heldFileOpener("U218_FILE");
 
 describe("U-218: applyPlan carries out a run plan through the CLI's way", () => {
   test("the handle names the carrying run before its first event; its events reach onRunEvent; the result names the plan run", async () => {

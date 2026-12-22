@@ -18,10 +18,10 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import type { TestContext } from "node:test";
 
 import { acquireLock, inspectLock, processStartTime, releaseLock } from "../../../src/store/index.js";
 import { RELEASE_RETRY_DELAYS_MS } from "../../../src/store/lock.js";
+import { heldFileOpener } from "../../support/held-file.js";
 
 const roots: string[] = [];
 after(async () => {
@@ -36,41 +36,8 @@ const clock = { now: () => Date.now() };
 const lockFile = (root: string): string => join(root, ".codaryn", "lock.json");
 const OWN_START = new Date(performance.timeOrigin).toISOString();
 const windowsOnly = process.platform === "win32" ? false : "a handle that does not share deletion is made with PowerShell on Windows";
-/** A real owned handle; null means the parent explicitly releases it. `isOpen`: the holder has not ended yet. */
-interface HeldFile { readonly closed: Promise<void>; release(): Promise<void>; isOpen(): boolean }
-async function holdOpen(t: TestContext, file: string, autoCloseMs: number | null = null, share: "Read" | "None" = "Read"): Promise<HeldFile> {
-  // The timed hold is a .NET sleep, not Start-Sleep: PowerShell finds the Start-Sleep command only when it
-  // first runs it, after "held", and that took about 0.4-0.7 s here, so a "300 ms" hold lasted 0.7-0.9 s,
-  // as long as the release's whole retry window (RELEASE_RETRY_DELAYS_MS, 775 ms), and the case flaked.
-  const wait = autoCloseMs === null ? 'if ([Console]::In.ReadLine() -ne "release") { exit 2 }' : '[System.Threading.Thread]::Sleep(' + autoCloseMs + ')';
-  const script = '$h = [System.IO.File]::Open($env:U176_FILE, "Open", "Read", "' + share + '"); try { [Console]::Out.WriteLine("held"); ' + wait + ' } finally { $h.Dispose() }';
-  const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, U176_FILE: file }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-  let ended = false, released = false, expired = false, output = "", errors = "";
-  child.stderr.on("data", (chunk: Buffer) => { errors = (errors + chunk.toString()).slice(-2048); });
-  child.stdin.on("error", () => undefined);
-  // A safety bound, independent of the release/retry timing the case verifies.
-  const watchdog = setTimeout(() => { expired = true; if (child.exitCode === null && child.signalCode === null) child.kill(); }, 60_000);
-  watchdog.unref();
-  const closed = new Promise<void>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code) => {
-      ended = true; clearTimeout(watchdog);
-      if (code === 0 && !expired) resolve(); else reject(new Error('holder failed (watchdog=' + expired + ', code=' + code + '): ' + errors));
-    });
-  });
-  void closed.catch(() => undefined);
-  const release = async (): Promise<void> => {
-    if (!ended && !released) { released = true; child.stdin.end("release\n"); }
-    await closed;
-  };
-  t.after(release);
-  await new Promise<void>((resolve, reject) => {
-    child.stdout.on("data", (chunk: Buffer) => { output += chunk.toString(); if (output.includes("held")) resolve(); });
-    child.once("error", reject);
-    child.once("close", () => reject(new Error('holder ended before readiness: ' + errors)));
-  });
-  return { closed, release, isOpen: () => !ended };
-}
+/** U-176's holder (tests/support/held-file.ts), passing the file in U176_FILE as before. */
+const holdOpen = heldFileOpener("U176_FILE");
 const transient = (error: unknown): boolean => ["EBUSY", "EPERM"].includes(String((error as { code?: unknown }).code));
 
 describe("U-176 (1): releaseLock tries again when the lock file is held open", () => {

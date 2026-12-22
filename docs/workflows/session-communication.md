@@ -145,6 +145,8 @@ node scripts/pm-session-comms.mjs watch --pm D:/project/Codaryn --notify --pm-pa
 node scripts/pm-session-comms.mjs ack --pm D:/project/Codaryn --id ops-example --sha <REPORT_SHA256> --read
 ```
 
+위 `watch --notify --pm-pane w3:p3` 예는 codex-review 신원 전용이라 지금 배치에서는 닿지 않는다(아래 "지금(D06 뒤)의 입력 확인"). `poll`(`--notify` 없음)과 `ack`는 지금도 쓴다.
+
 watch는 foreground의 PM 권한 문맥에서 실행한다. 제한 실행은 `--iterations N`으로 한다. PM working일 때는 큐를 보존하고, idle/done일 때만 metadata prompt를 보낸다. blocked/unknown/quota UI에는 입력/승인 응답하지 않는다. 메시지 직전에 고정 PM/worker의 현재 metadata를 다시 확인하며 Herdr의 blocked-prompt 거부도 그대로 따른다.
 
 지금(D06 뒤)의 입력 확인은 다음과 같다(CP-105·CP-108).
@@ -154,7 +156,7 @@ watch는 foreground의 PM 권한 문맥에서 실행한다. 제한 실행은 `--
 
 이력(D06 전): dispatch/PM 알림 대상의 visible 화면에 정상 `› Ask Codex` 입력 footer가 있어야 했다. 이 판정 규칙은 codex-review 알림 경로의 코드에 그대로 남아 있다. 마지막 footer와 그 뒤 입력 UI 영역만 판정하므로 정상 완료 본문의 승인·한도 설명이나 번호 답변은 입력을 막지 않는다. 인용된 가짜 footer 뒤 실제 선택 메뉴가 있으면 거부한다. 좁은 pane의 줄바꿈은 허용하지만 현재 UI의 알려진 승인/선택/한도 화면, footer 없음, visible 조회 실패는 모두 `VISIBLE_UNCONFIRMED`로 큐에 보존하며 입력하지 않는다. `agent get`은 JSON, `agent read --source visible`은 plain stdout인 계약을 분리했다. 화면 본문은 저장/출력하지 않으며 UI 응답·raw keys fallback은 없다.
 
-`HERDR_ENV=1`은 필수다. backend의 상속 pane이 다른 프로젝트 pane으로 남는 경우 PM이 `--pm-pane w3:p3`를 명시할 수 있다. 이것은 다른 target을 허용하는 옵션이 아니다. 실제 codex-review/w3:p3/Codex identity와 PM process/agent cwd를 검증한 뒤 mismatch/명시 override 여부만 기록하며 환경변수는 바꾸지 않는다. 다른 pane 값과 worker의 override는 거부한다. 권한이 막히면 서버를 재시작하거나 권한을 넓히지 말고 PM 권한 문맥에서 실행한다.
+`HERDR_ENV=1`은 필수다. backend의 상속 pane이 다른 프로젝트 pane으로 남는 경우 PM이 `--pm-pane w3:p3`를 명시할 수 있다(codex-review 신원 전용이라 지금 배치에서는 닿지 않는다, 위 "지금(D06 뒤)의 입력 확인"). 이것은 다른 target을 허용하는 옵션이 아니다. 실제 codex-review/w3:p3/Codex identity와 PM process/agent cwd를 검증한 뒤 mismatch/명시 override 여부만 기록하며 환경변수는 바꾸지 않는다. 다른 pane 값과 worker의 override는 거부한다. 권한이 막히면 서버를 재시작하거나 권한을 넓히지 말고 PM 권한 문맥에서 실행한다.
 
 ACK된 job은 PM의 불변 registry/inbox/ack 일치만으로 closed를 반환한다. 이후 PM commit, worker branch/HEAD 이동, 세션 교체, 원본 task/report 정리가 과거 ACK를 REJECTED로 퇴행시키지 않는다. active/new ID의 checkout·subject·identity gate는 그대로다. legacy 보고에는 STARTED를 추정/위조하지 않는다. 이미 시작된 legacy job은 PM이 실제 SHA/상태/보고 digest를 별도 운영 기록에 명시해 수동 인수하며, 이 도구의 미래 job 계약에 자동 편입하지 않는다.
 

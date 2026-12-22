@@ -233,7 +233,7 @@
 | N-1 | 기본 설정 위치 한 곳을 자동으로 읽는다(Windows `%APPDATA%\Codaryn\config.json`, 그 밖 `$XDG_CONFIG_HOME/codaryn/config.json`). `--config` > `CODARYN_CONFIG` > 기본 위치. 작업 공간 안이면 거부(S-1). C-3 개정 |
 | N-2 | `codaryn init`: 터미널에서만 묻고 기본 위치에 설정 파일을 만든다. 기존 파일은 덮어쓰지 않는다. 키는 받지 않는다 |
 | N-3 | 모델 자리표시자(`<...>`, 빈 값)는 `doctor`와 `run`이 미설정으로 본다 |
-| N-4 | 사람용 메시지 ko·en. `CODARYN_LANG` > 설정 `language` > OS 표시 언어(실제 판단은 OS 로캘의 언어 부분: CLI는 Node `Intl` 기본 로캘, GUI 창은 Electron `app.getLocale()`). 코드·JSON 필드·종료 코드는 영어로 고정 |
+| N-4 | 사람용 메시지 ko·en. `CODARYN_LANG` > 설정 `language` > OS 표시 언어(실제 판단은 OS 로캘의 언어 부분: CLI는 Node `Intl` 기본 로캘, GUI 창은 Electron `app.getLocale()`). 코드·JSON 필드·종료 코드는 영어로 고정. (PM 주석 CP-112: CLI에서 설정 `language`는 DR-77에 따라 `run`의 글과 실행 계획을 적용하는 `apply`의 실행 글에만 쓰인다. 다른 명령은 `CODARYN_LANG` → OS 로캘 → en. GUI 창 글은 N-4 순서 그대로다.) |
 | N-5 | stdout JSON 한 줄은 그대로. stderr에 사람용 오류와 실행 끝 요약을 내고 `--quiet`면 뺀다. 진행 줄의 코드는 괄호에 둔다 |
 | N-6 | 설정·task 오류는 필드 위치, JSON 문법 오류는 줄·열을 알린다. 값은 적지 않는다 |
 | N-7 | `codaryn runs`, `--run latest`, `revert --dry-run`, 이미 되돌린 실행 표시 |

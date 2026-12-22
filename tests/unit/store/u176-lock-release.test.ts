@@ -21,6 +21,7 @@ import { after, describe, test } from "node:test";
 import type { TestContext } from "node:test";
 
 import { acquireLock, inspectLock, processStartTime, releaseLock } from "../../../src/store/index.js";
+import { RELEASE_RETRY_DELAYS_MS } from "../../../src/store/lock.js";
 
 const roots: string[] = [];
 after(async () => {
@@ -35,8 +36,8 @@ const clock = { now: () => Date.now() };
 const lockFile = (root: string): string => join(root, ".codaryn", "lock.json");
 const OWN_START = new Date(performance.timeOrigin).toISOString();
 const windowsOnly = process.platform === "win32" ? false : "a handle that does not share deletion is made with PowerShell on Windows";
-/** A real owned handle; null means the parent explicitly releases it. */
-interface HeldFile { readonly closed: Promise<void>; release(): Promise<void> }
+/** A real owned handle; null means the parent explicitly releases it. `isOpen`: the holder has not ended yet. */
+interface HeldFile { readonly closed: Promise<void>; release(): Promise<void>; isOpen(): boolean }
 async function holdOpen(t: TestContext, file: string, autoCloseMs: number | null = null, share: "Read" | "None" = "Read"): Promise<HeldFile> {
   // The timed hold is a .NET sleep, not Start-Sleep: PowerShell finds the Start-Sleep command only when it
   // first runs it, after "held", and that took about 0.4-0.7 s here, so a "300 ms" hold lasted 0.7-0.9 s,
@@ -68,7 +69,7 @@ async function holdOpen(t: TestContext, file: string, autoCloseMs: number | null
     child.once("error", reject);
     child.once("close", () => reject(new Error('holder ended before readiness: ' + errors)));
   });
-  return { closed, release };
+  return { closed, release, isOpen: () => !ended };
 }
 const transient = (error: unknown): boolean => ["EBUSY", "EPERM"].includes(String((error as { code?: unknown }).code));
 
@@ -79,7 +80,13 @@ describe("U-176 (1): releaseLock tries again when the lock file is held open", (
       const root = await workspace();
       assert.ok((await acquireLock({ workspaceRoot: root, runId: "run-a", clock })).ok);
       const holder = await holdOpen(t, lockFile(root), 300, share);
+      // The release must meet the held file and go through its retries; a hold that ended before it
+      // would let this case pass without them (review L-1).
+      assert.equal(holder.isOpen(), true, "the holder still holds the file when the release starts");
+      const started = performance.now();
       assert.equal(await releaseLock({ workspaceRoot: root, runId: "run-a" }), true);
+      const took = performance.now() - started;
+      assert.ok(took >= (RELEASE_RETRY_DELAYS_MS[0] ?? 0), `the release waited at least once before trying again (${Math.round(took)} ms)`);
       await holder.closed;
       assert.equal(existsSync(lockFile(root)), false);
       assert.ok((await acquireLock({ workspaceRoot: root, runId: "run-b", clock })).ok);

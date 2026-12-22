@@ -35,6 +35,10 @@ const WINDOWS = process.platform === "win32";
  * Starts a holder that waits for <workspace>/.codaryn/lock.json, opens it without delete sharing,
  * waits until a result.json appears under the run records (the run is about to release its lock)
  * and keeps holding `holdMs` more. It writes "ready" when it waits and a line to its log at the end.
+ * Both waits are .NET sleeps, not Start-Sleep: PowerShell looks Start-Sleep up on its first run (0.4-0.7 s
+ * on Windows, u176-lock-release.test.ts). When result.json was already there at the first check, the
+ * poll never ran and that lookup fell inside the timed hold; when the poll's first run paid it, it
+ * delayed `$seen`, so the run met a longer hold either way.
  */
 function startHolder(t: TestContext, sb: Sandbox, holdMs: number): { readonly child: ChildProcess; readonly ready: string; readonly log: string } {
   const state = path.join(sb.workspace, ".codaryn");
@@ -47,9 +51,9 @@ function startHolder(t: TestContext, sb: Sandbox, holdMs: number): { readonly ch
     "$end = [DateTime]::Now.AddSeconds(60); $f = $null",
     "while ($f -eq $null -and [DateTime]::Now -lt $end) { if ([IO.File]::Exists($lock)) { try { $f = [IO.File]::Open($lock, 'Open', 'Read', 'Read') } catch {} } }",
     `if ($f -eq $null) { [IO.File]::WriteAllText(${quote(log)}, 'never held'); exit 0 }`,
-    "while (-not ([IO.Directory]::Exists($runs) -and @([IO.Directory]::GetFiles($runs, 'result.json', 'AllDirectories')).Count -gt 0) -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 5 }",
+    "while (-not ([IO.Directory]::Exists($runs) -and @([IO.Directory]::GetFiles($runs, 'result.json', 'AllDirectories')).Count -gt 0) -and [DateTime]::Now -lt $end) { [System.Threading.Thread]::Sleep(5) }",
     "$seen = [DateTime]::Now",
-    `Start-Sleep -Milliseconds ${holdMs}`,
+    `[System.Threading.Thread]::Sleep(${holdMs})`,
     "$f.Close()",
     `[IO.File]::WriteAllText(${quote(log)}, 'held ' + [int]([DateTime]::Now - $seen).TotalMilliseconds + ' ms after the result')`,
   ].join("; ");

@@ -28,7 +28,7 @@ U333 최초 u22 원인, U321 부모 교체/마지막 검사 뒤 hard-link 경합
   - U-165 판(코드는 main `3aca6b5`와 같고 문서만 다르다, nd-docs가 실행): 타입 검사 통과, 유닛 3,281건 중 3,276 통과·0 실패·4 건너뜀·todo 1, 통합 590건 통과, 비밀 검사(`--tracked`) 통과.
   - GUI는 이번에 다시 재지 않았다. 마지막으로 적힌 것은 main `2ee6c0b`의 유닛 193건, 연기 시험 191건 통과다(GUI 담당 측정).
 
-일정과 비용은 정하지 않았다. 단계 전환과 후보 채택은 Codex(위임 기간에는 임시 PM)가 판단한다. 이 계획의 설계 선택은 2026-11-12 Codex가 검토해 채택했다. 구조는 [architecture.md](architecture.md), 근거는 [decisions.md](decisions.md)를 따른다.
+일정과 비용은 정하지 않았다. 단계 전환과 후보 채택은 관리자(기본은 Codex, 위임이 active인 동안은 그 위임의 PM)가 판단한다. 이 계획의 설계 선택은 2026-11-12 Codex가 검토해 채택했다. 구조는 [architecture.md](architecture.md), 근거는 [decisions.md](decisions.md)를 따른다.
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |

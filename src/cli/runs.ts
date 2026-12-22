@@ -23,7 +23,7 @@ import {
 import type { HumanOutput, RunListing, RunsOutput } from "../contracts/index.js";
 import { listRuns } from "../store/index.js";
 import type { CommandOutcome, JsonOutcome } from "./guard.js";
-import { ENV_FILE_REFUSED_MESSAGE } from "./args.js";
+import { ENV_FILE_REFUSED_MESSAGE, refusesEnvFile } from "./args.js";
 import { STORE_RUN_REFERENCE_DEPS, resolveRunReference } from "./run-ref.js";
 import { argumentsError, cliError } from "./run.js";
 import { knownKeyValues } from "../app/input/settings.js";
@@ -35,8 +35,6 @@ import { resolveWorkspaceRoot } from "../app/workspace-root.js";
 export { resolveWorkspaceRoot };
 
 export const RUNS_USAGE = "codaryn runs [--workspace <dir>] [--limit <n>] [--json]";
-/** Same names args.ts refuses in every command (T-15, V-3; PM decision N2). */
-const NODE_ENV_FILE_FLAG = /^--env-file(-if-exists)?(=|$)/;
 
 export interface RunsArgs {
   readonly command: "runs";
@@ -58,7 +56,8 @@ export type ParseRunsArgsOutcome =
 export function parseRunsArgs(argv: readonly string[]): ParseRunsArgsOutcome {
   const [command, ...rest] = argv;
   if (command !== "runs") return { ok: false, message: RUNS_USAGE };
-  if (rest.some((item) => NODE_ENV_FILE_FLAG.test(item))) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  // T-15, V-3, PM decision N2: the names every command refuses, matched in args.ts (refusesEnvFile).
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   let workspace: string | null = null;
   let limit: number | null = null;
   let json = false;

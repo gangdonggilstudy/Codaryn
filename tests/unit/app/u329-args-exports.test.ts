@@ -10,7 +10,7 @@ const names = [
   "INIT_USAGE", "MODELS_USAGE", "PLAN_USAGE", "REPORT_USAGE", "REVERT_USAGE", "REVIEW_USAGE",
   "RUNS_USAGE", "RUN_ID_PATTERN", "RUN_USAGE", "TASK_FORM_USAGE", "USAGE", "parseApplyArgs", "parseArgs",
   "parseDoctorArgs", "parseInitArgs", "parseModelsArgs", "parsePlanArgs", "parseReportArgs", "parseRevertArgs",
-  "parseReviewArgs", "workflowOf",
+  "parseReviewArgs", "refusesEnvFile", "workflowOf",
 ] as const;
 
 test("U-329: both public namespaces preserve the full legacy value inventory", () => {

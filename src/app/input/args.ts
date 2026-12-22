@@ -90,6 +90,16 @@ export const ENV_FILE_REFUSED_MESSAGE =
 /** `--env-file`, `--env-file-if-exists`, alone or with `=value`. No value can start with "--". */
 const NODE_ENV_FILE_FLAG = /^--env-file(-if-exists)?(=|$)/;
 
+/**
+ * T-15, V-3, PM decision N2: whether the arguments after the command word hold one of Node's two
+ * env-file names (NODE_ENV_FILE_FLAG), anywhere. Every command's parser asks this right after its
+ * command word, before any option is read, and then fails with ENV_FILE_REFUSED_MESSAGE alone (no
+ * hint): the parsers here and changes, runs and cleanup in src/cli. The one place the names are matched.
+ */
+export function refusesEnvFile(rest: readonly string[]): boolean {
+  return rest.some((item) => NODE_ENV_FILE_FLAG.test(item));
+}
+
 const REVERT_OPTIONS = ["--workspace", "--run"] as const;
 type RevertOption = (typeof REVERT_OPTIONS)[number];
 // DR-49 (U-23): `--json` as for `run` (SWITCHES).
@@ -213,7 +223,7 @@ export type ParseRevertArgsOutcome =
 export function parseRevertArgs(argv: readonly string[]): ParseRevertArgsOutcome {
   const [command, ...rest] = argv;
   if (command !== "revert") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const read = readOptions<RevertOption, RevertSwitch>(rest, REVERT_OPTIONS, USAGE, REVERT_SWITCHES);
   if (!read.ok) return read;
   const workspace = read.values.get("--workspace");
@@ -250,7 +260,7 @@ export type ParseReportArgsOutcome =
 export function parseReportArgs(argv: readonly string[]): ParseReportArgsOutcome {
   const [command, ...rest] = argv;
   if (command !== "report") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const read = readOptions<ReportOption, JsonSwitch>(rest, REPORT_OPTIONS, `usage: ${REPORT_USAGE}`, JSON_SWITCH);
   if (!read.ok) return read;
   // U-17 (UXM-19, DR-46): a reading command takes the current directory when --workspace is left out.
@@ -282,7 +292,7 @@ export type ParseDoctorArgsOutcome =
 export function parseDoctorArgs(argv: readonly string[]): ParseDoctorArgsOutcome {
   const [command, ...rest] = argv;
   if (command !== "doctor") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const read = readOptions<DoctorOption, JsonSwitch>(rest, DOCTOR_OPTIONS, `usage: ${DOCTOR_USAGE}`, JSON_SWITCH);
   if (!read.ok) return read;
   const taskPath = read.values.get("--task") ?? null;
@@ -328,7 +338,7 @@ export type ParseModelsArgsOutcome =
 export function parseModelsArgs(argv: readonly string[]): ParseModelsArgsOutcome {
   const [command, ...rest] = argv;
   if (command !== "models") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const read = readOptions<ModelsOption, JsonSwitch>(rest, MODELS_OPTIONS, `usage: ${MODELS_USAGE}`, JSON_SWITCH);
   if (!read.ok) return read;
   return {
@@ -364,7 +374,7 @@ export type ParseInitArgsOutcome =
 export function parseInitArgs(argv: readonly string[]): ParseInitArgsOutcome {
   const [command, ...rest] = argv;
   if (command !== "init") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const read = readOptions<InitOption, JsonSwitch>(rest, INIT_OPTIONS, `usage: ${INIT_USAGE}`, JSON_SWITCH);
   if (!read.ok) return read;
   return {
@@ -431,7 +441,7 @@ export interface PlanArgs {
 export function parsePlanArgs(argv: readonly string[]): { readonly ok: true; readonly args: PlanArgs } | ArgsFailure {
   const [command, ...rest] = argv;
   if (command !== "plan") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const read = readOptions<(typeof TASK_FORM_OPTIONS)[number] | "--run", JsonSwitch>(rest, [...TASK_FORM_OPTIONS, "--run"], `usage: ${PLAN_USAGE}`, JSON_SWITCH);
   if (!read.ok) return read;
   const form = taskFormOf(read.values, PLAN_USAGE, { reads: true, light: true });
@@ -464,7 +474,7 @@ const DIGEST_PREFIX = /^[0-9a-f]+$/;
 export function parseApplyArgs(argv: readonly string[]): { readonly ok: true; readonly args: ApplyArgs } | ArgsFailure {
   const [command, ...rest] = argv;
   if (command !== "apply") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const options = [...TASK_FORM_OPTIONS, "--run", "--digest", "--cancel-file"] as const;
   // DR-49 (U-23): `--json` as for `run` (SWITCHES).
   const read = readOptions<(typeof options)[number], "--quiet" | typeof UNSAFE_MOVE_CONSENT_ARGUMENT | "--json">(rest, options, `usage: ${APPLY_USAGE}`, [
@@ -512,7 +522,7 @@ export interface ReviewArgs {
 export function parseReviewArgs(argv: readonly string[]): { readonly ok: true; readonly args: ReviewArgs } | ArgsFailure {
   const [command, ...rest] = argv;
   if (command !== "review") return UNKNOWN_COMMAND;
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const options = [...TASK_FORM_OPTIONS, "--run", "--note"] as const;
   const read = readOptions<(typeof options)[number], "--accept" | "--reject" | "--json">(rest, options, `usage: ${REVIEW_USAGE}`, [
     "--accept",
@@ -532,17 +542,13 @@ export function parseReviewArgs(argv: readonly string[]): { readonly ok: true; r
   return { ok: true, args: { command: "review", form: form.form, runId, verdict: accept ? "accepted" : "rejected", note, json: read.switches.has("--json") } };
 }
 
-function isEnvFileFlag(item: string): boolean {
-  return NODE_ENV_FILE_FLAG.test(item);
-}
-
 export function parseArgs(argv: readonly string[]): ParseArgsOutcome {
   const [command, ...rest] = argv;
   // Every command word but run's is dispatched before; what reaches here is no command (U-37).
   if (command !== "run") return VERSION_WORDS.has(command) ? { ok: false, message: USAGE, hint: "version_no_json" } : UNKNOWN_COMMAND;
   // Checked by name before anything else, so the hint is not lost in the generic usage message.
   // No value can start with "--", so the name is a flag wherever it appears.
-  if (rest.some(isEnvFileFlag)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
 
   const read = readOptions<Option, Switch>(rest, OPTIONS, USAGE, SWITCHES, true);
   if (!read.ok) return read;

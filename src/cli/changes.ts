@@ -32,7 +32,7 @@ import { ANTHROPIC_API_KEY_ENV, LATEST_RUN_ALIAS, RUNS_MAX_LIMIT, planApplyState
 import type { MessageCatalog, RunId, RunListEntry } from "../contracts/index.js";
 import { toCliError } from "../app/index.js";
 import type { ChangedFileView, ChangesOutput, CodarynApp, TaskForm } from "../app/index.js";
-import { ENV_FILE_REFUSED_MESSAGE, RUN_ID_PATTERN } from "./args.js";
+import { ENV_FILE_REFUSED_MESSAGE, RUN_ID_PATTERN, refusesEnvFile } from "./args.js";
 import type { ArgsFailure } from "./args.js";
 import { jsonLine } from "./guard.js";
 import type { CommandOutcome } from "./guard.js";
@@ -57,14 +57,13 @@ export type ParseChangesArgsOutcome = { readonly ok: true; readonly args: Change
 
 const OPTIONS = ["--task", "--workspace", "--profile", "--config", "--vars-file", "--run"] as const;
 type Option = (typeof OPTIONS)[number];
-/** Same names args.ts refuses in every command (T-15, V-3). */
-const NODE_ENV_FILE_FLAG = /^--env-file(-if-exists)?(=|$)/;
 
 /** Each option at most once with a value that is not empty and does not start with "--". */
 export function parseChangesArgs(argv: readonly string[]): ParseChangesArgsOutcome {
   const [command, ...rest] = argv;
   if (command !== "changes") return { ok: false, message: CHANGES_USAGE, hint: "unknown_command" };
-  if (rest.some((item) => NODE_ENV_FILE_FLAG.test(item))) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
+  // T-15, V-3: the names every command refuses, matched in args.ts (refusesEnvFile).
+  if (refusesEnvFile(rest)) return { ok: false, message: ENV_FILE_REFUSED_MESSAGE };
   const values = new Map<Option, string>();
   let json = false;
   for (let index = 0; index < rest.length; index += 1) {

@@ -1,18 +1,37 @@
 # Codaryn 세션 통신
 
-## 2026-11-28 D01 운영자 전환
+## 2026-11-28 D01 운영자 전환과 2026-12-22 D06 작업자 Claude 전환
 
-현재 권한은 관리용 main `docs/pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`와 [D01 인계](../operations/pm-handoff-2026-11-28.md)를 따른다. 2026-11-28 `ORCHESTRATOR_ACCEPTED` 뒤의 배치는 다음과 같다.
+현재 권한은 관리용 main `docs/pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`와 [D01 인계](../operations/pm-handoff-2026-11-28.md)를 따른다. 2026-12-22 사용자 지시 D06(CP-105)으로 작업자 넷은 Claude Code 세션(새 대화)이 되었다. 슬롯 이름(`codex-worker`, `codex-worker-2`~`4`)은 도구·기록의 고정 ID라 그대로 두었고, Herdr 이름도 그 값이다. 이름의 codex는 옛 슬롯 이름일 뿐이다. 현재 배치는 다음과 같다.
 
 | 현재 역할 | 이름 | pane | agent 종류 | 도구 작업 공간 |
 | --- | --- | --- | --- | --- |
-| PM | cdr-claude05 | w3:pP | claude | 관리 main |
-| worker(이전 PM) | codex-worker | w3:pJ | codex | claude-general |
-| worker | codex-worker-2 | w3:pK | codex | codex-verify |
-| worker | codex-worker-3 | w3:pM | codex | claude-adapter |
-| worker | codex-worker-4 | w3:pN | codex | claude-store |
+| PM(위임 `pm-20261128-claude-01`) | cdr-claude05 | w3:pP | claude | 관리 main |
+| worker(이전 PM) | codex-worker | w3:pJ | claude(D06) | claude-general |
+| worker | codex-worker-2 | w3:pK | claude(D06) | codex-verify |
+| worker | codex-worker-3 | w3:pM | claude(D06) | claude-adapter |
+| worker | codex-worker-4 | w3:pN | claude(D06) | claude-store |
 
-기존 등록·회수·ACK 파일 계약과 닫힌 기록은 그대로다. 통신 스크립트의 자동 보조 전송 gate(codex-review/`w3:p3`)도 바꾸지 않았다. PM은 file-only `register`·`dispatch`·`poll`·`ack`를 쓰고, worker 전달은 PM 도구 `.codaryn/pm-tools/native-dispatch-20261128.mjs`로 한 번만 한다. 이 helper는 새 위임, worker의 이름·pane·terminal·Codex 종류·cwd, idle/done과 정상 `› Ask Codex` 입력 화면을 확인하며 이전 claim을 재전송하지 않는다. Herdr가 `w3:pJ` Codex의 이름을 비울 수 있어 그 pane·terminal에서만 이름 없는 codex-worker를 받는다. `register`가 이름을 요구하면 PM이 그 pane의 이름을 `codex-worker`로 되돌린 뒤 등록한다. 아래 과거 작업자 표는 해당 시점의 기록이다.
+이력: 2026-11-28 `ORCHESTRATOR_ACCEPTED` 뒤부터 D06 전까지 작업자 넷의 agent 종류는 codex였다.
+
+통신 스크립트 `scripts/pm-session-comms.mjs`는 PM 결정 COM-D6에 따라 네 작업자 슬롯의 종류를 `claude`로 확인한다. 아래 항목은 그대로다.
+
+- 이름·pane·terminal·cwd·session digest 확인과 정확한 이름 확인(이름 없는 세션 거부)
+- 파일 계약과 닫힌 기록 검증
+- `claude-worker`(`w3:pH`) 항목
+- 자동 보조 전송 gate(codex-review/`w3:p3`/Codex 종류와 `› Ask Codex` 판정)
+
+그래서 `dispatch --send`는 Claude 작업자의 화면을 읽지 않는다. 먼저 PM 전송 신원 확인에서 실패하지 않으면, prompt와 claim 없이 `VISIBLE_UNCONFIRMED`로 보류한다. `poll --notify`·`watch --notify`·`checkPM`은 지금도 codex-review 신원을 요구한다.
+
+PM은 file-only `register`·`dispatch`·`poll`·`ack`를 쓰고, worker 전달은 PM 도구 `.codaryn/pm-tools/native-dispatch-20261128.mjs`로 한 번만 한다. CP-105(D06) 뒤 이 helper는 다음을 확인하며 이전 claim을 재전송하지 않는다.
+
+- 새 위임
+- worker의 정확한 이름·pane·terminal·Claude 종류·cwd
+- idle/done과 Claude 입력 상자 판정
+
+이름 없는 세션은 받지 않는다. `register`도 정확한 이름을 요구한다. 그래서 Herdr가 이름을 비우면 PM이 그 pane의 이름을 슬롯 이름으로 되돌린 뒤 등록한다.
+
+이력(D06 전): helper는 Codex 종류와 정상 `› Ask Codex` 입력 화면을 확인했다. Herdr가 `w3:pJ` Codex의 이름을 비울 수 있어 그 pane·terminal에서만 이름 없는 codex-worker를 받았다. 이 예외는 CP-105에서 삭제했다. 아래 과거 작업자 표는 해당 시점의 기록이다.
 
 ## 2026-11-27 운영과 Codex 작업자 3·4 추가 (이력)
 

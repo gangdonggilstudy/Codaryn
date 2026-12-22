@@ -133,6 +133,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
   3. 단위 3(문서·플랫폼 표)에서 사용 안내·민감정보 처리 문서의 보장 문구를 고칠지.
 - **왜 사용자 결정인가:** 지원 OS는 제품 범위다("사용자가 제품 방향과 범위를 정한다", `AGENTS.md:11`). 단위 2는 기록 형식과 공개 동작을 바꾼다.
 - **근거:** `docs/pm-status.md:89–95`. 설계 보고와 그 질문(Git 밖, `.worktrees/claude-general/.codaryn/session-comms/durability-design-codex1-01/`), 기록별 sync 표(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir18-durability-review-codex4-01/report.md`).
+- **후보 표:** 지원 OS·파일시스템 범위별로 지금 코드·기록·검증과 결정 뒤 일을 정리한 [O-2 후보 표](pending-user-decisions-o2.md)가 있다(결정이 아니며 새 권고를 하지 않는다).
 
 **설계의 방향 선택지(`docs/pm-status.md:91`, PM이 "나"를 골랐다)**
 

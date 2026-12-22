@@ -1,0 +1,361 @@
+# 사용자 결정 대기 항목
+
+- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목).
+- **결정은 사용자가 한다. 이 문서는 흩어진 기록을 한곳에 정리했을 뿐 결정을 대신하지 않는다.**
+- 항목마다 선택지(가·나…) 가운데 하나를 고르거나 "보류"(지금 상태로 두고 나중에 다시 본다)를 고르면 된다.
+- 권고는 기록(PM 결정, 검토 보고, 설계 문서)에 있는 것만 옮겼다. 기록에 없으면 "권고 없음"이라 적었고, 이 문서가 새로 권고하지 않는다.
+- 일의 크기는 모두 어림이다([추정]). 저장소의 소스·시험·문서에서 인용한 문장은 그대로 옮겼다.
+- 항목 출처: pm-status CP-106 "배정할 수 없는 것", CP-107 "남은 위험", 작업 지시 `user-decision-packet-codex1-01`의 질문 1.
+- 작업자 보고서처럼 Git 밖에 있는 운영 기록(작업자 worktree의 `.codaryn/` 보고, 관리용 `.codaryn/`의 패킷 등)은 경로와 한두 줄 요약만 적었다. 이 기록은 관리용 PC에만 있고 원격에 백업되지 않아(14번 항목) 독자가 원문과 대조할 수 없다.
+
+## 요약 표
+
+| 번호 | ID | 한 줄 | 선택지 | 기록의 권고 | 결정 뒤 크기 [추정] |
+| --- | --- | --- | --- | --- | --- |
+| 1 | IR21-1·2 | 입력 오류의 사람용 "고치는 법"이 실제 할 일과 다름 | 3 (유지·문구만·새 hint 줄) | 검토 권고 있음, PM 권고 없음 | 문구만: 4~5파일 10~50줄. 새 hint: 6~9파일 40~120줄 |
+| 2 | IR5-2 | 변경 뒤 내부 오류에도 "같은 명령을 다시 실행" 안내 | 2 (유지·바꿈) | 검토 권고 있음(문안 없음) | 2~3파일 10~30줄 |
+| 3 | IR19-4 문구 | 설정 파일 쓰기 실패 안내 "그대로"가 드문 경우에 어긋남 | 2 (유지·바꿈) | 검토 권고 유지, PM 권고 없음 | 5~8파일 10~25줄 |
+| 4 | 내구성 단위 2·3 (O-2) | 지원 OS·파일시스템과 기록 형식·공개 동작 변경 승인 | 2 + O-2 범위 | 방향 "나"는 PM이 정함, O-2 목록 권고 없음 | 단위 2: 400~700줄, 단위 3: 200~350줄 |
+| 5 | doctor 공용 판정 | doctor의 Node 판정을 준비 점검과 같게 할지 | 2 (지금대로·연결) | 설계 초기 권고(연결), PM은 미룸 | 300~600줄 |
+| 6 | 실제 API 3.1 | 실제 Anthropic 점검을 사용자가 실행할지·언제 | 2 (실행·보류) | 실행 직전 질문의 권고(초안)만 | 사용자 30분 안쪽, PM 작은 기록 |
+| 7 | 키 없는 수동 12항목 | 실제 터미널·대화상자·IME·낭독기 관찰 | 2 (실행·보류) | 시점 권고 없음 | 사용자 몇 시간 |
+| 8 | M-3.19 | 꾸러미 앱 화면을 사람이 확인 | 2 (실행·보류) | 시점 권고 없음 | 사용자 15~30분 |
+| 9 | GUI-D9 | 서명·설치 파일·외부 게시 승인 | 2 (미룸·제안서 배정) | "그대로 미룬다"(D-10) | 큼(제안서→검토→승인→실행) |
+| 10 | E-5·E-6 | GUI 프로필 내용 편집, 들여쓰기 키(보류 중) | 2 (보류 유지·재개) | 재개 권고 없음 | E-5: 600~1200줄, E-6: 100~300줄 |
+| 11 | IR-11~15 | 원 검토 원문이 없어 보류 중인 안내 개선 다섯 | 3 (원문 제공·새 검토·보류) | 권고 없음 | 정적 검토 한 단위부터 |
+| 12 | IR4-1 구현 | Windows 잠금 시작 시각의 원천을 맞추는 구현(방향은 PM이 정함) | 3 (보류·구현·구현과 실기) | 방향 "가"는 설계·PM, 보류 해제 권고 없음 | 3~5단위 |
+| 13 | 회수 뒤 기본 관리자 | "회수하면 Codex 권한" 규칙을 D06 뒤에 둘지 | 2 (유지·바꿈) | 권고 없음 | 문서 10~15줄 |
+| 14 | `.codaryn/` 백업 | Git 밖 운영 기록을 원격에 올릴지·어디로 | 2 (두기·올리기) | 권고 없음 | 올리면 대상 추리기·비밀 검사·공개 범위 확인 |
+
+## 1. IR21-1·IR21-2 — 입력 오류의 사람용 안내
+
+- **요약:** IR21-1(낮음): 설정·변수 파일을 읽지 못했을 때와 변수 파일에 BOM이 있을 때도 사람용 "고치는 법"이 "알려 준 필드를 고치세요"라 실제 할 일과 다르다. IR21-2(정보): task 파일을 읽지 못했을 때 안내가 경로 확인만 말한다.
+- **정할 것:** 고정된 사람용 문구를 바꿀지, 바꾼다면 카탈로그 문구만 바꿀지 새 hint 줄을 더할지.
+- **왜 사용자 결정인가:** 시험이 고정한 사람용 출력이 바뀐다. PM 결정 IR21-D1로 사용자 결정 대기다(`docs/pm-status.md:164`, CP-93).
+- **근거:** 검토 보고 `00a0181a…681d1ce`(Git 밖, `.worktrees/codex-verify/.codaryn/session-comms/ir21-error-hints-review-codex2-01/report.md`). 사람용 오류 출력은 카탈로그의 `what`·`fix`와 hint 줄로 이루어지고 JSON `message`는 보이지 않는다(`src/cli/human/output-errors.ts:116–130`).
+
+**지금 문장**
+
+| 문구 id | 영어 (`src/i18n/en.ts`) | 한국어 (`src/i18n/ko.ts`) |
+| --- | --- | --- |
+| `error.invalid_config.fix` | :561 "Fix the named field in the config file. Without a config file, codaryn init creates one." | :560 "설정 파일에서 알려 준 필드를 고치세요. 설정 파일이 없으면 codaryn init으로 만들 수 있습니다." |
+| `error.hint.task_file_unreadable` | :26 "The file given with --task cannot be read (it is missing, not a file, or not readable); check the path." | :25 "--task 옵션으로 준 파일을 읽을 수 없습니다(없음, 파일이 아님, 읽기 권한 없음). 경로를 확인하세요." |
+
+고정한 시험 `tests/unit/cli/human/real-catalog.test.ts:149–152`(JSON 문법 오류의 한국어 출력):
+
+```text
+codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 않습니다 (invalid_config)
+  설정 파일 — JSON 문법 오류: 3줄 14열
+  고치는 법: 설정 파일에서 알려 준 필드를 고치세요. 설정 파일이 없으면 codaryn init으로 만들 수 있습니다.
+  점검: codaryn doctor
+```
+
+영어 fix 문장과 IR21-2 문장을 글자 그대로 고정한 시험은 없다. IR21-2는 형식 규칙(한 줄·원인과 조치·자리표시자 없음, `tests/unit/i18n/u37-error-hints.test.ts:31, 42, 53`)만 걸린다. 문서 예시는 `docs/usage.md:595, 602, 772, 1603`이다.
+
+**바뀔 문장(검토 보고의 제안, 요약)**
+
+- IR21-1: 기본 fix를 조건형으로 보완하는 한국어 예시 문장이 있다. 입력에 준 설정·변수 파일의 경로와 읽기 상태를 확인하고, `--vars-file`이면 BOM 없는 UTF-8인지 확인하고, 필드를 알려 주었으면 그 필드를 고치고, 설정 파일이 없으면 `codaryn init`을 쓰라는 내용이다.
+- IR21-2: 끝의 조치를 경로 확인에서 경로와 읽기 권한 확인으로 넓히는 한국어 제안이다.
+- 영어 제안 문구는 없다. 고르면 영어 문안을 따로 써야 한다.
+
+**선택지**
+
+- 가. 유지. 바뀌는 것 없음.
+- 나. 카탈로그 문구만 바꾼다. 코드·종료 코드·JSON(message·hint)은 그대로이고 stderr 사람 줄이 바뀐다. IR21-1의 fix는 모든 `invalid_config`(JSON 문법·스키마·프로필 오류 포함)에 같이 나오므로 그 줄이 모두 바뀐다. IR21-2만 따로 고를 수 있다.
+- 다. 새 hint 줄이나 사람 전용 문맥을 더한다. `withHint`는 JSON에도 `hint`를 더하므로(`src/app/prepare.ts:190–196`) 공개 JSON 계약이 바뀌고, `tests/unit/contracts/g-u37-error-hints.test.ts:75–77`의 목록 고정과 계약 검토가 필요하다.
+
+**기록의 권고:** PM 권고 없음(IR21-D1은 대기로만 넘겼다). 검토자는 IR21-1에 기본 fix를 조건형으로 먼저 보완하는 쪽(나)을, IR21-2에 낮은 우선순위의 문구 보완을 제안했고, 고정 stderr 변경 범위는 PM이 정할 일로 넘겼다(검토 보고). 2026-11-13 조사는 "이유 줄이 생기면 고정 글은 그대로 두어도 된다"(`docs/reviews/2026-11-13-u19-korean-gaps-survey.md:184`)고 적었다.
+
+**결정 뒤 크기와 검증:** 나는 en·ko 각 1~2줄, `real-catalog.test.ts:151`, 사용 안내 예시 4줄, 새 고정 시험 하나로 4~5파일 10~50줄이다. 다는 계약(`src/contracts/engine-errors.ts`의 `CLI_ERROR_HINTS`)·`src/app/prepare.ts`·두 언어 카탈로그·시험·계약 문서의 hint 표까지 6~9파일 40~120줄이고 계약 담당 검토가 먼저다. 검증은 타입 검사, `npm run test:unit`, 병합 보드의 integration이다. 사람은 두 언어 문장과 줄 너비("줄 너비는 100자 안팎", `docs/design/ux-design.md:296`)를 본다. 실제 API는 필요 없다.
+
+## 2. IR5-2 — 내부 오류 뒤 재실행 안내
+
+- **요약:** 파일이나 기록을 이미 바꾼 뒤에도 `internal_error`(종료 70)가 날 수 있는데, 사람용 안내는 같은 명령을 다시 실행하라고 권한다. 계약의 `retryable:false`와 취지가 맞지 않는다.
+- **정할 것:** `error.internal_error.fix`를 바꿀지.
+- **왜 사용자 결정인가:** 고정된 사람용 출력이 바뀐다. PM 결정 IR5-D1로 사용자 결정 대기다(`docs/pm-status.md:154`, CP-94).
+- **근거:** 검토 보고 `4bb35a72…5bf5016`(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir5-cancel-partial-review-codex3-01/report.md`). 계약 `docs/cli-contract.md:252` "`internal_error`는 무턱대고 되풀이하지 않게 false다."
+
+**지금 문장**
+
+| 문구 id | 영어 (`src/i18n/en.ts`) | 한국어 (`src/i18n/ko.ts`) |
+| --- | --- | --- |
+| `error.internal_error.what` | :610 "an unexpected internal error occurred" | :609 "예상하지 못한 내부 오류입니다" |
+| `error.internal_error.fix` | :611 "Run the command again, and report it if it happens again." | :610 "같은 명령을 다시 실행하고, 되풀이되면 알려 주세요." |
+
+이 fix 줄은 아무것도 바꾸지 않은 경우까지 CLI의 모든 `internal_error`에 같이 나온다(`src/cli/human/output-errors.ts:120`). 글자 그대로 고정한 시험은 없다(형식만: `tests/unit/i18n/catalog.test.ts:54`, `tests/unit/cli/human/real-catalog.test.ts:173–180`). GUI에는 비슷한 문장이 따로 있으나 이 검토 범위 밖이다(`gui/src/renderer/i18n/en.ts:625`, `ko.ts:627`).
+
+**바뀔 문장:** 제안 문구 없음. 검토 보고는 방향만 적었다: 사람용 안내를 실행·변경·남은 기록 확인과 필요하면 복구로 바꾸는 후보이고, JSON·코드·종료 70은 유지할 수 있으며, 자동 재시도는 넣지 않는다.
+
+**선택지**
+
+- 가. 유지.
+- 나. 두 언어 fix를 "실행·변경·남은 기록 확인, 필요하면 복구" 쪽으로 바꾼다. JSON과 종료 코드 70은 그대로이고, 모든 `internal_error`의 사람 줄이 바뀐다. 문안은 새로 써야 한다.
+
+**기록의 권고:** PM 권고 없음. 검토자는 바꾸는 후보를 내며 기존 JSON과 종료 코드는 유지하라고 권고했다(검토 보고).
+
+**결정 뒤 크기와 검증:** 나는 en·ko 각 1줄과 새 고정 시험 하나로 2~3파일 10~30줄이다. 검증은 타입 검사와 `npm run test:unit`, 사람이 두 언어 문장을 본다. 실제 API는 필요 없다.
+
+## 3. IR19-4 안내 문구 대안
+
+- **요약:** IR19-4 내부 수정(`bd94bbcf`)으로 일반적인 쓰기 실패에서는 새로 만들던 부분 설정 파일이 지워져 지금 안내("nothing was changed", "left as it was")가 사실이 되었다. 정리 자체가 실패하면 파일이 남는데 같은 안내가 나온다(`src/app/config-write.ts:110–112`, 시험 `tests/unit/app/ir19-4-config-partial.test.ts:133–139`).
+- **정할 것:** 그 드문 경우까지 맞도록 안내 문구를 바꿀지.
+- **왜 사용자 결정인가:** "IR19-4의 안내 문구를 바꾸는 대안은 고정 사람 출력이라 사용자 결정 목록에 둔다"(`docs/pm-status.md:101`, CP-100).
+- **근거:** `docs/pm-status.md:99, 101`. 원 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir19-residue-review-codex3-01/report.md`).
+
+**지금 문장**
+
+- JSON `message`: `src/app/init-command.ts:171` "the config file could not be written at ${target.display}; nothing was changed", `src/app/models-command.ts:252` "the config file could not be written, or it changed while models ran; it was left as it was". 고정 시험 `tests/unit/app/ir19-4-config-partial.test.ts:90, 126, 153`.
+
+| 문구 id | 영어 (`src/i18n/en.ts`) | 한국어 (`src/i18n/ko.ts`) |
+| --- | --- | --- |
+| `error.config_write_failed.what` | :581 "the config file could not be written and was left as it was" | :580 "설정 파일을 쓰지 못했습니다. 파일은 그대로입니다" |
+| `error.config_write_failed.fix` | :582 "Check the config file's location and permissions." | :581 "설정 파일의 위치와 권한을 확인하세요." |
+
+문서에는 `docs/cli-contract.md:288`, `docs/usage.md:396, 1465`에 같은 뜻이 있다.
+
+**바뀔 문장:** 제안 문구 없음(원 검토, 교차 검토, 구현 보고, PM 지시서를 찾아봄).
+
+**선택지**
+
+- 가. 유지(PM 결정 IR19-D4의 현재 상태).
+- 나. 남는 경우까지 사실에 맞게 바꾼다. JSON `message`를 바꾸면 기계 출력과 시험 세 곳이, 카탈로그를 바꾸면 사람 줄과 문서가 바뀐다. GUI 설정 만들기 문구도 함께 바꿀지 정해야 한다. 남는 경우만 다르게 알리려면 정리 결과에 따라 갈리는 코드가 더 든다.
+
+**기록의 권고:** 검토 권고 유지, PM 권고 없음. 원 검토는 코드·JSON·고정 문구 보존을 우선하고, 안내를 사실대로 바꾸는 대안은 사용자 결정 대상으로 두었다(검토 보고). PM 결정 IR19-D4는 내부 수정을 채택하면서 문구는 그대로 두고 이 대안을 사용자 결정 목록에 넣었다(`docs/pm-status.md:99, 101`).
+
+**결정 뒤 크기와 검증:** 나는 5~8파일 10~25줄이다. 검증은 `ir19-4`·`u333`·`u334`·models·설정 관련 unit, GUI 문구를 바꾸면 GUI 시험과 연기 시험이다. 실제 API는 필요 없다.
+
+## 4. 내구성 단위 2·3 — O-2 지원 OS·파일시스템과 계약 변경
+
+- **요약:** PM은 방향 "나"(복구에 필요한 기록을 변경 전에 sync)와 단위 1(원문·색인 sync, `bb10c8e3`)만 승인했다. 단위 2(변경 전 선행 기록과 판본 경계, 변경 뒤 sync 실패의 새 동작)와 단위 3(재시작 확인·플랫폼 표·문서)은 기록 형식·공개 동작 변경이라 사용자 결정 뒤로 두었다(`docs/pm-status.md:92`, CP-101).
+- **정할 것:**
+  1. O-2 지원 OS와 조건부 내구성 보장에 넣을 로컬 파일시스템·마운트 범위, Windows 처리. O-2는 지금 "미정"이다(`docs/decisions.md:392` "미정. Windows에서만 실행·검증했다. POSIX 분기 코드는 있으나 실행하지 않음.").
+  2. 단위 2의 계약 변경을 승인할지: 새 선행 기록(기록 형식), 옛 판과 새 판 사이의 판본 경계, 변경 뒤 sync 실패의 코드와 안내(공개 동작).
+  3. 단위 3(문서·플랫폼 표)에서 사용 안내·민감정보 처리 문서의 보장 문구를 고칠지.
+- **왜 사용자 결정인가:** 지원 OS는 제품 범위다("사용자가 제품 방향과 범위를 정한다", `AGENTS.md:11`). 단위 2는 기록 형식과 공개 동작을 바꾼다.
+- **근거:** `docs/pm-status.md:89–95`. 설계 보고와 그 질문(Git 밖, `.worktrees/claude-general/.codaryn/session-comms/durability-design-codex1-01/`), 기록별 sync 표(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir18-durability-review-codex4-01/report.md`).
+
+**설계의 방향 선택지(`docs/pm-status.md:91`, PM이 "나"를 골랐다)**
+
+- 가. 현행과 문서: 기록 형식·출력 변화 없음, 전원 유실 뒤 잔존 순서는 보장하지 않는다.
+- 나. 복구에 필요한 기록을 변경 전에 sync: 설계 보고에 따르면 일반 쓰기의 원문·색인·의도를 변경 전에 sync하고, 실패하면 그 파일을 쓰기 전에 멈추며, 변경 뒤 sync 실패는 불명으로 중단하고 복구 근거를 보존한다.
+- 다. 모든 상태 기록 sync: 지연이 가장 크다 [추정].
+- 라. 설정으로 선택: 설정·프로필·CLI/GUI·지원표의 계약과 검증이 늘어난다 [추정].
+
+**사용자가 고를 것**
+
+- O-2 범위: 기록에 있는 것은 "DR-20: Windows 11 64비트(x64) 먼저"(결정)와 "2차는 macOS(arm64)와 Linux(x64)이고, CLI 통합 시험을 그 OS에서 통과한 뒤에 한다. Windows arm64는 [미정]이다"([권고], `docs/design/standalone-gui.md:1011–1012`)뿐이다. 파일시스템 목록은 기록에 없다.
+- 가. 단위 2·3을 승인한다(위 O-2 범위와 함께). 새 선행 기록이 들어가고, 옛 판이 새 기록을 무시해 정상 성공으로 보지 않도록 판본 경계를 먼저 고정하고, 기존 실행은 소급해 영속 판정하지 않는다(설계 보고).
+- 나. 단위 1까지로 멈춘다. 지금 한계 문구를 유지한다: "기록 저장이 성공해도 전원 유실이나 OS 중단 뒤의 보존은 보장하지 않는다."(`docs/usage.md:1339`)
+
+**기록의 권고:** 설계 보고는 나를 권고했고(`docs/pm-status.md:91`) PM이 방향 나로 정했다(DUR-D1, :92). 지원 OS·파일시스템의 구체 목록을 권고한 기록은 없다. 설계 질문은 엄격한 보장이 필요한데 지원하지 않는 조합이면 변경 전에 거부하라고 권고했다(설계 보고의 질문).
+
+**결정 뒤 크기와 검증:** 설계 보고의 어림으로 단위 2는 400~700줄, 단위 3은 200~350줄이다. 자동 시험은 합성 I/O로 순서와 단계별 실패를 확인한다. 프로세스 강제 종료 뒤 다시 열기와 실제 장치 검증은 별도 허가 뒤 전용 볼륨에서 한다. POSIX는 한 번도 실행하지 않았으므로 지원 목록에 넣으면 그 OS의 실기 시험이 필요하다.
+
+참고 사실: `docs/privacy.md:252`의 "파일을 명시적으로 동기화하는 곳은 작업 공간 파일 쓰기뿐이다"는 단위 1이 원문·색인을 sync하게 된 뒤로 맞지 않는다. 이 문장 갱신은 단위 3의 문서 범위와 겹친다.
+
+## 5. doctor를 준비 점검 공용 판정으로 옮기기
+
+- **요약:** 준비 점검 v1(`613c9c2d`)은 `package.json`의 `engines.node`를 엄격히 해석해 Node 버전을 판정하고, `doctor`는 아직 상수 26과 첫 숫자만 비교한다. 연결하면 시험판·해석할 수 없는 버전에서 doctor 결과와 문구가 바뀐다.
+- **정할 것:** doctor를 공용 판정으로 연결할지. 연결한다면 시험판·불명 버전의 새 결과와 새 문구 id를 승인할지, 옛 상수 `REQUIRED_NODE_MAJOR`를 유지할지, GUI 꾸러미의 루트 manifest에 `engines.node`를 넣을지.
+- **왜 사용자 결정인가:** "`doctor`를 공용 판정으로 옮기는 일(시험판·불명의 고정 출력 변화)은 뒤 결정이다"(`docs/pm-status.md:113`). 공개 `DoctorOutput`과 GUI 꾸러미 형식에 닿는다.
+- **근거:** PM 결정 RC-D2 `docs/design/readiness-check.md:108` "`doctor` 공용 판정 연결은 후속 결정이다.", 영향 `:74`, 후속 범위 `:114`.
+
+**지금 doctor 문장**
+
+| 문구 id | 영어 (`src/i18n/en.ts`) | 한국어 (`src/i18n/ko.ts`) |
+| --- | --- | --- |
+| `doctor.node_version.ok` | :455 "Node.js {major} meets the requirement ({required} or later)" | :454 "Node.js {major}: 요구 조건({required} 이상)을 만족합니다" |
+| `doctor.node_version.fail` | :456 "Node.js {required} or later is required" | :455 "Node.js {required} 이상이 필요합니다" |
+
+판정은 `src/app/doctor.ts:59` `Number.parseInt(io.nodeVersion.split(".")[0] ?? "", 10)`이다. 고정 시험 `tests/unit/cli/sp0-expected.ts:301`(doctor `--json`의 "Node.js 26 meets the requirement (26 or later)"), 문서 예시 `docs/usage.md:641`.
+
+**선택지**
+
+- 가. 지금대로 둔다(RC-D2 현행). 두 판정은 안정판 경계(N−1.9.0·N.0.0·N.1.0)에서만 같다고 시험으로 묶여 있다(`tests/unit/scripts/readiness-v1.test.ts:121–139`).
+- 나. 공용 판정으로 연결한다. "지원되는 안정판과 낮은 안정판의 기존 메시지·텍스트 ID·인자를 보존할 수 있다. 시험판·비정상 버전·요구 자료 누락은 기존 숫자 접두 비교와 결과가 달라질 수 있다. 불명은 기존 `fail` 상태에 대응하고 전용 문구 ID를 제안한다."(`readiness-check.md:74`) 예: `26.0.0-nightly.1`, `26x.0.0`, `026.0.0`을 지금 doctor는 첫 숫자 26으로 읽어 `ok`로 보지만, 준비 점검은 시험판이나 불명으로 본다(`readiness-v1.test.ts:141–147`). 연결하면 이 경우가 `fail`과 새 문구가 된다. 새 doctor 문장의 초안은 기록에 없다. 같은 상태를 준비 점검은 "Prerelease Node.js versions are unsupported." / "Node.js 시험판은 지원하지 않습니다.", "Node.js version could not be confirmed." / "Node.js 버전을 확인할 수 없습니다."로 쓴다(`scripts/readiness/output.mjs:9–10, 26–27`, 별도 계약). GUI 꾸러미에 `engines.node`를 넣으면 `gui/tests/unit/gu9-package-script.test.ts:199`의 단언도 바뀐다.
+
+**기록의 권고:** 설계 초기 권고는 연결이었다(`readiness-check.md:5` "순수 판정을 `doctor`와 공유하는 설계를 제안했다"). PM은 RC-D2로 연결을 미뤘다. 연결 여부와 새 문장을 정한 PM 권고는 없다.
+
+**결정 뒤 크기와 검증:** 나는 공용 모듈, doctor 조립, 두 언어 카탈로그의 새 문구 id, 꾸러미 plan, 시험, 문서까지 300~600줄 [추정]이다. 안정판 출력은 `sp0` 바이트가 그대로여야 하고, 시험판·불명 사례를 두 언어로 새로 고정한다. 루트 빌드 뒤 GUI 시험과 Electron 연기 시험이 필요하다. 실제 API는 필요 없다. 참고로 GUI에는 Node 요구를 따로 두는 셋째 원천(`gui/src/shared/protocol.ts:14` `MIN_NODE_MAJOR = 26`)이 있으나 설계와 RC 결정은 다루지 않았다.
+
+## 6. 실제 API 3.1 — Anthropic 점검
+
+- **요약:** 실제 Anthropic API로 문서 작업 하나와 코드 작업 하나를 돌려 단계 1b 기록을 만드는 점검이다. 한 번도 실행하지 않았다(`tests/live/README.md:3`, `docs/manual-checks.md:506`).
+- **이미 정한 것(2026-11-23, `docs/pm-status.md:497`):** D-1 3.1만 먼저, D-4 OpenAI는 이번에 뺌, D-5 상한은 코드에 고정된 점검 상한 그대로(금액 한도 없음).
+- **정할 것:** 실행할지와 언제. 실행 직전에 D-2(실행 판과 체크아웃 위치)·D-3(모델)을, 결과 뒤에 D-6~D-10(3.2·3.3)을 묻는다. D-11은 실행 주기다.
+- **왜 사용자 결정인가:** 실제 API 비용과 사용자 키가 걸린다. "실행 주체: **사용자만**. PM과 작업자는 실제 API를 호출하지 않는다"(`docs/acceptance/live-api-plan.md:7`).
+- **근거:** [실제 API 실행 계획](../acceptance/live-api-plan.md) 3.1절(:75–98), 결정 표(:202–217), 결과 표(:180–192). 고정 상한 `tests/live/anthropic-live.ts:36–38`(턴 4, 도구 호출 4, 총 30,000토큰, 180,000ms, 출력 1024, 재시도 1).
+
+**선택지**
+
+- 가. 사용자가 실행한다(아래 절차). 합격하면 1b 기록이 되고, 그 뒤 3.2·3.3을 다시 묻는다.
+- 나. 보류. 1b는 "미수행"으로 남고 단계 1 전체를 완료로 표시하지 않는다(`docs/roadmap.md:71`).
+
+**기록의 권고:** 실행 시점에 대한 PM 권고 없음. 실행 직전 질문의 권고(초안)만 있다(`live-api-plan.md:207–208, 217`): D-2 "PM이 지정한 채택 커밋. 관리용 main 작업 트리에 빌드 산출물을 만들지 여부 포함", D-3 "문서는 정하지 않는다. `models`로 고르고 결과에 id를 적는다", D-11 "1회. 판이 바뀌면 PM이 다시 묻는다".
+
+**사람만 할 수 있는 확인(순서, `live-api-plan.md:85–94`, `docs/manual-checks.md:520–538`):**
+
+1. 키를 사용자 환경 변수 `ANTHROPIC_API_KEY`에 두고 새 터미널을 연다. 모델 id를 고른다(`codaryn models`도 실제 API 요청이다).
+2. PM이 지정한 판에서 `npm run build`를 한다.
+3. `CODARYN_LIVE=1`과 `CODARYN_MODEL=<모델 id>`를 두고 `node --test dist/tests/live/anthropic-live.js`를 실행한 뒤 두 변수를 지운다.
+4. 판, Node 판, 모델 id, 끝 집계, 진단 줄, 키 누출 줄 유무를 계획 5절 형식(:169–192)으로 PM에게 돌려준다. 항목마다 PASS / FAIL / NOT_RUN이고 `skipped`는 NOT_RUN이다(:192).
+
+**결정 뒤 크기와 검증:** 사용자 실행은 키·모델 준비를 더해 30분 안쪽 [추정]이다. PM은 결과를 대조해 기록하고, FAIL이 재현되면 회귀 시험부터 쓰는 새 단위와 독립 검토로 간다(`live-api-plan.md:197–200`).
+
+## 7. 키 없는 Windows 수동 12항목
+
+- **요약:** 실제 TTY, OS 대화상자, 한글 입력기, 화면 낭독기, 고대비, 배율을 사람이 직접 보는 12항목이다. 패킷 v2가 준비돼 있고 12항목 모두 NOT_RUN이다.
+- **정할 것:** 언제, 어떤 장비로 할지. 패킷 v2(Git 밖, `.codaryn/manual-packet-v2/`)는 2026-11-15 빌드에 고정돼 있고(`docs/pm-status.md:514`, CP-58), 지금 판으로 다시 만들지에 대한 기록은 없다.
+- **왜 사용자 결정인가:** 사람만 할 수 있는 관찰이다. "모델이 흉내 낸 터미널이나 대화상자로 수동 항목을 통과 처리하지 않는다"(`docs/acceptance/windows-keyless-cp54.md:23`).
+- **근거:** [키 없는 Windows 점검](../acceptance/windows-keyless-cp54.md) :36–61, [수동 점검표](../manual-checks.md) 0절(:32–71), `docs/pm-status.md:514, 546`.
+
+**12항목(제목은 `docs/manual-checks.md`의 절):** M-1.1 `apply` 질문(:143), M-1.2 `init` 질문(:211), M-1.3 JSON 줄 숨김과 stderr만 돌렸을 때(:262), M-1.4 Git Bash(mintty)(:318), M-3.2 OS 대화상자의 기본 단추·포커스·Esc(:699), M-3.3 키보드만 쓰기(:746), M-3.4 화면 낭독기(:781), M-3.5 고대비(:816), M-3.6 200% 배율·글자 크기·창 위치(:842), M-3.13 파일 보기의 첫 저장 확인(:1160), M-3.15 실제 한글 입력기와 Ctrl+S(:1228), M-3.17 파일 보기의 화면 낭독기와 키보드만 쓰기(:1287).
+
+**선택지**
+
+- 가. 사람이 패킷 v2로 실행한다(결과는 그 빌드에 대한 관찰이다).
+- 나. 보류.
+
+**기록의 권고:** 2026-11-15 PM 서술 "다음 유한한 행동은 기존 수동 점검표의 keyless Windows 항목이다"(`docs/pm-status.md:546`) 뒤로 시점 권고는 없다. 규칙: "준비되지 않은 장비·항목은 NOT_RUN으로 둔다. 실패가 나오면 기대와 실제를 기록하고 반복 클릭이나 자동 대역으로 통과시키지 않는다."(`windows-keyless-cp54.md:52`)
+
+**사람만 할 수 있는 확인:** 패킷 v2의 안내(Git 밖, `.codaryn/manual-packet-v2/packet.md`)를 따라 위 12항목을 실제 화면에서 보고, 항목마다 PASS / FAIL / NOT_RUN을 적어 PM에게 넘긴다. 조작과 기대는 [수동 점검표](../manual-checks.md)의 같은 제목 절에 있다. 고대비와 배율은 끝나면 원래대로 돌린다(`windows-keyless-cp54.md:49`).
+
+**결정 뒤 크기와 검증:** 사용자 몇 시간 [추정]. PM은 결과를 기록하고 FAIL은 재현해 단위로 고친다.
+
+## 8. M-3.19 — 꾸러미 앱 화면 사용자 확인
+
+- **요약:** 로컬 zip 꾸러미를 사람이 직접 본다: 키 없이 시작했을 때의 점검 표시와 엔진 연결, 엔진 파일을 바꾼 사본의 "다시 설치" 안내, 창을 닫을 때 엔진이 함께 끝나는지.
+- **정할 것:** 언제 할지. 기준은 사용자가 D-9 "PM 자동 점검 + 사용자 화면 확인"으로 이미 정했다(`docs/design/gu9-packaging-proposal.md:354`). 2026-11-24 꾸러미를 그대로 쓸지 다시 만들지에 대한 기록은 없다(D-8b 승인은 "이 PC에서만 꾸러미 만들기 … 한 번 실행", gu9:353).
+- **왜 사용자 결정인가:** "창의 점검 표시와 오류 문구는 사람이 봐야 한다"(`docs/manual-checks.md:1420`).
+- **근거:** `docs/manual-checks.md:1413–1453`, `docs/pm-status.md:464–466`(CP-64), `docs/decision-register.md:597`. 결과 줄은 "NOT_RUN(2026-11-24 기준, 사람이 아직 보지 않았다)"(`manual-checks.md:1446`).
+
+**선택지:** 가. 사람이 확인한다. 나. 보류.
+
+**기록의 권고:** D-9의 PM 권고(초안)만 있다(gu9:330). 시점 권고 없음.
+
+**사람만 할 수 있는 확인(`docs/manual-checks.md:1422–1444`):** 꾸러미 폴더 두 벌(`pkg`, 엔진 파일 하나에 빈 줄을 더한 `pkg-changed`)을 준비하고 그 터미널에서 키 변수를 지운다. `pkg`를 띄워 창과 점검 표시를 보고, 작업 관리자에서 `node.exe`가 꾸러미 안에서 떴는지, 창을 닫으면 없어지는지 본다. `pkg-changed`를 띄우면 엔진이 뜨지 않고 카드에 "앱과 함께 설치된 엔진 파일이 바뀌었거나 빠져 있어 엔진을 시작하지 않았습니다. 앱을 다시 설치하세요."(영어 "The engine files that came with the app have changed or are missing, so the engine was not started. Install the app again.")가 나와야 한다(`manual-checks.md:1444`, 현재 소스 `gui/src/renderer/i18n/ko.ts:152`, `en.ts:150`).
+
+**결정 뒤 크기와 검증:** 사용자 15~30분, PM은 결과 줄과 pm-status를 고치는 작은 문서 단위다 [추정].
+
+## 9. GUI-D9 — 서명·설치 파일·외부 게시
+
+- **요약:** 코드 서명, 설치 파일(NSIS·MSI 등), SmartScreen, 외부 게시를 승인할지다. 첫 배포는 zip이고 자동 업데이트·충돌 보고는 없다.
+- **정할 것:** 승인할지, 범위(서명·설치 파일 형식·게시), 언제.
+- **왜 사용자 결정인가:** "과금과 외부 접속은 PM이 대신 정하지 않는다"(`docs/design/standalone-gui.md:1223`). 인증서와 과금, 외부 공개가 걸린다.
+- **근거:** `docs/decision-register.md:71, 597`, `docs/design/standalone-gui.md:902, 1075, 1223`, [꾸러미 제안서](../design/gu9-packaging-proposal.md) :36, 273, 293, 331, 355.
+
+**선택지**
+
+- 가. 지금처럼 미룬다(D-10 결과 "그대로 미룸", gu9:355).
+- 나. 구체 제안서 작성을 배정한다. 기록된 절차는 "승인 질문 전 버전·체크섬·URL·명령·산출·비용 등이 있는 구체적 제안이 먼저 필요하다"(`docs/acceptance/windows-keyless-cp54.md:59`)이다. 서명·설치 파일의 구체 제안서와 비용 조사는 아직 없다(gu9:36, 293).
+
+**기록의 권고:** D-10 PM 권고(초안) "그대로 미룬다: 설치 파일, 코드 서명, SmartScreen, 외부 게시, 자동 업데이트, 충돌 보고"(gu9:331).
+
+**결정 뒤 크기와 검증:** 크다 [추정]. GU-9처럼 제안서 → 독립 검토 → 항목별 승인 → 실행(CP-61~CP-64에 걸쳤다)이 필요하다. 사람은 메타데이터 웹 조회 승인, 인증서 구입·보관, 다른 계정·PC에서 서명 없는 실행의 OS 표시 관찰(gu9:273)을 한다.
+
+## 10. E-5·E-6 — 보류 중인 GUI 기능
+
+- **이름 주의:** pm-status의 "E-5·E-6 보류"는 고도화 검토 후보(E-5 GUI 프로필 내용 편집, E-6 텍스트 편집 들여쓰기 키, `docs/pm-status.md:529`)다. 독립 GUI 설계 13.2의 외부 사실 E-5(낭독·고대비 등, `docs/design/standalone-gui.md:1074`)와 E-6(설치 크기·서명·설치 파일, :1075)은 다른 것이고 각각 7번과 9번 항목에서 다룬다.
+- **요약:** E-5는 GUI 설정 화면에서 프로필 내용(한도·허용 명령 등)을 고치는 기능이다(지금은 보기와 고르기만). E-6은 파일 보기 입력란의 들여쓰기 키다(지금 Tab은 초점 이동, "들여쓰기 키는 UX 확정 뒤 정한다", standalone-gui.md:564).
+- **정할 것:** 보류를 유지할지, 범위를 정해 재개할지.
+- **왜 사용자 결정인가:** 사용자가 보류했다("E-5(GUI 프로필 편집)·E-6(들여쓰기 키)은 사용자 결정으로 보류", `docs/pm-status.md:524`, CP-57).
+- **근거:** 고도화 검토(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/enhancement-review-check-01/report.md`), `docs/design/standalone-gui.md:564, 1138`.
+
+**선택지:** 가. 보류 유지. 나. 재개한다(E-5는 "앱 계층의 넓히기 판정이 프로필 안의 한도·명령도 잡는지 먼저 확인한다", standalone-gui.md:1138. E-6은 UX 선택이 먼저다).
+
+**기록의 권고:** 검토 분류는 둘 다 "U"다(`docs/pm-status.md:529`). 검토 보고에서 U는 결정 전에 구현하지 않는 후보이고, 둘 다 낮은 우선순위로 두었다. 재개를 권하는 PM 권고는 없다.
+
+**결정 뒤 크기와 검증(검토 보고의 어림):** E-5는 5~8파일 600~1200줄이고 독립 보안 검토가 필요하다. E-6은 2~4파일 100~300줄이고 실제 키보드·한글 입력기·낭독기 수동 확인이 필요하다.
+
+## 11. IR-11~15 — 원 검토 원문 없음(보류)
+
+- **요약:** 외부 검토의 IR-11~15는 원문이 저장소에 없어 보류 중이다(`docs/pm-status.md:114` "IR-11~15는 원 검토 원문이 저장소에 없어 보류한다."). 기록에 남은 것은 처리 방침 한 줄이다(`docs/design/first-run-contract-review.md:72`): "접두·자리표시자·작업 종류와 표시명·명시 대상의 이유는 안내 개선 대상으로 둔다. 기존 옵션 별칭은 자동으로 추가하지 않고 실제 혼동과 호환성 영향이 확인될 때 검토한다." 번호마다 어느 주제인지 적은 기록은 없다.
+- **정할 것:** 다섯 항목을 어떻게 다룰지.
+- **왜 사용자 결정인가:** 원문은 사용자가 준 외부 검토다("근거는 사용자가 제공한 익명 요청과 기준 main의 코드·문서다.", `first-run-contract-review.md:7`). 안내 문구나 옵션 별칭을 바꾸면 고정 출력이나 CLI 계약이 바뀐다("고정 출력이 바뀌는 일은 사용자에게 묻는다.", `docs/pm-handoff.md:119`).
+- **근거:** 원문은 `docs/`, 관리용 `.codaryn/`, Git 이력 어디에서도 찾지 못했다.
+
+**선택지**
+
+- 가. 사용자가 원문을 주고, 그것으로 다시 본다.
+- 나. 같은 형식의 새 검토를 배정한다. 비슷한 선례로, 외부 검토의 끝부분만 받았을 때 사용자가 "받은 끝부분만으로 판단하지 않고 **Codex가 같은 형식으로 새로 검토**"하게 했다(`docs/pm-status.md:435`, CP-66).
+- 다. 보류 유지.
+
+**기록의 권고:** 권고 없음.
+
+**결정 뒤 크기와 검증:** 가·나 모두 정적 검토 한 단위로 시작한다 [추정]. 그 결과 문구나 별칭을 바꾸게 되면 고정 출력 변경이라 다시 사용자 결정을 받고, 작성자가 아닌 세션이 검토한다.
+
+## 12. IR4-1 구현 — PM 결정 IR4-D2
+
+- **요약:** Windows 잠금은 자기 시작 시각을 Node `timeOrigin`으로 기록하고(`src/store/lock.ts:226, 552`) 다른 PID는 OS 생성 시각을 조회해 비교하므로, 차이가 5초를 넘으면 살아 있는 잠금을 회수할 수 있다(`docs/pm-status.md:153`, CP-94).
+- **PM 결정 IR4-D2(`docs/pm-status.md:142`, CP-95):** 방향은 설계의 선택지 가(자기 프로세스의 OS 생성 시각을 다른 PID와 같은 방법으로 조회해 별도 필드에 기록, 옛 형식 잠금은 PID 생존만으로 판단)이고 구현은 보류한다. 까닭: "실제 거짓 회수가 관측되지 않았고(11-12 측정 차이 −14.6ms), 잠금 형식과 관측 값이 바뀌며, Codex 사용량이 낮기 때문이다." 셋째 까닭에 관해서는, 그 뒤 사용자 지시 D07이 "한도 여유 충분하니 작업자 다 돌려"라고 했다(`docs/pm-status.md:51`, CP-106). 이 변화가 IR4-D2에 주는 영향을 PM이 다시 판단한 기록은 없다.
+- **정할 것:** 보류를 풀고 구현할지(잠금 기록 형식과 관측 값 변경을 받아들일지), 실제 Windows 측정을 승인할지. 기록은 이 항목을 "보류"로 분류했고(`docs/pm-status.md:54`), 사용자 승인을 명시한 것은 실기 측정이다(설계 보고는 실기 측정을 별도 사용자 승인 뒤에만 한다고 적었다).
+- **근거:** 설계 보고 `39d4cc0a…54bca1`와 그 질문(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/ir4-1-start-time-design-codex3-01/`), 검토(Git 밖, `.worktrees/claude-store/.codaryn/session-comms/ir4-lock-time-review-codex4-01/report.md`).
+
+**바뀌는 기록 형식과 공개 동작(방향 가, 설계 보고의 요약)**
+
+- 새 선택 필드(설계 보고의 가칭 `windowsProcessCreatedAt`)를 잠금 기록에 더하고, 새 Windows writer는 기존 `processStartedAt` 대신 이것만 쓴다.
+- 옛 형식 잠금은 PID 생존만으로 판단하므로, 재사용된 살아 있는 PID의 옛 잠금이 더 오래 남을 수 있다(의도된 호환 비용).
+- 새 판과 옛 판이 섞이면 새 writer와 옛 reader는 보존 쪽으로 저하되고, 옛 판끼리는 문제가 그대로라 참여 프로세스를 모두 올려야 한다.
+- 새 JSON 키나 종료 코드는 없지만, 옛 시각 불일치가 회수에서 보존으로 바뀌면 doctor가 `ok`/0에서 `warn`/3으로, 잠금 취득이 회수에서 `workspace_locked`/6으로 바뀔 수 있다.
+
+**선택지**
+
+- 가. 보류 유지.
+- 나. 방향 가로 구현한다(고정 응답 시험까지, 실기 측정 없이).
+- 다. 구현과 실제 Windows 측정을 모두 승인한다.
+
+**기록의 권고:** 설계 보고는 가를 권고했다. PM은 방향 가로 정하고 구현을 보류했다(`docs/pm-status.md:142`). 보류를 풀지에 대한 권고는 없다.
+
+**결정 뒤 크기와 검증:** 설계 보고의 순서는 PM 승인 → 고정 응답 시험 → `src/store/lock.ts` 구현 → 다른 세션의 보안 검토 → 문서이며 3~5단위 [추정]이다. 시험은 5초 허용 오차의 경계, 새·옛 형식이 섞인 네 조합, 조회 실패와 지연을 다룬다. 실제 측정은 사용자 승인 뒤에만 한다.
+
+## 13. 회수 뒤 기본 관리자(규칙의 뜻)
+
+- **요약:** 작업 규칙에는 "기본 관리자는 Codex", "회수 뒤에도 Codex 관리 권한"이 남아 있다. 그런데 D06(2026-12-22) 뒤 Codex 세션은 없다(관리용 main `docs/pm-control.json`의 `implementation_workers` "claude (D06 2026-12-22): …").
+- **지금 문장(main `c5a46ae6`):**
+  - `AGENTS.md:9` "Codex는 회수 권한을 유지한다."
+  - `AGENTS.md:11` "사용자가 제품 방향과 범위를 정한다. 기본 개발 관리자는 Codex이며, 위임이 active인 동안은 그 위임의 PM이 개발 관리자로서 기술 판단, 작업 배분, 검증, 통합을 책임진다."
+  - `docs/development-workflow.md:16` "[관리] 기본 관리자는 Codex다."
+  - `docs/development-workflow.md:17` "`revoked`는 이 Claude 위임의 종료를 뜻하며 Codex 관리 권한을 중단시키지 않는다."
+  - `docs/pm-handoff.md:36` "사용자가 PM 회수를 요청하면 Codex가 기준 파일을 revoked로 변경하고 Claude PM과 진행 중 작업을 중단시킨 뒤 체크포인트를 인수한다."
+  - 관련 [미정]: `docs/development-workflow.md:264`(PM 기록을 Codex 문서 체계로 옮기는 방법), `docs/personas.md:160`(임시 PM 페르소나를 Codex 관리자 페르소나에 합칠지).
+- **회수 때 지금 규칙:** `pm-control.json`의 `on_revoke` "Stop new assignments and mutations, preserve worktrees, report checkpoint."와 `CLAUDE.md:5`("위임이 revoked이거나 … 새 변경과 지시를 멈추고 보고한다")는 멈춤·보존·보고만 정하고 다음 관리자가 누구인지는 정하지 않는다.
+- **정할 것:** 위 문장을 그대로 둘지 바꿀지.
+- **왜 사용자 결정인가:** 권한 규칙의 뜻이 바뀐다(PM 답, 작업 지시 `user-decision-packet-codex1-01`, CP-108).
+- **근거:** 위 문장들과 `pm-control.json`의 `on_revoke`·`implementation_workers`. 관련 지적으로, 독립 검토(Git 밖, `.worktrees/claude-adapter/.codaryn/session-comms/d06-docs-drift-review-codex3-01/report.md`)는 위 Codex 규칙이 아니라 관리자를 "(현재 active 위임의 PM)"으로 적은 표현(지금 `AGENTS.md:45, 55, 69`, `docs/personas.md:134`)을 가리켜, 위임이 회수되면 그 표현이 가리키는 주체가 비어 읽힌다고 했고 이 결정과 함께 정리할 일로 적었다.
+
+**선택지**
+
+- 가. 유지.
+  - 무엇이 되는가: 위 문장을 그대로 둔다. 회수 때는 `on_revoke`대로 새 배정과 변경을 멈추고 작업 공간을 보존하고 보고한다. 규칙상 권한은 Codex에 남지만 D06 뒤 지금 Codex 세션은 없다.
+  - 장점: 문서를 바꾸지 않고, 지금까지의 권한 규칙과 기록이 그대로 이어진다.
+  - 단점: 회수 뒤 관리 권한을 실제로 누가 받는지는 문서만으로 정해지지 않는다.
+  - 크기: 없음.
+- 나. 바꾼다.
+  - 무엇이 되는가: 회수 뒤 권한이 Codex로 돌아간다는 문장 대신, 회수되면 멈추고 보고하며 다음 관리자는 사용자가 정한다고 적는다(작성자 질문의 예시, Git 밖 `.worktrees/claude-general/.codaryn/session-comms/d06-docs-drift-codex1-01/question.md`). 멈춤·보존·보고는 이미 `on_revoke`에 있으므로 새로 생기는 것은 다음 관리자를 사용자가 정한다는 부분이다.
+  - 장점: 회수 뒤 관리 권한을 누가 정하는지 문서에 적힌다.
+  - 단점: 권한 규칙의 뜻이 바뀌어, 위 문장들과 [미정] 두 항목, `docs/pm-handoff.md`의 회수 절차를 함께 고쳐야 한다.
+  - 크기: `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`, `docs/pm-handoff.md`의 10~15줄을 고치는 문서 한 단위 [추정].
+
+**기록의 권고:** 권고 없음(PM은 결정 항목으로 넘겼다).
+
+**결정 뒤 검증:** 나를 고르면 링크 검사와 작성자가 아닌 세션의 검토를 한다. 이 문서들을 글자 그대로 고정한 시험은 없다.
+
+## 14. `.codaryn/` 운영 기록 백업
+
+- **요약:** "`.codaryn/`(PM 감시기·전송 도구, 지시서, 작업자 보고·수신, 검토 패킷)은 Git 추적 밖이라 원격에 백업되지 않는다. 재부팅·PC 상실 때 운영 근거가 사라질 수 있다. 올릴지와 올릴 곳은 공개 범위가 걸린 결정이라 지휘관·사용자 확인 전에는 바꾸지 않는다."(`docs/pm-status.md:47`, CP-107)
+- **정할 것:** 올릴지, 어디로, 무엇을.
+- **왜 사용자 결정인가:** 공개 범위가 걸린다(위 인용).
+- **사실:** `.gitignore:11` `.codaryn/`로 제외된다. 관리용 main의 `.codaryn/`에는 감시기·전송 도구와 지시서(`pm-tools`), 통신 기록(`pm-comms`), 수동 점검 패킷(`manual-packet-v2`), 꾸러미 입력(`gu9-inputs`)이 있다. 작업자 worktree의 `.codaryn/`에는 보고서와 후보·기준 사본이 있다. 이 기록에는 시험용 가짜 가릴 값 같은 자료도 있다(`docs/pm-status.md:514`). 원격은 `gangdonggilstudy/Codaryn`(origin)과 private 보관 저장소 `gangdonggilstudy/Codaryn-archive`가 기록에 있다(`docs/pm-status.md:518`). 올릴 곳의 후보는 기록에 없다.
+
+**선택지**
+
+- 가. 지금처럼 Git 밖에 둔다. 위험은 그대로다.
+- 나. 올린다. 올릴 곳과 대상(사본·의존성 폴더·큰 바이너리 제외 여부)을 함께 정한다.
+
+**기록의 권고:** 권고 없음.
+
+**결정 뒤 크기와 검증:** 나는 대상 추리기, 범위 비밀 검사(D08의 `check-secrets --range` 절차, `docs/pm-status.md:46`), 공개 범위 확인, 올린 목록과 해시 대조가 필요하다 [추정].
+
+## 이 문서에 없는 것
+
+- 기준 뒤 main `56f0fdf3`의 CP-108 낮음 항목 점검이 "결정 필요로 넘길 것"으로 적은 R-33 L1, R-36 L-2, R-12 L-1, 14.1절 10행, R-13 L-2 동작안과, T-3 계약 문장(`docs/cli-contract.md:1344`)이 사용자 결정 대상인지의 PM 판단은 이 문서를 만든 지시의 범위(CP-106·CP-107) 뒤에 생겨 넣지 않았다.

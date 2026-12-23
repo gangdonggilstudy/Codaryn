@@ -2,7 +2,7 @@
 
 ## 현재 상태 보완 (2026-11-15, CP53; C11 기준 CP51)
 
-현재 기준은 [최신 CP53](pm-status.md), C11 완료 기록 [CP51](pm-status.md), [어댑터 계약 3·7.2절](design/adapter-contract.md)이다. C11 구조 기준은 main `b55ef4a32e8fd6c59c2cd0c6a77382c3b712713c`, 추가 CLI/host 시험 채택은 `823486b5b81d2c1a956bc074f574a383559475ce`다. 추가 시험은 기존 제품 입력을 바꾸지 않는다.
+이 절의 기준은 그때의 최신 CP53([PM 상태](pm-status.md)), C11 완료 기록 [CP51](pm-status.md), [어댑터 계약 3·7.2절](design/adapter-contract.md)이다. 그 뒤의 상태는 PM 상태의 최신 체크포인트를 따른다(main `59b780ea`에서 CP-118). C11 구조 기준은 main `b55ef4a32e8fd6c59c2cd0c6a77382c3b712713c`, 추가 CLI/host 시험 채택은 `823486b5b81d2c1a956bc074f574a383559475ce`다. 추가 시험은 기존 제품 입력을 바꾸지 않는다.
 
 - C11 공통 규칙·표시 분리(U327~U336 10/10)와 최종 구조 검증은 완료했다. 검사한 AST/native resolver 모델에서 전체 app roots66의 혼합 source union과 fresh runtime 모두 CLI0·unknown0·실제 종료0이다. CLI의 인자·질문·출력까지 모두 앱으로 옮겼다는 뜻은 아니다.
 - 단계 4 P1의 Markdown 규칙, 묶음 A(`query_table`, `unreadablePaths`, `analyze-private`)와 묶음 B(`plan: "run"`, `writablePaths`)는 구현돼 오프라인 검증 경로가 있다([DR-69·DR-70](decision-register.md#t17), [현재 구현 설명](architecture.md)). 아래의 미구현 목록은 당시 판의 이력이다.
@@ -36,7 +36,7 @@ U333 최초 u22 원인, U321 부모 교체/마지막 검사 뒤 hard-link 경합
 | 1 | 최소 CLI | 1a 오프라인 검증 완료(2026-11-12, 임시 PM 채택). 1b는 제공자 구현과 모의 API 검증까지다. 실제 호출은 확인하지 않았다. 실제 점검 스크립트는 `tests/live/anthropic-live.ts`(문서 작업과 코드 작업 U-101, 둘)와 OpenAI용 `tests/live/openai-live.ts`(점검 셋)이고, 둘 다 한 번도 실행되지 않았다 |
 | 2 | 코드 수정·검증 반복 | 오프라인 구현과 검증 완료(2026-11-12, main `4074d5c`). 실 API 기준은 확인하지 않았다. 그 기준이 말하는 연습 과제 묶음과 합격 기준은 testing.md에 아직 정해지지 않았다 |
 | 3 | 자기 소스 후보 개발 | 오프라인 기구(무결성 확인, 설치 위치 거부, `report`, `doctor`, 후보 스크립트)와 대본 모델 예행(통합 `k03`)까지다. 실제 모델의 자기 개발은 확인하지 않았다. 입력 조건(단계 2 실 API 통과)을 충족하지 않았고 과제별 한도 값도 정하지 않아 완료가 아니다 |
-| 4 | 범용 작업 확장 | P0 구현(main `d7f8381`부터): 작업 종류 다섯, 계획 확인 → 승인·적용 → 되돌리기, 사람 확인. 완료 기준 셋을 충족했다(통합 n06~n08). P1 묶음 가운데 `markdown` 규칙(`markdown_headings`, `markdown_links`)은 있다(U-116 `4df5be8`). `query_table`, `analyze-private`, `plan:"run"`, 읽기 제외 경로는 없다 |
+| 4 | 범용 작업 확장 | P0 구현(main `d7f8381`부터): 작업 종류 다섯, 계획 확인 → 승인·적용 → 되돌리기, 사람 확인. 완료 기준 셋을 충족했다(통합 n06~n08). P1 묶음 가운데 `markdown` 규칙(`markdown_headings`, `markdown_links`)은 있다(U-116 `4df5be8`). `query_table`, `analyze-private`, `plan:"run"`, 읽기 제외 경로도 그 뒤 구현됐다(`src/contracts/query.ts:328`, `src/workflows/index.ts:88`, `src/contracts/plan-core.ts:15`, `src/contracts/task.ts:104`, 통합 n15~n18) |
 | 5 | GUI·IDE | 독립 GUI 구현(DR-20 Electron, DR-26 엔진 전용 Node 프로세스, `gui/`). VS Code 확장은 만들지 않는다(DR-20). 실행 중 권한 확인(DR-3)은 엔진·앱 계층·CLI까지 들어왔다(U-74 `08bee85`, U-108 `7f2de4c`, U-109·U-110 `15e49a4`, U-137 `118338d`). GUI는 메인 프로세스의 OS 대화상자로 묻는다(U-124 `aa723d2`). DR-65의 C1~C11 공통 규칙 이동과 app→CLI 임시 의존 제거는 완료했다(AC-D16은 과거 이력). CLI와 비교하는 계약 층 시험(같은 대본을 CLI와 GUI 엔진 호스트로 돌려 결과와 기록을 비교, 설계 12절)은 실제 CLI와 별도 엔진 호스트의 전체 저장 result·journal 비교로 여덟 사례다: CP53의 한 사례(`823486b5`, `gui/tests/unit/cli-host-parity.test.ts`)와 `gui/tests/unit/cli-host-contract.test.ts`의 C-1~C-7(C-1~C-4 `d692e8d6`: 재수정, 도구 호출 한도, 모델 요청 중 취소, 권한 질문의 기본 거부. C-5~C-7 `809cb4f2`: 사람의 거부 `by: "user"`, 질문 중 취소 `by: "cancelled"`, 질문 대기의 시간 한도). 남는 한계: CLI 터미널은 `tests/` 아래 preload가 `isTTY`만 바꿔 흉내 내고(raw mode·echo 없음, [시험 전용 입력 길 없음](development-workflow.md#7-커밋)), C-7은 시간에 기대며, 이 PC의 Windows에서만 돌렸다. 완료가 아니다: GUI는 로컬 zip 꾸러미까지 만들었고(GU-9, CP-64), 코드 서명·설치 파일·외부 게시는 승인 전이다(GUI-D9, DR-67) |
 
 ## 단계 0. 문서와 설계
@@ -120,7 +120,7 @@ U333 최초 u22 원인, U321 부모 교체/마지막 검사 뒤 hard-link 경합
   - 엔진 변경 없이 등록만으로 작업 종류 추가: 충족(통합 n08 GI-01). 엔진을 고친 GT-E1~E5의 이유는 decisions.md 3절에 있다.
   - 파일 정리는 계획 확인 없이 이동·삭제하지 않음: 충족(n06 GI-03, GI-04).
   - 자동 검증이 없으면 "검증 없음" 또는 사람 확인: 충족(n08 GI-08 `no_verifier`, n07 GI-06 `awaiting_review`).
-  - 산출물의 "네트워크·파괴적 동작의 확인·기록 절차"는 일부다. 파괴적 동작은 적용기만 하고 항목마다 기록한다. 네트워크 도구는 설계상 없다. 실행 중 권한 확인(DR-3)은 단계 5 몫이다.
+  - 산출물의 "네트워크·파괴적 동작의 확인·기록 절차"는 일부다. 파괴적 동작은 적용기만 하고 항목마다 기록한다. 네트워크 도구는 설계상 없다. 실행 중 권한 확인(DR-3)은 단계 5 몫이었고, 그 뒤 구현됐다(아래 단계 5 대조의 현재 상태).
 - 채택한 설계: [범용 작업 워크플로](design/general-tasks.md), 결정 GT-D1~GT-D14. **P0는 구현됨**(아래 항목은 그 설계다)
   - 등록: 내장 정의 다섯 개(`src/workflows`)와 사용자 설정 `workflows`, task의 `workflowRef`(GT-D1, GT-D2).
   - 엔진 변경은 GT-E1~GT-E5 한 번이다. 이유는 [decisions.md](decisions.md) 3절에 기록했다. 완료 기준의 "그 이유를 결정 기록에 남긴다"에 해당한다.
@@ -131,9 +131,9 @@ U333 최초 u22 원인, U321 부모 교체/마지막 검사 뒤 hard-link 경합
   - 사람 확인은 `awaiting_review`와 `review` 명령으로 한다. `done`이 되지 않는다(GT-D6).
   - 네트워크 도구는 두지 않는다. 파괴적 동작은 적용기만 하고 항목마다 기록한다(general-tasks 7절).
   - 구현 순서: G-A 계약 → (G-B 엔진, G-C 도구·적용기, G-D 검증기, G-E 저장) → G-F CLI 연결 → G-G 통합 → G-H 문서 → 교차 검토. G-B 이후는 G-A와 N-A·N-C 병합 뒤 배정한다.
-  - P1(단계 4 안의 다음 묶음): `query_table`, `plan: "run"`, 읽기 제외 경로, `markdown` 규칙, 개인정보 자료 분석(`analyze-private`). 아직 구현하지 않았다.
+  - P1(단계 4 안의 다음 묶음): `query_table`, `plan: "run"`, 읽기 제외 경로, `markdown` 규칙, 개인정보 자료 분석(`analyze-private`). 그 뒤 모두 구현됐다(위 표의 단계 4 행, [DR-69·DR-70](decision-register.md#t17)).
   - Q-4(개인정보 자료), Q-5(보관함 이동, 자료 분석의 사람 확인), Q-6(바이너리 이동)은 사용자가 답했다(DR-23).
-- 이 단계로 미룬 것 가운데 실행 중 권한 확인(N-11)은 단계 5 시작에 어댑터 확인 질문 통로와 함께 구현한다(GT-D9). 형태는 DR-3으로 정했고, G-A 계약에는 `ask`와 `EngineDeps.confirm`을 넣지 않는다.
+- 이 단계로 미룬 것 가운데 실행 중 권한 확인(N-11)은 단계 5 시작에 어댑터 확인 질문 통로와 함께 구현한다(GT-D9). 형태는 DR-3으로 정했고, G-A 계약에는 `ask`와 `EngineDeps.confirm`을 넣지 않는다. 그 뒤 단계 5에서 구현됐다(`EngineDeps.confirm` `src/contracts/engine.ts:440`, `confirmation_requested` `src/engine/run-calls.ts:94`, CLI `src/cli/confirm.ts`, GUI `gui/src/main/app.ts:238`).
 - 설계 교차 검토 R-1의 결정 DR-1~DR-9가 위 채택보다 우선한다. 각 설계 문서의 수정은 담당이 한다([decisions.md](decisions.md) 3절 DR 표).
 
 ## 단계 5. GUI·IDE
@@ -179,12 +179,12 @@ U333 최초 u22 원인, U321 부모 교체/마지막 검사 뒤 hard-link 경합
 - 결정은 N-1~N-28([사용성 개선 지시](work-orders/phase-4-usability.md))이고, 근거는 [사용성 검토](design/usability-review.md)와 [UX 설계](design/ux-design.md)다.
 - 구현 상태(main `76c5280`)
   - N-1~N-28은 main `d7f8381`부터 들어 있다([결정 대장](decision-register.md). N-28은 간헐 실패를 고친 시험 수정이다). CLI에 연결된 것: `init`, 기본 설정 위치, 프로필, 한 줄 실행, 사람용 출력, 실행 목록, `--run latest`, 되돌리기 미리보기, 한국어·영어 등. 빠진 것은 둘이다.
-    - N-11(실행 중 권한 확인)은 단계 5로 미뤘다(DR-3).
+    - N-11(실행 중 권한 확인)은 단계 5로 미뤘고(DR-3), 그 뒤 엔진·앱·CLI·GUI에 구현됐다(단계 5 대조의 현재 상태).
     - N-13(VS Code 확장 먼저)은 DR-20이 대체했다.
   - 그 뒤 사용성 중간 점검(UXM, AXM, DR-46)의 지적을 단위(U-1~)로 고치고 있다. 열린 지적의 목록은 설계 대조 조사 4절에 있다.
 - 완료 기준(지시서 원문): 키 없이 타입 검사·유닛·통합 전체 통과, 처음 쓰는 사람이 문서만 보고 `init` → `doctor` → 체험 예시 → `report` → `revert`를 따라 할 수 있음, 교차 검토 한 번.
   - 대조: 충족(시험 기준).
-    - 전체 통과의 마지막 기록은 위 "현재 상태"의 CP-21 수치다.
+    - 전체 통과의 마지막 기록은 [PM 상태](pm-status.md)의 최신 체크포인트 보드다(main `59b780ea`에서 CP-118: 판 `7f5f9e1f`, unit 5,293건 중 5,279 통과·실패 0·건너뜀 14, integration 692건 중 691 통과·실패 0·건너뜀 1).
     - 문서대로 따라 하기는 통합 n01(3절 체험)과 n02(처음 사용)가 본다.
     - 교차 검토는 `docs/reviews/`에 있다.
 

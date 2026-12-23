@@ -31,7 +31,8 @@ import type {
   MessageCatalog,
   RunSummaryContext,
 } from "../contracts/index.js";
-import { cleanText } from "../app/input/text-safety.js";
+import { knownKeyValues } from "../app/input/settings.js";
+import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
@@ -172,7 +173,11 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
   readonly finish: (end: RunLifeEnd) => CliRunOutcome;
 } {
   // U-8: progress lines follow the journal; they start only once the run has started.
-  const write = args.quiet ? undefined : io.writeProgress;
+  // R-103 M-1 (PM, current-key-gaps): every line this display writes (progress, notices, the end
+  // summary) also has the key values set now hidden, as main's writeHuman hides them for the other
+  // commands; a line without one is written as before.
+  const progress = io.writeProgress;
+  const write = args.quiet || progress === undefined ? undefined : (line: string): void => progress(hideKeys(line, knownKeyValues(io.env)));
   // Set once assembled (the closure below), so declared wide: control flow cannot see that.
   let privacy = null as PrivacyGateway | null;
   // N-4, N-5: the human renderer in the chosen language (the config's language is known now).
@@ -284,7 +289,9 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
       // As before, when a line after the engine could not be drawn (the life has released the lock).
       return error("internal_error", "the run stopped because of an internal error");
     }
-    return { output: result, exitCode: result.exitCode };
+    // R-103 M-1 (PM, current-key-gaps): the JSON line with the key values set now hidden in every
+    // string, as report --json reads the same run (hideKeysInStrings); the stored result.json is not changed.
+    return { output: hideKeysInStrings(result, knownKeyValues(io.env)), exitCode: result.exitCode };
   };
   return { ready, observer, finish };
 }

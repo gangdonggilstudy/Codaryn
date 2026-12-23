@@ -133,7 +133,7 @@ C11은 지정 source union/fresh runtime 모델의 app→CLI0 검증 완료이�
 
 | 기능 | 구현 위치 | 결정 | 유닛 | 통합 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| 비밀 검사(`--staged`, `--range`, `--tracked`)와 pre-commit 훅 | `scripts/check-secrets.mjs`, 공용 `.git/hooks/pre-commit`(추적 안 됨) | 사용자 지시 U-13(decisions.md 1절) | 없음 | 없음 | 구현(시험 없음) |
+| 비밀 검사(`--staged`, `--range`, `--tracked`). pre-commit 훅은 두지 않고 커밋마다 수동 검사 | `scripts/check-secrets.mjs`(커밋 전 `node scripts/check-secrets.mjs --staged`) | 사용자 지시 U-13(decisions.md 1절), 사용자 결정 Q-1(decision-register.md 13절) | 없음 | 없음 | 구현(시험 없음) |
 | 병합 전 검토(작성자, trailer, 소유, 충돌, 공백, 비밀) | `scripts/review-branch.mjs` | 단계 1a 배정 | 없음 | 없음 | 구현(시험 없음) |
 | 실제 API 점검 | `tests/live/anthropic-live.ts` | 사용자가 직접 실행 | — | — | 작성됨, 미실행 |
 

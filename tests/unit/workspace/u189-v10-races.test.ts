@@ -155,8 +155,8 @@ test("V-10 name search: search_files by name through a swapped folder gives no o
     ...nodeFileLayer,
     readdir: async (target) => {
       if (target === sub) {
-        fs.renameSync(sub, `${sub}-real`);
         try {
+          fs.renameSync(sub, `${sub}-real`);
           linked = junction(outside, sub);
         } catch (error) {
           linkError = error;
@@ -202,7 +202,8 @@ test("V-10 inspect_files resolved-to-use: a subfolder swapped while it is read g
   const sub = path.join(root, "insp2", "sub");
   // The plan file operations' lstat runs per entry after the folders were read: the swap goes in there,
   // and back after (an aba between the walk and the end check), on every try. Each swap's result is kept
-  // and asserted after the call: a hook that throws or gives up would otherwise go unseen.
+  // and asserted after the call: a hook that throws or gives up would otherwise go unseen. Both renames'
+  // errors (the swap's and the restore's) are kept the same way.
   let swaps = 0;
   let swapError: unknown = null;
   const tools = createToolRunner({
@@ -211,7 +212,12 @@ test("V-10 inspect_files resolved-to-use: a subfolder swapped while it is read g
     fileOps: {
       lstat: async (target) => {
         if (target === sub) {
-          fs.renameSync(sub, `${sub}-real`);
+          try {
+            fs.renameSync(sub, `${sub}-real`);
+          } catch (error) {
+            swapError ??= error;
+            return fs.promises.lstat(target, { bigint: true });
+          }
           let made = false;
           try {
             made = junction(outside, sub);
@@ -223,8 +229,12 @@ test("V-10 inspect_files resolved-to-use: a subfolder swapped while it is read g
           try {
             return await fs.promises.lstat(target, { bigint: true });
           } finally {
-            if (made) fs.rmSync(sub);
-            fs.renameSync(`${sub}-real`, sub);
+            try {
+              if (made) fs.rmSync(sub);
+              fs.renameSync(`${sub}-real`, sub);
+            } catch (error) {
+              swapError ??= error;
+            }
           }
         }
         return fs.promises.lstat(target, { bigint: true });

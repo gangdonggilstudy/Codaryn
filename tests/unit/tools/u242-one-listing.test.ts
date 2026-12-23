@@ -340,17 +340,27 @@ describe("U-242: the same errors", () => {
       const swap = (relative: string): void => {
         if (swapped || relative !== "vis/sub") return;
         swapped = true;
-        fs.renameSync(path.join(swapRoot, "vis", "sub"), path.join(swapRoot, "vis", "sub-old"));
+        // Every error of the swap is kept and thrown after the listing: thrown here, inside the listing's
+        // callback, it would become its io_error and lose its own text.
+        try {
+          fs.renameSync(path.join(swapRoot, "vis", "sub"), path.join(swapRoot, "vis", "sub-old"));
+        } catch (error) {
+          swapError = error;
+          return;
+        }
         try {
           fs.symlinkSync(path.join(swapRoot, "elsewhere"), path.join(swapRoot, "vis", "sub"), "junction");
         } catch (error) {
-          // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test,
-          // thrown after the listing: thrown here, inside the listing's callback, it would become its io_error.
+          // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
           if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) {
             swapError = error;
             return;
           }
-          fs.mkdirSync(path.join(swapRoot, "vis", "sub"));
+          try {
+            fs.mkdirSync(path.join(swapRoot, "vis", "sub"));
+          } catch (fallbackError) {
+            swapError = fallbackError;
+          }
         }
       };
       const dir = await dirOf(ws, "vis");

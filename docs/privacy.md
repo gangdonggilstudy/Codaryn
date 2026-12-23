@@ -336,7 +336,8 @@ OpenAI의 Responses API(`POST /v1/responses`)를 쓴다. Anthropic과 다른 점
 - `run`·`plan`·`apply`·`revert`의 JSON 줄의 경로(`changes`·`protectedChanged`·`stateChanged`·`actions`·`files`·`applied`·`reverted`·`skipped`)에 든 16~19자의 다른 제공자 키는 키 모양이어도 그대로 보인다(경로는 기계가 쓰는 자료, R-49·DR-48). 그 줄의 글 필드(검증기 결과의 `evidence`·`checked`·`limits`, `notices` 등, [CLI 계약](cli-contract.md) 17.4)와 사람 글·GUI, 경로까지 모든 문자열을 가리는 `report`·`changes`·`runs`의 `--json`은 가린다.
 - `revert`의 JSON 줄에서, 스냅샷 색인에는 있지만 저널에 변경 기록이 없는 파일(`skipped[].reason`이 `missing_record`, T-10)의 `path`는 색인의 원문 경로다. 가린 기록이 아니므로, 등록한 가릴 값이 든 경로도 그대로 실린다. 사람용 요약은 그 경로를 `?`로 보인다(코드 기준, `src/store/changes.ts`의 `revertRun`, `src/cli/human/output-history.ts`, [CLI 계약](cli-contract.md) 14절).
 - **출력의 지금 키 조각(output-key-pieces, 5절 표 "에이전트의 마지막 답"):** 등록되지 않은 지금 키가 엔진의 자르기나 키 모양 단계로 갈리면, 출력은 5절에 적은 꼴만 가린다. 다음은 남는다.
-  - 3자 미만 조각, 한 종류 글자로만 된 6자 미만 조각(영어 낱말, 숫자 등), 키 형식의 공개 머리(`sk-ant-` 따위)만인 조각.
+  - 3자 미만 조각, 한 종류 글자로만 된 6자 미만 조각(영어 낱말, 숫자 등), 키 형식의 공개 머리(`sk-ant-` 따위)만인 조각. `report`·`runs`의 토큰 옆도 같아, 토큰 앞의 공개 머리만(`task-`의 `sk-` 따위)은 그대로다.
+  - 등록 값 둘을 품은 지금 키는 `report`에서 두 토큰 사이 조각이 남고(`[key]` 사이의 글), 토큰과 줄바꿈·공백·보이지 않는 문자로 떨어진 조각은 토큰 옆 규칙에 걸리지 않는다(report-runs-spans).
   - 잘렸다는 표시를 받지 못하는 끝: GUI의 마지막 답(아직 닫히지 않았다)과 계획 요약(엔진이 잘림 표시를 남기지 않음). `report` Markdown(key-pieces-tail), CLI 끝 요약과 `run --json`(summary-key-ends, final-atend-direct)은 마지막 답을 잘림 표시와 함께 숨긴다. 끝 규칙은 `finalMessage` 칸에만 걸린다.
   - 경로의 200자 자르기(`...`), 줄바꿈·탭·서식 문자로 갈린 조각.
   - 오탐 비용: 자른 자리에서 지금 키의 처음이나 끝과 3자 이상 같은 보통 글도 `[key]`가 된다. 무작위 키에서는 드물고, 16진수나 낱말로 된 키에서 더 잦다.

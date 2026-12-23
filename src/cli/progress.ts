@@ -183,9 +183,33 @@ export function maskedStrings<T>(value: T, mask: (text: string) => MaskedText | 
   return failed ? null : out;
 }
 
+/**
+ * human-lines-fix (review L-5): the part of a record a progress line can be drawn from, so the gate and
+ * the key hiding do not walk text no line shows: a model request's system text and messages, a model
+ * response's text and calls (neither renderer draws a line for it), and a tool result's content unless
+ * it is a successful run_command or query_table result, whose line reads its payload. Every other field
+ * is kept, so the lines are as before.
+ */
+export function drawnPart(event: JournalEvent): JournalEvent {
+  switch (event.type) {
+    case "model_request":
+      return { ...event, system: null, newMessages: [] };
+    case "model_response":
+      return { ...event, text: "" as MaskedText, toolCalls: [] };
+    case "tool_result": {
+      const result = event.result as { readonly ok?: unknown; readonly tool?: unknown; readonly content?: unknown };
+      const readsContent = result.ok === true && (result.tool === "run_command" || result.tool === "query_table");
+      return readsContent || typeof result.content !== "string" ? event : ({ ...event, result: { ...event.result, content: "" } } as JournalEvent);
+    }
+    default:
+      return event;
+  }
+}
+
 export function writeProgressLines(event: JournalEvent, mask: (text: string) => MaskedText | null, write: (line: string) => void, render: ProgressRender): void {
-  // The record's strings through the gate first (maskedStrings); the line is masked again below.
-  const shown = maskedStrings(event, mask);
+  // The drawn part of the record (drawnPart), its strings through the gate first (maskedStrings); the
+  // line is masked again below.
+  const shown = maskedStrings(drawnPart(event), mask);
   if (shown === null) return;
   let lines: readonly string[];
   try {

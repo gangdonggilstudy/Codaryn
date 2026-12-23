@@ -56,21 +56,36 @@ function spanOf(origin: readonly number[], at: number, length: number): [number,
   return [start, last + 1];
 }
 
+/** The two views a key shape is looked for in: controls left out (as before), and controls and format characters left out. */
+const SHAPE_VIEWS: readonly ((char: string) => boolean)[] = [isUnsafe, (char) => isUnsafe(char) || FORMAT_CHAR.test(char)];
+
 /**
  * N-23(h): key-shaped text hidden before control characters are replaced. The key pattern is
- * looked for in the text with the unsafe characters and the format characters left out (as `hideKeys`
- * looks for key shapes; human-lines-key, changes-mask-review L1), so a control character or a
- * zero-width space inside a key cannot split it into two harmless-looking parts; the whole span, those
- * characters included, becomes "[key]". `hideKeys` runs afterwards as before.
+ * looked for in the text with the unsafe characters left out, so a control character inside a key
+ * cannot split it into two harmless-looking parts, and also with the format characters left out (as
+ * `hideKeys` looks for key shapes; human-lines-key, changes-mask-review L1), so a zero-width space cannot
+ * either. Both views are needed (human-lines-fix, review L-1): leaving a format character out can glue a
+ * key to the word before it and take away the word start an OpenAI shape needs (`\b`), which the first
+ * view keeps. The spans of both, taken in the text, are joined where they overlap, and each becomes
+ * "[key]", the characters left out inside included. `hideKeys` runs afterwards as before.
  */
 export function hideKeysAcrossControls(text: string): string {
-  const { joined, origin } = visibleView(text, (char) => isUnsafe(char) || FORMAT_CHAR.test(char));
   const spans: [number, number][] = [];
-  for (const match of joined.matchAll(KEY_SHAPE)) spans.push(spanOf(origin, match.index, match[0].length));
+  for (const skip of SHAPE_VIEWS) {
+    const { joined, origin } = visibleView(text, skip);
+    for (const match of joined.matchAll(KEY_SHAPE)) spans.push(spanOf(origin, match.index, match[0].length));
+  }
   if (spans.length === 0) return text;
+  // Overlapping spans (the same key found in both views) become one; spans that only touch stay apart, as before.
+  const merged: [number, number][] = [];
+  for (const [start, end] of spans.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const last = merged.at(-1);
+    if (last !== undefined && start < last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
   let out = "";
   let at = 0;
-  for (const [start, end] of spans) {
+  for (const [start, end] of merged) {
     out += text.slice(at, start) + HIDDEN_KEY;
     at = end;
   }

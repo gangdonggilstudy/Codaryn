@@ -40,7 +40,7 @@ import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
 import { parseArgs } from "./args.js";
 import type { Assemble } from "../app/assembly.js";
-import { PROGRESS_PREFIX, englishProgressLines, writeProgressLines } from "./progress.js";
+import { PROGRESS_PREFIX, englishProgressLines, maskedStrings, writeProgressLines } from "./progress.js";
 import { journalWithEvents } from "../app/events.js";
 import { MODEL_NOT_FOUND_HINT, defaultConfigNotice, runLife } from "../app/run-life.js";
 import type { ApprovedRunPlan, RunLifeEnd, RunLifeEnvironment } from "../app/run-life.js";
@@ -301,10 +301,18 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
         if (shown !== undefined) {
           let summary = "";
           try {
-            // human-lines-key (D7): from the result with the key values set now hidden in each string
-            // first, before the summary cuts a path or quotes the agent's text.
+            // human-lines-key (D7), human-lines-fix (review L-4): from the result and the context with
+            // each string through the run's gate and the key values set now hidden first, before the
+            // summary cuts a path or quotes the agent's text. A string the gate cannot mask leaves the
+            // summary out, as a progress line is left out.
             const lineKeys = knownKeyValues(io.env);
-            summary = shown.output.runSummary(hideKeysInStrings(result, lineKeys), hideKeysInStrings(summaryContext(args, notes), lineKeys));
+            const gate = (text: string): MaskedText | null => {
+              const masked = gateway.mask(text);
+              return masked.ok ? masked.text : null;
+            };
+            const maskedResult = maskedStrings(result, gate);
+            const maskedContext = maskedStrings(summaryContext(args, notes), gate);
+            summary = maskedResult === null || maskedContext === null ? "" : shown.output.runSummary(hideKeysInStrings(maskedResult, lineKeys), hideKeysInStrings(maskedContext, lineKeys));
           } catch {
             summary = "";
           }

@@ -1,6 +1,6 @@
 import type { ReportPlanApply } from "./report.js";
 import type { ReportWords } from "./report-words.js";
-import { MAX_FINAL_MESSAGE_CHARS } from "../contracts/index.js";
+import { HIDDEN_KEY_MARKER, MAX_FINAL_MESSAGE_CHARS, PRIVACY_TOKEN_PATTERN_SOURCE } from "../contracts/index.js";
 import type {
   ApplyReportOutput,
   IntegrityPhase,
@@ -8,8 +8,10 @@ import type {
   RunReportOutput,
   VerifierResult,
 } from "../contracts/index.js";
+import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "../app/input/security/index.js";
 import type { KnownKeys } from "../app/input/security/index.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { cleanText, hideKeys, hideKeysInStrings, maskAndHide, maskAndHideInStrings } from "../app/input/text-safety.js";
+import type { KeyCutMarks, RegisteredPlace, RegisteredPlaces } from "../app/input/text-safety.js";
 import { FINAL_MESSAGE_MAX_LINES } from "../app/model-text.js";
 import { quoteModelText } from "../app/input/format.js";
 
@@ -37,8 +39,99 @@ function longestBacktickRun(text: string): number {
  */
 let renderingKey: KnownKeys = null;
 
+/** report-runs-spans: a run's token as its records hold it (the run's gateway wrote it). */
+const RECORD_TOKEN = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
+const KEY_SHAPES = new RegExp(KEY_MASK_SHAPE_SOURCE, "g");
+/**
+ * report-runs-spans: the fewest characters of a current key beside a token (before and after it
+ * together) taken as the key running through it; fewer than SHORT_KEY_SIDES must mix two kinds of
+ * characters. hideKeys's measures for a key's piece beside a cut (output-key-pieces): ordinary text
+ * beside a token is often a short word or number that a key may also begin or end with.
+ */
+const MIN_KEY_SIDES = 3;
+const SHORT_KEY_SIDES = 6;
+
+function keySides(piece: string): boolean {
+  if (piece.length < MIN_KEY_SIDES) return false;
+  return piece.length >= SHORT_KEY_SIDES || [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length >= 2;
+}
+
+/**
+ * report-runs-spans (shared-spans review, the outputs past its four): the registered places of a run's
+ * own records for maskAndHide, as `report` and `runs` show them. The records are masked already: a
+ * registered value stands as the run's token, and nothing read now knows the value. So:
+ * - each token the text holds is a place shown as it is, so a key shape or a current key touching it
+ *   is one `[key]` with it, not `[key]` beside the token;
+ * - a key the text runs through a token is one place shown as `[key]`: a current key whose first
+ *   characters stand right before the token and its last right after (MIN_KEY_SIDES or more together,
+ *   fewer than the whole key), or a key shape found on the text with its tokens taken out that reaches
+ *   across one. maskAndHide's key search (hideKeys's) does not look through a token, and without the
+ *   value it cannot tell which part of a current key a token stands for.
+ * Never null: a record's text lines up with itself.
+ */
+export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
+  const keys = keyValuesOf(currentKey);
+  return (text) => {
+    const tokens = [...text.matchAll(RECORD_TOKEN)];
+    if (tokens.length === 0) return [];
+    const places: RegisteredPlace[] = [];
+    // The text with its tokens taken out, for each of its characters the text's index, and where each token was.
+    let view = "";
+    const at: number[] = [];
+    const cuts: number[] = [];
+    let cursor = 0;
+    for (const token of tokens) {
+      const start = token.index;
+      const end = start + token[0].length;
+      places.push({ start, end, mark: token[0] });
+      for (const key of keys) {
+        let before = 0;
+        for (let length = Math.min(key.length - 1, start); length > 0; length -= 1) {
+          if (text.startsWith(key.slice(0, length), start - length)) {
+            before = length;
+            break;
+          }
+        }
+        let after = 0;
+        for (let length = Math.min(key.length - 1 - before, text.length - end); length > 0; length -= 1) {
+          if (text.startsWith(key.slice(key.length - length), end)) {
+            after = length;
+            break;
+          }
+        }
+        if (keySides(key.slice(0, before) + key.slice(key.length - after))) places.push({ start: start - before, end: end + after, mark: HIDDEN_KEY_MARKER });
+      }
+      view += text.slice(cursor, start);
+      for (; cursor < start; cursor += 1) at.push(cursor);
+      cuts.push(view.length);
+      cursor = end;
+    }
+    view += text.slice(cursor);
+    for (; cursor < text.length; cursor += 1) at.push(cursor);
+    for (const match of view.matchAll(KEY_SHAPES)) {
+      const from = match.index;
+      const to = from + match[0].length;
+      if (cuts.some((cut) => cut > from && cut < to)) places.push({ start: at[from] as number, end: (at[to - 1] as number) + 1, mark: HIDDEN_KEY_MARKER });
+    }
+    return places.sort((a, b) => a.start - b.start);
+  };
+}
+
+/**
+ * report-runs-spans: a text drawn from a run's records with the current keys and key shapes hidden in one
+ * pass with the records' tokens (maskAndHide, recordPlaces); hideKeys when the two cannot be lined up.
+ */
+export function shownRecordText(text: string, currentKey: KnownKeys, cut: KeyCutMarks = {}): string {
+  return maskAndHide(text, recordPlaces(currentKey), currentKey, cut) ?? hideKeys(text, currentKey, cut);
+}
+
+/** report-runs-spans: shownRecordText on every string of a value (a cut final message's end included), as hideKeysInStrings. */
+export function shownRecordStrings<T>(value: T, currentKey: KnownKeys): T {
+  return maskAndHideInStrings(value, recordPlaces(currentKey), currentKey) ?? hideKeysInStrings(value, currentKey);
+}
+
 function safe(text: string, keepLineBreaks = false): string {
-  return cleanText(hideKeys(text, renderingKey), keepLineBreaks);
+  return cleanText(shownRecordText(text, renderingKey), keepLineBreaks);
 }
 
 /** Inline code that cannot be closed early by the text it shows. */
@@ -196,7 +289,8 @@ function renderReportText(text: ReportWords, fixedLimits: readonly string[], rep
   // display-mask-order: the current key hidden on the recorded text first, before the rows fold it or a
   // key shape takes part of it. key-pieces-tail (output-key-pieces review M-1): told the text was cut, so a
   // key's first characters at the cut end are hidden too when the rows show that end.
-  const quoted = final === undefined ? [] : quoteModelText(hideKeys(final.text, renderingKey, { atEnd: final.truncated === true }), FINAL_MESSAGE_MAX_LINES);
+  // report-runs-spans: with the records' tokens in the same pass (shownRecordText).
+  const quoted = final === undefined ? [] : quoteModelText(shownRecordText(final.text, renderingKey, { atEnd: final.truncated === true }), FINAL_MESSAGE_MAX_LINES);
   if (final !== undefined && quoted.length > 0) {
     out.push("", text`## The agent's last message`, "");
     out.push(text`The agent's last message. These are the agent's own words, not a verified fact.`, "");

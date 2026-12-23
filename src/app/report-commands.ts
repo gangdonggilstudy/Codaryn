@@ -9,7 +9,7 @@ import { copyEnvironment } from "./environment.js";
 import { INTERNAL_ERROR, appError, fromCliError } from "./errors.js";
 import { parseReportArgs, parseRevertArgs } from "./input/args.js";
 import { knownKeyValues } from "./input/settings.js";
-import { hideKeys, hideKeysInStrings } from "./input/text-safety.js";
+import { shownRecordStrings, shownRecordText } from "../presentation/report-core.js";
 import { argumentsError, cliError } from "./prepare.js";
 import { readReport } from "./report-read.js";
 import { createRevertCommand, revertOnce, revertOutput, startRevert } from "./revert-command.js";
@@ -50,12 +50,12 @@ export function createReportCommands(
       const currentKey = knownKeyValues(io.env);
       let text: string;
       try {
-        text = jsonLine(hideKeysInStrings(read.report, currentKey));
+        text = jsonLine(shownRecordStrings(read.report, currentKey));
       } catch {
         return { ok: false, error: fromCliError(cliError("invalid_run_record", "the run's records cannot be shown").output) };
       }
       // Preserve the second, whole-text masking pass and JSON parsing failure behavior.
-      return jsonOutcome<ReportOutput>({ text: hideKeys(text, currentKey), exitCode: read.report.exitCode }, "report");
+      return jsonOutcome<ReportOutput>({ text: shownRecordText(text, currentKey), exitCode: read.report.exitCode }, "report");
     } catch {
       return { ok: false, error: INTERNAL_ERROR };
     }
@@ -88,7 +88,7 @@ export function createReportCommands(
       } catch {
         return { ok: false, error: fromCliError(cliError("invalid_run_record", "the run's records cannot be shown").output) };
       }
-      return { ok: true, output: { kind: "report_markdown", markdown: hideKeys(text, currentKey), exitCode: read.report.exitCode } };
+      return { ok: true, output: { kind: "report_markdown", markdown: shownRecordText(text, currentKey), exitCode: read.report.exitCode } };
     } catch {
       return { ok: false, error: INTERNAL_ERROR };
     }

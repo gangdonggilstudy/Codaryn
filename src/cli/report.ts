@@ -21,7 +21,7 @@ import type { CommandOutcome } from "./guard.js";
 import { argumentsError, cliError } from "../app/prepare.js";
 import { knownKeyValues } from "../app/input/settings.js";
 import type { SettingsEnvironment } from "../app/input/settings.js";
-import { hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { shownRecordStrings, shownRecordText } from "../presentation/report-core.js";
 import type { ReportReadEnvironment } from "../app/report-read.js";
 import { readReport } from "../app/report-read.js";
 
@@ -56,7 +56,7 @@ export async function runReport(io: ReportEnvironment): Promise<CommandOutcome> 
   try {
     // N-27 (c): keys are hidden in the strings before the JSON is written, as in the text.
     text = json
-      ? jsonLine(hideKeysInStrings(report, currentKey))
+      ? jsonLine(shownRecordStrings(report, currentKey))
       : "runKind" in report
         ? renderLocalizedApplyReport(io.language ?? "en", report, currentKey)
         : renderLocalizedReport(io.language ?? "en", report, currentKey, failedToolCalls, planApply);
@@ -65,5 +65,5 @@ export async function runReport(io: ReportEnvironment): Promise<CommandOutcome> 
     // would not write (changed or broken after the run), not an internal error.
     return cliError("invalid_run_record", "the run's records cannot be shown");
   }
-  return { text: hideKeys(text, currentKey), exitCode: report.exitCode };
+  return { text: shownRecordText(text, currentKey), exitCode: report.exitCode };
 }

@@ -77,6 +77,37 @@ describe("data_checks names: a registered value two names split between them", (
     assert.equal(pieces(texts), 0, JSON.stringify(texts));
   });
 
+  // query-table-fix (review query-table-review-codex4-01 L1): only the names the value crosses become the
+  // fixed text; the names around them are shown as before.
+  test("two names before the crossing pair keep their text", async () => {
+    const header = ["alpha", "beta", `${"Lorem".repeat(15)}${VALUE.slice(0, 4)}`, `${VALUE.slice(4)}x`];
+    const { texts, result } = await shown(header, ["a", "b"]);
+    assert.equal(pieces(texts), 0, JSON.stringify(texts));
+    assert.equal(result.evidence.split(NOT_MASKED).length - 1, 2, result.evidence);
+    assert.ok(result.evidence.includes('"alpha", "beta", '), result.evidence);
+  });
+
+  test("a name before and a name after the crossing pair keep their text", async () => {
+    const header = ["alpha", `${"Lorem".repeat(15)}${VALUE.slice(0, 4)}`, `${VALUE.slice(4)}x`, "delta"];
+    const { texts, result } = await shown(header, ["a", "b"]);
+    assert.equal(pieces(texts), 0, JSON.stringify(texts));
+    assert.equal(result.evidence.split(NOT_MASKED).length - 1, 2, result.evidence);
+    assert.ok(result.evidence.includes('"alpha", ') && result.evidence.includes(', "delta"'), result.evidence);
+  });
+
+  test("a value over three names and a second one inside the last two: all three are the fixed text", async () => {
+    // LONG spans the three names; INNER (letters and digits of LONG's middle) spans only the last two.
+    // A name is marked when masking it with the names after it changes its own text, so the first name,
+    // whose head of LONG nothing else covers, is marked too.
+    const LONG = `${VALUE}${["IjKl", "Mn90"].join("")}`;
+    const INNER = LONG.slice(6, 22);
+    const header = [`a${LONG.slice(0, 4)}`, LONG.slice(4, 12), `${LONG.slice(12)}x`];
+    const { texts, result } = await shown(header, ["a", "b"], [LONG, INNER]);
+    const longPieces = texts.reduce((sum, text) => sum + [...Array(LONG.length - 3).keys()].filter((i) => text.includes(LONG.slice(i, i + 4))).length, 0);
+    assert.equal(longPieces, 0, JSON.stringify(texts));
+    assert.equal(result.evidence.split(NOT_MASKED).length - 1, 3, result.evidence);
+  });
+
   test("names without registered values: shown as before", async () => {
     const header = [`${"Lorem".repeat(15)}AbCd`, "EfGh56781234x"];
     const { result } = await shown(header, ["a", "b"], ["fake-unused-registered-0042"]);

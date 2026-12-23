@@ -107,6 +107,9 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** command-evidence-mask (D2): stands for the first of two streams that both reached the capture limit. */
+const STREAM_NOT_SHOWN = "[... this stream reached the capture limit too and is not shown ...]";
+
 /**
  * The command output for the evidence, exactly as the runner returned it (T-6: raw text is never
  * cut here; the engine masks first and cuts afterwards).
@@ -114,10 +117,14 @@ function errorMessage(error: unknown): string {
  * When the runner dropped output, a stream may end at an arbitrary byte, possibly inside a secret.
  * The contract has the engine drop the trailing slack of truncated evidence, so a stream that may
  * have been cut goes last. Only a stream longer than MAX_COMMAND_OUTPUT_BYTES can have reached the
- * runner's capture limit. When both did, the first one's end lies more than
- * MAX_COMMAND_OUTPUT_BYTES from either end of the evidence, beyond MAX_EVIDENCE_BYTES.
+ * runner's capture limit. When both did, the first one's raw end lies more than
+ * MAX_COMMAND_OUTPUT_BYTES from either end of the evidence only while masking makes neither stream
+ * shorter. command-evidence-mask (D2, privacy.md 6): when the run's mask does make one shorter (long
+ * registered values become short tokens), that end can come within what the engine keeps, so the
+ * first stream is left out for a fixed note; a stream the mask cannot mask counts as shorter. Without
+ * registered values masking shortens nothing and the evidence is as before.
  */
-function commandOutput(ran: RunCommandPayload): string {
+function commandOutput(ran: RunCommandPayload, mask: VerifierTextMask | undefined): string {
   const streams = [
     { label: "stdout", text: ran.stdout },
     { label: "stderr", text: ran.stderr },
@@ -125,6 +132,14 @@ function commandOutput(ran: RunCommandPayload): string {
   if (ran.truncated) {
     const mayBeCut = (text: string): boolean => Buffer.byteLength(text, "utf8") > MAX_COMMAND_OUTPUT_BYTES;
     streams.sort((a, b) => Number(mayBeCut(a.text)) - Number(mayBeCut(b.text)));
+    const shorter = (text: string): boolean => {
+      const masked = mask === undefined ? text : mask(text);
+      return masked === null || Buffer.byteLength(masked, "utf8") < Buffer.byteLength(text, "utf8");
+    };
+    const [first, last] = streams;
+    if (first !== undefined && last !== undefined && mayBeCut(first.text) && mayBeCut(last.text) && (shorter(first.text) || shorter(last.text))) {
+      streams[0] = { label: first.label, text: STREAM_NOT_SHOWN };
+    }
   }
   return streams.map((stream) => `\n${stream.label}:\n${stream.text}`).join("");
 }
@@ -138,12 +153,17 @@ async function runCommandVerifier(
   workspace: Workspace,
   commandRunner: CommandRunner,
   signal: AbortSignal,
+  mask: VerifierTextMask | undefined,
 ): Promise<RawVerifierResult> {
   const expected = config.expectExitCode ?? 0;
   const cwd = config.cwd ?? ".";
-  const checked = [
-    `exit code of ${JSON.stringify([config.executable, ...config.args])} in "${cwd}" equals ${expected}`,
-  ];
+  // command-evidence-mask (L1): each part is masked as written, then the list is made a JSON literal,
+  // where a value split by LF or TAB would read `\n` or `\t` and the gate's split-value rule no longer
+  // finds it. Tokens read the same in the literal. A part that cannot be masked hides the whole list.
+  const parts = [config.executable, ...config.args];
+  const shownParts = mask === undefined ? parts : parts.map(mask);
+  const command = shownParts.some((part) => part === null) ? TEXT_NOT_MASKED : JSON.stringify(shownParts);
+  const checked = [`exit code of ${command} in "${cwd}" equals ${expected}`];
   const result = (outcome: VerifierOutcome, evidence: string, evidenceTruncated = false): RawVerifierResult =>
     createRawVerifierResult({
       id: config.id,
@@ -175,7 +195,7 @@ async function runCommandVerifier(
   if ("spawnFailed" in ran) {
     return result("inconclusive", `the command could not be started: ${ran.message}`);
   }
-  const output = commandOutput(ran);
+  const output = commandOutput(ran, mask);
   const cut = ran.truncated;
   if (ran.timedOut) return result("inconclusive", `the command timed out${output}`, cut);
   if (signal.aborted) return result("inconclusive", `cancelled while the command was running${output}`, cut);
@@ -207,15 +227,16 @@ const DESCRIBED_TEXT_HEAD = 77;
 const TEXT_NOT_MASKED = "(a text that could not be masked)";
 
 /**
- * verify-cut-mask (T-6, privacy.md 5 "masked, then cut"): the literal is masked first and cut after,
+ * verify-cut-mask (T-6, privacy.md 5 "masked, then cut"): the text is masked first and cut after,
  * so a registered value the cut would split becomes a whole token or goes. Without secrets the mask
- * leaves the literal as it is, and the cut is today's (77 units, except that it no longer splits a
- * surrogate pair).
+ * leaves the text as it is, and the cut is today's (77 units, except that it no longer splits a
+ * surrogate pair). command-evidence-mask (L1): the text is masked as written and only then made a
+ * JSON literal, so a value split by LF or TAB is still found (in the literal it reads `\n` or `\t`).
  */
 function describeText(text: string, mask: VerifierTextMask | undefined): string {
-  const literal = JSON.stringify(text);
-  const shown = mask === undefined ? literal : mask(literal);
-  if (shown === null) return TEXT_NOT_MASKED;
+  const masked = mask === undefined ? text : mask(text);
+  if (masked === null) return TEXT_NOT_MASKED;
+  const shown = JSON.stringify(masked);
   return shown.length <= DESCRIBED_TEXT_MAX ? shown : `${safeTextHead(shown, DESCRIBED_TEXT_HEAD)}..."`;
 }
 
@@ -368,7 +389,7 @@ export function createVerifierRunner(options: VerifierRunnerOptions): VerifierRu
     async run(config: VerifierConfig, signal: AbortSignal): Promise<RawVerifierResult> {
       try {
         if (config.kind === "command") {
-          return await runCommandVerifier(config, workspace, commandRunner, signal);
+          return await runCommandVerifier(config, workspace, commandRunner, signal, mask);
         }
         if (config.kind === "file_rules") {
           return await runFileRulesVerifier(config, workspace, signal, unreadable, mask);

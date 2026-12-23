@@ -43,7 +43,7 @@ import { compilePathSet } from "../policy/path-set.js";
 import { takeJudged } from "../workspace/judged.js";
 import { createCommandRunner } from "./command-runner.js";
 import { retryDeadline } from "../workspace/guard.js";
-import type { CommandRunner } from "./command-runner.js";
+import type { CommandRunner, EnvValueCheck } from "./command-runner.js";
 import { nodePlanFileOps } from "./plan-files.js";
 import type { PlanFileOps } from "./plan-files.js";
 import { createPlannedFileProbe as plannedFileProbeFor, inspectFiles, proposeChanges, proposePlan } from "./workflow-tools.js";
@@ -86,6 +86,7 @@ export type {
   CommandRunnerOptions,
   CommandRunRequest,
   CommandSpawnFailure,
+  EnvValueCheck,
 } from "./command-runner.js";
 export { planWindowsLaunch } from "./windows-launch.js";
 export type {
@@ -141,12 +142,23 @@ export interface ToolRunnerOptions {
  * Value check for `createCommandRunner({ allowEnvValue })`: true only when masking leaves the
  * value unchanged, so a value that holds a registered secret (or a listed variant) is dropped.
  * A masking failure also drops the value.
+ * command-evidence-mask (D5): the check also carries the run's mask (EnvValueCheck.mask: the text as
+ * the gate masks it, null on failure), so the runner's V-2 cut finds overlapping registered values.
  */
-export function envValueFreeOfSecrets(privacy: PrivacyGateway): (value: string) => boolean {
-  return (value) => {
+export function envValueFreeOfSecrets(privacy: PrivacyGateway): EnvValueCheck {
+  const free = (value: string): boolean => {
     const masked = privacy.mask(value);
     return masked.ok && masked.text === value;
   };
+  const mask = (text: string): string | null => {
+    try {
+      const masked = privacy.mask(text);
+      return masked.ok ? masked.text : null;
+    } catch {
+      return null;
+    }
+  };
+  return Object.assign(free, { mask });
 }
 
 export interface WorkspaceCommandRunnerOptions {

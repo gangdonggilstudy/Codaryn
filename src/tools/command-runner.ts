@@ -49,7 +49,7 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import path from "node:path";
 
-import { CHILD_ENV_ALLOWLIST, MAX_COMMAND_OUTPUT_BYTES } from "../contracts/index.js";
+import { CHILD_ENV_ALLOWLIST, MAX_COMMAND_OUTPUT_BYTES, PRIVACY_TOKEN_PATTERN_SOURCE } from "../contracts/index.js";
 import type { RunCommandPayload } from "../contracts/index.js";
 
 import { envValue, planWindowsLaunch, realExecutableFileSystem } from "./windows-launch.js";
@@ -94,12 +94,24 @@ export interface CommandRunnerOptions {
    * The same check (true: the text holds no registered secret) keeps the V-2 cut of an unfinished
    * line from splitting a registered secret that is whole in the output (`dropUnfinishedLine`).
    */
-  readonly allowEnvValue?: (value: string) => boolean;
+  readonly allowEnvValue?: EnvValueCheck;
   /**
    * Real path of the workspace root. Windows only: `.cmd` and `.bat` files inside it are not run,
    * and without it no `.cmd` or `.bat` file is run at all.
    */
   readonly workspaceRoot?: string;
+}
+
+/**
+ * The value check of `allowEnvValue`: true when a text holds no registered secret.
+ * command-evidence-mask (D5): `envValueFreeOfSecrets` also gives the run's `mask` (the text as the
+ * gate masks it, null when it cannot be masked). With it the V-2 cut finds a registered value across
+ * it also when values overlap or one lies inside another, which the true/false answer cannot tell: a
+ * text that holds the outer value always holds the inner one too.
+ */
+export interface EnvValueCheck {
+  (value: string): boolean;
+  readonly mask?: (text: string) => string | null;
 }
 
 /** Extra bytes captured beyond MAX_COMMAND_OUTPUT_BYTES, so that masking happens before the cut. */
@@ -120,6 +132,12 @@ const TERM_TO_KILL_MS = 2_000;
 export const MAX_UNFINISHED_LINE_DROP_BYTES = 4_096;
 /** V-2: how far before a cut a registered secret that crosses it is looked for (UTF-16 units). */
 const CROSSING_SEARCH_UNITS = 16_384;
+/** D5: how many overlapping values in a row the cut steps back over before it keeps nothing past the search start. */
+const MAX_CROSSING_STEPS = 64;
+/** D5: a run of touching privacy tokens; the gate merges touching matches into one token. */
+const TOKEN_RUN = new RegExp(`(?:${PRIVACY_TOKEN_PATTERN_SOURCE})+`, "g");
+/** D5: what stands for a token run when two masked texts are compared. Masked text holds the marker only in tokens. */
+const TOKEN_MARK = "[[CODARYN_SECRET]]";
 
 function isHighSurrogate(code: number): boolean {
   return code >= 0xd800 && code <= 0xdbff;
@@ -143,11 +161,15 @@ function unitUtf8Bytes(code: number): number {
  * cut back to the start of a registered secret that is whole in `text` but crosses the cut: a cut
  * inside a long line, or a multi-line secret around the last line break. Masking would recognize
  * such a secret only when it is whole. Without `secretFree`, the cut is not moved.
+ * command-evidence-mask (D5, privacy.md 6): with the run's mask on the check (EnvValueCheck.mask),
+ * values that overlap or lie inside one another are found too, and the cut moves before the earliest
+ * start of those across it (maskedCrossingCut). A bare true/false check finds a value only when no
+ * other registered value lies inside it or overlaps it (crossingSafeCut).
  *
  * Limit: a multi-line secret that the stop itself cut after one of its line breaks keeps its first
  * lines, because it is not whole anywhere and masking cannot recognize the part.
  */
-export function dropUnfinishedLine(text: string, secretFree?: (text: string) => boolean): string {
+export function dropUnfinishedLine(text: string, secretFree?: EnvValueCheck): string {
   const lineStart = text.lastIndexOf("\n") + 1;
   let cut = text.length;
   let dropped = 0;
@@ -159,16 +181,60 @@ export function dropUnfinishedLine(text: string, secretFree?: (text: string) => 
     dropped += bytes;
     cut -= pair ? 2 : 1;
   }
-  return text.slice(0, secretFree === undefined ? cut : crossingSafeCut(text, cut, secretFree));
+  if (secretFree === undefined) return text.slice(0, cut);
+  const mask = secretFree.mask;
+  return text.slice(0, mask === undefined ? crossingSafeCut(text, cut, secretFree) : maskedCrossingCut(text, cut, mask));
 }
 
 /**
- * `cut`, or the start of a registered secret that is whole in `text` and crosses `cut`.
- * `secretFree` only says whether a text holds a secret, so the crossing one is found by narrowing:
- * the longest secret-free stretch that ends at the cut, the longest one that starts there, and,
- * when the two together hold a secret, the last start whose window still holds it. Occurrences are
- * assumed not to overlap. A secret that starts more than CROSSING_SEARCH_UNITS before the cut is
- * not looked for.
+ * command-evidence-mask (D5): `cut`, or the earliest start of the registered values whole in `text`
+ * that cross it, overlapping ones and one inside another included.
+ * A value crosses a point when masking the text from the search start to the end differs from
+ * masking the two sides apart: masking is local otherwise. Runs of touching tokens are compared as one
+ * mark, since the gate merges touching matches into one token; two values that touch at the point are
+ * each whole on their side. The latest start whose window still differs is found by narrowing and
+ * becomes the cut, until no value crosses it: a value that started earlier and crossed the old cut
+ * crosses the new one too. More than MAX_CROSSING_STEPS such steps, or a text the mask cannot mask,
+ * keep nothing past the search start. A value that starts more than CROSSING_SEARCH_UNITS before the
+ * cut is not looked for. Without registered values masking changes nothing and the cut stays.
+ */
+function maskedCrossingCut(text: string, cut: number, mask: (text: string) => string | null): number {
+  const from = Math.max(0, cut - CROSSING_SEARCH_UNITS);
+  const shape = (masked: string): string => masked.replace(TOKEN_RUN, TOKEN_MARK);
+  let failed = false;
+  const masked = (part: string): string => {
+    const one = mask(part);
+    if (one === null) failed = true;
+    return one ?? "";
+  };
+  let current = cut;
+  for (let step = 0; current > from; step += 1) {
+    const after = masked(text.slice(current));
+    const crosses = (start: number): boolean => shape(masked(text.slice(start))) !== shape(masked(text.slice(start, current)) + after);
+    if (!crosses(from)) return failed ? from : current;
+    if (failed || step >= MAX_CROSSING_STEPS) return from;
+    // Largest start in [from, current - 1] whose window still holds a value across `current`.
+    let low = from;
+    let high = current - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (crosses(mid)) low = mid;
+      else high = mid - 1;
+    }
+    if (failed) return from;
+    current = low;
+  }
+  return current;
+}
+
+/**
+ * `cut`, or the start of a registered secret that is whole in `text` and crosses `cut`, for a bare
+ * check without the run's mask. `secretFree` only says whether a text holds a secret, so the crossing
+ * one is found by narrowing: the longest secret-free stretch that ends at the cut, the longest one that
+ * starts there, and, when the two together hold a secret, the last start whose window still holds it.
+ * Occurrences are assumed not to overlap, since a text that holds an outer value also holds the ones
+ * inside it; production checks carry the mask (maskedCrossingCut). A secret that starts more than
+ * CROSSING_SEARCH_UNITS before the cut is not looked for.
  */
 function crossingSafeCut(text: string, cut: number, secretFree: (text: string) => boolean): number {
   const free = (from: number, to: number): boolean => secretFree(text.slice(from, to));

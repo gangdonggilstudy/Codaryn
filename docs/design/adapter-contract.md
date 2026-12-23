@@ -830,6 +830,7 @@ checkApply({ settings: TaskForm, planRunId, digest }) → PlanCheck
   - 고치기 전에는 읽을 수 없는 계획을 적용 계획으로 여겼다. 그래서 `plan: "apply"`로 풀리지 않는 task는 원인 대신 task에 관한 `run_not_plan`을 받았다. 시험은 `tests/unit/app/u196-r103-l1-plan-kind.test.ts`다.
 - **실행 계획(U-196, DR-69 B-3, B-4).** `plan.json`이 `kind: "changes"`이면 다음처럼 본다(`src/app/changes-plan.ts`).
   - 점검 task가 `plan: "run"`으로 풀려야 한다. 아니면 `run_not_plan`이고 문구가 그렇게 말한다. B-4가 열기 전에는 어떤 설정도 그렇게 풀리지 않는다(U-177).
+  - 그다음 실행 기록 검사(N-27, store `inspectRun`): 손상이면 `invalid_run_record`다(`plan()`·적용의 prepareFor와 같은 판정, app-plan-followups).
   - 그다음 보기의 거부를 적용 계획과 같게 본다: DR-28 `plan_secrets_differ`, 이미 수행됨 `plan_already_applied`, 기록 변경 표시, 다이제스트.
   - 계획 파일마다, 그 계획을 수행할 실행의 관문이 쓰기로 거부하는지 본다(`checkChangesPlanFiles`).
     - 관문은 task의 정책·쓰기 경로 목록에 계획 파일 목록을 하나 더한 것이다(`approvedPlanWritablePathSets`와 같음). `PLANNED_FILE_DESCRIPTOR`로 글자와 실경로를 모두 본다.

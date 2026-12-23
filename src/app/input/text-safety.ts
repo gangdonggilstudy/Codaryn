@@ -115,7 +115,7 @@ const SHORT_KEY_PIECE = 6;
  * or the plain `sk-`). Every key of that format begins so, and text names the formats as `sk-ant-…`, so a
  * key's first characters are a piece only past its head.
  */
-const PUBLIC_KEY_HEAD = /^sk-(?:ant-(?:[a-z]{2,8}[0-9]{2}-)?|proj-|svcacct-|admin-)?/;
+export const PUBLIC_KEY_HEAD = /^sk-(?:ant-(?:[a-z]{2,8}[0-9]{2}-)?|proj-|svcacct-|admin-)?/;
 
 function mixesKinds(piece: string): boolean {
   const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length;

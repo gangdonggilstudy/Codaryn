@@ -10,7 +10,7 @@ import type {
 } from "../contracts/index.js";
 import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "../app/input/security/index.js";
 import type { KnownKeys } from "../app/input/security/index.js";
-import { cleanText, hideKeys, hideKeysInStrings, maskAndHide, maskAndHideInStrings } from "../app/input/text-safety.js";
+import { PUBLIC_KEY_HEAD, cleanText, hideKeys, hideKeysInStrings, maskAndHide, maskAndHideInStrings } from "../app/input/text-safety.js";
 import type { KeyCutMarks, RegisteredPlace, RegisteredPlaces } from "../app/input/text-safety.js";
 import { FINAL_MESSAGE_MAX_LINES } from "../app/model-text.js";
 import { quoteModelText } from "../app/input/format.js";
@@ -57,13 +57,6 @@ function keySides(piece: string): boolean {
 }
 
 /**
- * report-runs-fix (review L-1): a key's public head, the same as text-safety's PUBLIC_KEY_HEAD (keyPieceSpans
- * counts a piece before a mark only past it). Many keys begin so, and ordinary text ends so (`task-`): the
- * head alone before a token is not the key's, and the characters before a token count only past it.
- */
-const PUBLIC_KEY_HEAD = /^sk-(?:ant-(?:[a-z]{2,8}[0-9]{2}-)?|proj-|svcacct-|admin-)?/;
-
-/**
  * report-runs-spans (shared-spans review, the outputs past its four): the registered places of a run's
  * own records for maskAndHide, as `report` and `runs` show them. The records are masked already: a
  * registered value stands as the run's token, and nothing read now knows the value. So:
@@ -100,7 +93,9 @@ export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
         let before = 0;
         for (let length = Math.min(key.length - 1, start); length > 0; length -= 1) {
           if (text.startsWith(key.slice(0, length), start - length)) {
-            // L-1: only what stands past the key's public head counts; the head alone is not taken.
+            // report-runs-fix (review L-1): only what stands past the key's public head (text-safety's
+            // PUBLIC_KEY_HEAD, as keyPieceSpans counts a piece before a mark) counts. Many keys begin so,
+            // and ordinary text ends so (`task-`): the head alone before a token is not taken.
             before = length > head ? length : 0;
             break;
           }

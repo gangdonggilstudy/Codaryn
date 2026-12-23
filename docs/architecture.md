@@ -35,6 +35,7 @@
   - **중단**: 결정으로 만들지 않기로 했다.
 - 확인 방법
   - **코드 기준**: main `f8fb993`의 소스를 읽어 확인했다.
+  - 2026-12-23 문서 점검(docs-audit2)과 그 고침에서 날짜 없는 현재형 사실을 main `fd7415fc`의 소스로 다시 맞췄다. 날짜·판이 붙은 문단과 표 머리는 그 판 그대로다.
   - **실제 CLI**: main `f8fb993`를 빌드한 CLI를 임시 폴더에서 실행해 확인했다(대본 모델, 키 없음, 닫힌 루프백 포트).
   - 표시가 없는 "구현"은 앞선 판의 시험과 검토가 근거다([개발 진행 현황](progress.md)).
 - 근거: [decisions.md](decisions.md). 결정 번호(C-, R-, S-, T-, N-, AC-D, VX-D, GT-D, DR- 등)의 원문은 `docs/work-orders/`와 각 설계 문서의 결정 표다. "AC n"은 [어댑터 계약](design/adapter-contract.md)의 n절이다.
@@ -51,7 +52,7 @@
   - 단일 패키지의 예외: 독립 GUI는 같은 저장소의 `gui/`에 별도 매니페스트(`gui/package.json`)로 둔다. 루트 `package.json`은 GUI 의존성을 갖지 않는다. **구현(코드 기준)**
     - VS Code 확장의 `vscode/`(VX-D3)는 **중단**(DR-20)이다. 그 전에 커밋된 `vscode/src/core`는 그 시험과 함께 지웠다(DR-66, U-81).
 - [선택] 엔진은 하나다. CLI와 독립 GUI는 엔진을 부르는 어댑터이며 작업 논리를 갖지 않는다(M-2). **일부**
-  - 어댑터가 함께 쓰는 실행 준비(입력 해석, 실행 전 보안 검사, 조립, 실행 수명)를 앱 계층 `src/app`에 둔다(AC-D1). `src/app`은 있고, GUI 엔진 호스트는 실행·기록·설정을 앱 계층으로 부른다(`gui/src/engine-host/host.ts`). 표시용으로 `i18n`, `cli/text-safety.js`(`app/input/text-safety`를 다시 내보냄), `cli/human/output.js`와 `contracts`의 표도 읽는다(`gui/src/engine-host/main.ts`).
+  - 어댑터가 함께 쓰는 실행 준비(입력 해석, 실행 전 보안 검사, 조립, 실행 수명)를 앱 계층 `src/app`에 둔다(AC-D1). `src/app`은 있고, GUI 엔진 호스트는 실행·기록·설정·계획·정리·파일 보기를 모두 앱 계층(`CodarynApp` 메서드 26개 중 24개)으로 부른다(`gui/src/engine-host/host.ts`). 표시용으로 `i18n`, `cli/text-safety.js`(`app/input/text-safety`를 다시 내보냄), `cli/human/output.js`를 읽고, `contracts`의 표(제공자 표와 알려진 키 변수, 계획 적용 판정 `planApplyStateOf`)도 읽는다(`gui/src/engine-host/main.ts`).
   - CLI의 `run`은 앱의 `prepareTask`·조립·`runLife`를, 계획 적용은 `applyLife`를 공유한다. `report`·`revert`·`runs`도 공통 읽기·되돌리기·작업 공간/실행 참조 규칙을 쓰며, `doctor`·`models`·`init`는 앱 core를 직접 부른다. `changes`는 앱의 공개 명령을 부른다. C1~C11의 공통 규칙 이행은 완료됐지만 CLI 고유 parser·질문·출력까지 모두 이동한 것은 아니다([어댑터 계약 7.2절](design/adapter-contract.md)). 다음 DR-65의 진행 순서·병합 조건은 이행 때 적용한 결정의 이력이다. 사용자 결정으로 이행은 "최종 설계까지 구현"에 들지만, 실행 중 권한 확인·GUI 남은 항목·사용성 지적 뒤에 직렬로 하고, 단위마다 고정 출력이 글자까지 같아야 병합한다(DR-65).
   - AC-D16이 허용한 app→CLI 임시 의존은 C11에서 제거했다. 현재 `src/app` 소스에서 CLI를 향하는 정적 import·재수출, 동적 import·require, 실행 경로 문자열 의존은 없다. 옛 CLI 경로의 재수출은 CLI→app 방향이다.
   - 같은 대본을 CLI와 GUI 엔진 호스트로 돌려 결과와 기록을 비교하는 계약 층 시험은 여덟 사례다. 모두 실제 CLI와 별도 엔진 호스트의 전체 저장 result·journal을 비교한다. CP53의 한 사례(`823486b5`, `gui/tests/unit/cli-host-parity.test.ts`)와 `gui/tests/unit/cli-host-contract.test.ts`의 C-1~C-7이다. C-1~C-4(`d692e8d6`)는 검증 실패 뒤 재수정, 도구 호출 한도, 모델 요청 중 취소, 권한 질문의 기본 거부(`by: "default"`)이고, C-5~C-7(`809cb4f2`)은 사람의 거부(`by: "user"`), 질문 중 취소(`by: "cancelled"`), 질문 대기의 시간 한도(`by: "default"`, `max_duration`)다. C-4~C-7은 루프백 가짜 API를 쓴다.
@@ -84,9 +85,9 @@
 
 - 의존 방향
   - 엔진은 `contracts`만 import한다(코드 기준). 조립 하나(`app/assembly.ts`, U-285)가 모듈을 만들어 `EngineDeps`로 엔진에 넣는다. 앱 계층은 `app/assemble.ts`로 훅을 얹어 부르고, `cli/assemble.ts`는 옛 이름을 다시 내보낸다. **구현**
-  - 목표는 `cli` → `app` → (`engine`, `store`, `tools`, `policy`, `privacy`, `verify`, `workspace`, `model`) → `contracts`다. C1~C11에서 공통 규칙을 앱으로 옮기고 app→CLI 역방향 임시 의존을 제거했다(AC-D16은 과거 이력). CLI의 모든 명령을 앱의 단일 공개 메서드로만 연결했다는 뜻은 아니다. 표시 모듈 `presentation`(JSON 한 줄, 보고서 Markdown)은 `cli`와 `app`이 함께 쓰고, `contracts`, `i18n`과 앱의 입력 도우미(`app/input`, `app/model-text.ts`)를 가져온다.
+  - 목표는 `cli` → `app` → (`engine`, `store`, `tools`, `policy`, `privacy`, `verify`, `workspace`, `model`) → `contracts`다. C1~C11에서 공통 규칙을 앱으로 옮기고 app→CLI 역방향 임시 의존을 제거했다(AC-D16은 과거 이력). CLI의 모든 명령을 앱의 단일 공개 메서드로만 연결했다는 뜻은 아니다. 표시 모듈 `presentation`(JSON 한 줄, 보고서 Markdown)은 `cli`와 `app`이 함께 쓰고, `contracts`, `i18n`과 앱의 입력 도우미(`app/input`, `app/model-text.ts`)를 가져온다. 앱과 `presentation`은 모듈 수준에서 서로 가져오지만 둘 사이의 파일 순환은 없다.
   - "다른 모듈은 각 모듈의 `index.ts` 공개 export로만 쓴다"는 규칙도 **일부**다. CLI가 `app/input`과 명령별 core 등 앱의 하위 모듈을 직접 가져다 쓰는 경로가 남아 있다.
-  - `src` 밖의 어댑터: `gui/`(Electron, DR-20). 엔진 호스트는 빌드한 엔진(`dist/src`)을 불러 앱 계층을 쓰고, 표시에 쓰는 `i18n`, `cli/text-safety.js`, `cli/human/output.js`와 `contracts`의 표도 읽는다(`gui/src/engine-host/main.ts`). `vscode/src/core`는 지웠다(DR-20, DR-66, U-81).
+  - `src` 밖의 어댑터: `gui/`(Electron, DR-20). 엔진 호스트는 빌드한 엔진(`dist/src`)을 불러 앱 계층을 쓰고, 표시에 쓰는 `i18n`, `cli/text-safety.js`, `cli/human/output.js`와, 키 가림·제공자 목록·계획 적용 판정에 쓰는 `contracts`의 표도 읽는다(`gui/src/engine-host/main.ts`). `vscode/src/core`는 지웠다(DR-20, DR-66, U-81).
 - 작업 유형(워크플로)
   - 작업 종류 정의(도구 묶음, 지시문, 계획 방식, 완료 방식, 기본값과 상한)를 내장(`src/workflows`)과 사용자 설정 `workflows`에 두고, task의 `workflowRef`나 간편 형식의 `--workflow <id>`로 고른다(GT-D1, GT-D2). **구현**
   - 앱 계층의 실행 준비(`app/prepare.ts`의 `prepareTask`가 `resolveWorkflow`를 부른다)가 정의를 펼쳐 명시적 task 필드로 엔진에 넣는다. CLI와 GUI가 이 준비를 함께 쓴다. 엔진은 정의 이름을 모른다.
@@ -145,7 +146,7 @@
 
 범용 작업 계약([범용 작업](design/general-tasks.md) 9절, G-A). **구현**
 - task·설정: `workflowRef`, 펼친 `tools`·`instructions`·`plan`·`completion`, 정책 `planActions`, 설정 `workflows`.
-- 도구: `propose_plan`, `inspect_files`.
+- 도구: `propose_plan`, `inspect_files`(P1의 `propose_changes`·`query_table`은 2절).
 - 결과 이유: `plan_pending`·`awaiting_review`·`consent_required`(`needs-input`), `plan_stale`·`apply_incomplete`(`failed`). 적용 결과는 실행 결과와 같은 이유 표를 쓴다(DR-16).
 - 기록 사건: 계획 실행은 일반 실행의 사건을 쓴다(`propose_plan`의 `tool_result`). 적용 실행은 `apply_started`, `plan_checked`, `plan_item_started`, `file_moved`, `file_discarded`, `plan_item_failed`를 쓴다(`plan-apply.ts`, `plan.ts`가 다시 내보낸다, 코드 기준). 설계안의 `plan_proposed`, `plan_rejected`, `plan_approved`는 두지 않았다.
 - 검증기: `data_checks`, `inventory`. `inventory`는 계획 대상의 해시와 나머지의 경로·크기 목록을 쓰고 자체 상한을 둔다(DR-6).
@@ -279,7 +280,7 @@
   - 변수 파일은 `process.env`에 적재하지 않고 환경 사본에 합친다(AC 4절).
   - 환경 사본은 Windows에서 이름을 대소문자 없이 맞춘다(`app/environment.ts`). 앱 계층의 조립은 명령 실행기의 부모 환경을 이 사본에서 넘긴다(DR-4, `app/assemble.ts`, 코드 기준). DR-4의 두 경우는 [어댑터 계약 7.1절](design/adapter-contract.md)의 이행 검증 기준이다. 이행 당시의 검증 결과는 [CP51](pm-status.md)의 기존 기록을 따른다.
 - 진행 이벤트는 journal에 쓴 가림본 `JournalRecord` 그대로다(AC-D2). 사람용 문장은 어댑터가 문구 카탈로그(N-4)로 만든다.
-- 취소: 앱 계층과 GUI에서는 `handle.cancel()`로 모인다. CLI의 신호·취소 파일도 앱의 공통 취소 원천(`app/cancel.ts`)을 쓴다. `cli/cancel.ts`는 그 함수를 옛 이름으로 다시 내보내고, CLI는 프로세스 신호 포트를 주입해 공통 실행 수명에 연결한다. **연결됨**
+- 취소: 앱 계층과 GUI에서는 `handle.cancel()`로 모인다. CLI의 신호·취소 파일도 앱의 공통 취소 원천(`app/cancel.ts`)을 쓴다. `cli/cancel.ts`는 그 함수를 옛 이름으로 다시 내보내고, CLI는 프로세스 신호 포트를 주입해 공통 실행 수명에 연결한다. **구현**
 - 확인 질문 통로(AC 5.9)는 실행 중 권한 확인 전용이다(DR-1). 엔진은 `EngineDeps.confirm`으로 묻고(U-74), 앱 계층은 그것을 `RunObserver.confirm`으로 넘긴다(U-108). CLI는 터미널 질문(`cli/confirm.ts`, `cli/terminal.ts`)을 `createRunDisplay`의 관찰자에 두고 공통 조립·실행 수명에 연결한다(`src/cli/run.ts`의 `runThroughApp`). 형태는 DR-3(3절). **구현**
 - 계획 승인은 실행 사이 확인 하나다(DR-1, GT-D4). 앱 계층에 `plan`, `applyPlan(runId, digest)`, `review`가 있고, CLI에는 같은 이름의 명령이 있다. **구현**
 - 변경 비교는 다시 가린 비교만 내준다. 비교는 앱 계층의 `changes`가 만들고, CLI `changes`와 GUI가 이것을 쓴다. 어댑터는 스냅샷 저장 형식을 직접 읽지 않는다(DR-7). **구현**
@@ -380,7 +381,7 @@ revert --run <적용 runId>         이동을 되돌리고 보관함의 파일�
 - 주소는 https만 허용한다(루프백만 http). 사용자 정보, `?`, `#`가 있으면 거부한다(S-9). 경로 규칙은 제공자마다 다르다(`API_PROVIDERS`의 `baseUrlPath`). task로는 바꿀 수 없다(C-5).
 - 모델 id는 task `model.model` → 제공자의 모델 변수 → 설정 파일 순이다. 코드 기본값은 없고, 없으면 실행 전 `provider_not_configured`다(C-4).
 - 시간 초과한 POST를 같은 본문으로 다시 보낸다(중복 처리 가능성, 한계로 기록).
-- 모델 오류의 재시도 가능 여부(`modelErrorRetryable`, U-55)는 어댑터의 분류에서 정한다. 모델 결과에 전송 층이나 어댑터의 판정(`retryable`)이 있으면 그것이 먼저다(DR-68, U-82). 그래서 HTTP 상태가 없는 연결 실패와 시간 초과는 재시도 가능, TLS 실패와 요청 형식 거부는 재시도 불가이고, 종류를 모르는 전송 실패만 "알 수 없음"이다.
+- 모델 오류의 재시도 가능 여부(`modelErrorRetryable`, U-55)는 어댑터의 분류에서 정한다. 모델 결과에 전송 층이나 어댑터의 판정(`retryable`)이 있으면 그것이 먼저다(DR-68, U-82). 그래서 HTTP 상태가 없는 연결 실패와 시간 초과는 재시도 가능, TLS 실패와 요청 형식 거부는 재시도 불가다. 판정이 없는 `api_error`(종류를 모르는 전송 실패, 제공자가 실패·취소·미완료라고 답한 응답, 예기치 않은 실패, 대본 제공자의 실패)는 HTTP 상태가 없으면 "알 수 없음"이다(`src/contracts/model.ts`의 `ModelOutcome.retryable`).
 
 Anthropic(`src/model/anthropic/index.ts`)
 - 요청
@@ -546,12 +547,12 @@ OpenAI(`src/model/openai/index.ts`, SP-5, DR-31. 코드 기준)
   - 모델 요청을 끊고 자식 트리를 끝낸다. 상태는 `cancelled`다.
   - 적용된 변경은 유지하고 되돌리기는 `revert`로 한다.
   - 적용기도 같은 신호로 항목 사이에서 멈추고 한 것을 기록한다(GT-U15, 4.4).
-  - 앱 계층과 GUI의 취소는 `handle.cancel()`로 모인다. CLI의 신호·취소 파일도 앱의 공통 취소 원천(`app/cancel.ts`)을 쓰고 공통 실행 수명(`app/run-life.ts`)에 연결된다. 프로세스 밖 취소는 `--cancel-file`이다(AC-D9). **연결됨**
+  - 앱 계층과 GUI의 취소는 `handle.cancel()`로 모인다. CLI의 신호·취소 파일도 앱의 공통 취소 원천(`app/cancel.ts`)을 쓰고 공통 실행 수명(`app/run-life.ts`)에 연결된다. 프로세스 밖 취소는 `--cancel-file`이다(AC-D9). **구현**
   - 사전 검사 중 취소와 질문 대기 중 창 닫기의 기록이 어댑터마다 다를 수 있다(R-1 L-2). [미정]
 
 ## 10. 범위와 남은 위험
 
-- **범용 계약**: 코딩, 작은 문서 작업(통합 `a02`), 파일 정리(`n06`), 자료 분석(`n07`), 등록만으로 작업 종류 추가(`n08`)로 확인했다. 작업 종류를 넓히는 엔진 변경은 GT-E1~GT-E5였고, 그 뒤 묶음 B의 실행 계획이 `propose_changes`의 계획 단계와 승인된 계획을 수행하는 `runApprovedPlan`을 더했다(U-180·U-187). P1 묶음 가운데 Markdown 규칙, `writablePaths`, 묶음 B의 실행 계획(CLI와 GUI), 묶음 A(읽기 제외 경로, `query_table`, `analyze-private`)가 쓰인다.
+- **범용 계약**: 코딩, 작은 문서 작업(통합 `a02`), 파일 정리(`n06`), 자료 분석(`n07`), 등록만으로 작업 종류 추가(`n08`)로 확인했다. 작업 종류를 넓히는 엔진 변경은 GT-E1~GT-E5였고, 그 뒤 묶음 B의 실행 계획이 `propose_changes`의 계획 단계와 승인된 계획을 수행하는 `runApprovedPlan`을 더했다(U-180·U-187). P1 묶음 가운데 Markdown 규칙, `writablePaths`, 묶음 B의 실행 계획(CLI와 GUI), 묶음 A(읽기 제외 경로, `query_table`, `analyze-private`)가 쓰인다. 묶음 A는 `query_table`의 인자 검사도 엔진에 더했다(`src/engine/validate-args.ts`, U-208).
 - **민감정보**
   - 등록한 값과 정해진 변형만 정확 일치로 가린다. 다른 인코딩(UTF-16 등)이나 임의 변환은 놓친다.
   - 모델이 실행한 코드는 원문을 읽고 변환해 내보낼 수 있다.
@@ -560,7 +561,7 @@ OpenAI(`src/model/openai/index.ts`, SP-5, DR-31. 코드 기준)
 - **실제 API**: 두 제공자의 연결 코드는 모의 서버로만 확인했다. 503 분류, `retry-after` 형식, thinking 블록·추론 항목, 시간 초과 뒤 재전송은 실제 호출 점검에서 확인할 항목이다. OpenAI용 실제 호출 점검 스크립트는 `tests/live/openai-live.ts`에 작성되어 있으나 실제 API 검증은 미실행이다([테스트 전략 4절](testing.md#4-실제-api-검증-조건)).
 - **GUI**
   - 독립 GUI는 구현했다(DR-20, DR-26). GUI 대조 조사(DR-63)의 남은 설계 항목은 U-60~U-70으로 병합됐다(DR-63 비고).
-  - GU-9의 두 개발 의존성(`@electron/packager`, `@electron/fuses`)과 이 PC에서만 만드는 로컬 꾸러미(`npm run package`)는 단계별로 승인됐다(DR-67 비고). 코드 서명·설치 파일·외부 게시는 승인 전이다(GUI-D9). 꾸러미의 사용자 화면 확인(M-3.19)은 아직 하지 않았다.
+  - GU-9의 두 개발 의존성(`@electron/packager`, `@electron/fuses`)을 그때의 작업 공간 한 곳에 설치한 것과 이 PC에서만 만드는 로컬 꾸러미(`npm run package`, Electron은 내려받지 않고 확인한 zip만 씀)는 2026-11-23~24에 단계별로 승인됐다(DR-67 비고). 그 밖의 GUI 의존성 설치와 Electron 내려받기는 따로 승인을 받아야 한다([PM 상태](pm-status.md)). 코드 서명·설치 파일·외부 게시는 승인 전이다(GUI-D9). 꾸러미의 사용자 화면 확인(M-3.19)은 아직 하지 않았다.
   - 어댑터는 같은 엔진을 쓰므로 위의 민감정보·격리 한계를 그대로 가진다.
   - 파일 보기(DR-72)는 병합 `111e25d`에 있다. 저장하지 않은 글이 있을 때의 창 닫기, 실제 OS 대화상자, 실제 한글 입력기는 자동 시험이 닿지 않아 [수동 점검](manual-checks.md) M-3.12~M-3.17이 맡는다(U-205).
   - VS Code 확장은 만들지 않는다(DR-20).
@@ -569,7 +570,7 @@ OpenAI(`src/model/openai/index.ts`, SP-5, DR-31. 코드 기준)
 
 | 번호 | 선택지 | 권고 | 지금(main `f8fb993`) |
 | --- | --- | --- | --- |
-| A-1 | 키 형식 검사(S-11)를 실행 전 단계로 올릴지. 지금은 잠금·journal을 만든 뒤 실패한다 | 올린다. run 사전 단계와 doctor에서 같은 함수로 검사해 실행 디렉터리를 만들지 않는다 | 일부. `doctor`가 같은 함수(`isUsableApiKey`)로 먼저 알린다(U-87). 실행은 아직 제공자 안에서 검사해 잠금·journal을 만든 뒤 `model_error`(`not_configured`)로 끝난다(코드 기준) |
+| A-1 | 키 형식 검사(S-11)를 실행 전 단계로 올릴지. 지금은 잠금·journal을 만든 뒤 실패한다 | 올린다. run 사전 단계와 doctor에서 같은 함수로 검사해 실행 디렉터리를 만들지 않는다 | 일부(권고 중 doctor 쪽만). `doctor`가 같은 함수(`isUsableApiKey`)로 먼저 알린다(U-87). 실행은 아직 제공자 안에서 검사해 잠금·journal을 만든 뒤 `model_error`(`not_configured`)로 끝난다(코드 기준) |
 | A-2 | 무결성 계약에 `run_end` 단계를 둘지. W-1 종료 점검이 `before_verify`/`after_verify` 이름으로 기록돼 report에서 구분되지 않는다 | 둔다(계약 담당). 기록 해석이 명확해진다 | 없음. `INTEGRITY_PHASES`에 `run_end`가 없다(상태 디렉터리 점검에는 있다) |
 | A-3 | 계약 주석 `src/contracts/integrity.ts`의 링크 설명이 W-2 구현과 다르다 | 계약 담당이 주석을 W-2에 맞춘다 | 해소(U-275) |
 | A-4 | `anthropic-workspace-id` 헤더. 작업공간에 묶이지 않은 키에는 필요하다는 외부 문서 확인(decisions.md 4절)이 있다 | 실제 호출 점검에서 필요 여부를 보고, 필요하면 설정 필드로 추가한다 | 확인 불가(실제 API 필요) |

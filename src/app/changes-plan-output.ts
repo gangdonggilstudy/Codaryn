@@ -53,7 +53,10 @@ export function changesPlanOutput(
     const masked = privacy.mask(file.path);
     if (!masked.ok) return { ok: false, code: "internal_error" };
     if (!sameMaskedParts(maskedParts(masked.text), file.shown)) return { ok: false, code: "plan_secrets_differ" };
-    files.push(file.change === "create" ? { path: masked.text, change: "create", sha256: null } : { path: masked.text, change: "modify", sha256: file.sha256 });
+    // R-103 M-1 (PM, current-key-gaps): the path shown with `options.currentKey` hidden too, as the
+    // summary below and the CLI's text; the comparison above stays on the masked path.
+    const path = hideKeys(masked.text, options.currentKey ?? null) as MaskedText;
+    files.push(file.change === "create" ? { path, change: "create", sha256: null } : { path, change: "modify", sha256: file.sha256 });
   }
   const summary = privacy.mask(changesPlanSummaryText(loaded.plan.summary));
   if (!summary.ok) return { ok: false, code: "internal_error" };

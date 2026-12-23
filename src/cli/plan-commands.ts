@@ -30,7 +30,7 @@ import type { CliEnvironment } from "./run.js";
 import { argumentsError, cliError, withHint } from "../app/prepare.js";
 import { knownKeyValues } from "../app/input/settings.js";
 import type { KnownKeys } from "../app/input/security/index.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
 import { LOAD_MESSAGES, loadAny, runArgsOf, prepareFor, recordReview, showPlan } from "../app/plan-view.js";
 import type { PlanViewEnvironment, Prepared } from "../app/plan-view.js";
 
@@ -213,7 +213,9 @@ export async function runPlan(io: PlanCommandEnvironment): Promise<CommandOutcom
   // U-306 (C-7a): the plan view's rules are the app layer's (showPlan); the JSON line and the text are the CLI's.
   const shown = await showPlan(io, parsed.args.form, parsed.args.runId);
   if (!shown.ok) return shown.outcome;
-  if (parsed.args.json) return { output: shown.output, exitCode: shown.output.exitCode };
+  // R-103 M-1 (PM, current-key-gaps): the JSON line with the key values set now hidden in every
+  // string (the actions' paths too), as the text hides them; a line without one is as before.
+  if (parsed.args.json) return { output: hideKeysInStrings(shown.output, knownKeyValues(io.env)), exitCode: shown.output.exitCode };
   const currentKey = knownKeyValues(io.env);
   // U-195 (DR-69 B-4): a run plan (kind "changes") has its own view (U-191); a plan of mode apply, as before.
   if (shown.kind === "changes") return { text: renderChangesPlan(shown.output, currentKey, io.messages), exitCode: shown.output.exitCode };

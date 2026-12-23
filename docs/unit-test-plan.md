@@ -219,7 +219,7 @@ ID 없이 결정 번호(C-, R-, S-, T-, U-, V-, W-, X-)를 시험 이름에 붙�
 - 러너는 Node 기본 `node:test`와 `node:assert`다. 시험은 TypeScript로 쓰고 빌드한 `dist/tests/`를 실행한다.
 - 유닛은 `tests/unit/<모듈>/`, 통합은 `tests/integration/`, 실제 API는 `tests/live/`(npm 스크립트에서 제외)에 둔다.
 - 공용 도움은 `tests/support/`, fixture는 `tests/fixtures/`(실행 시점에 만드는 TypeScript 빌더)에 둔다.
-- 통합 시험은 제품 모듈을 import하지 않는다.
+- 통합 시험의 주 경로는 빌드한 CLI 실제 프로세스다. 일부는 제품 모듈을 직접 부른다(목록은 [테스트 전략](testing.md) 2절).
 
 ## 10. 미정
 

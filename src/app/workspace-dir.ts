@@ -12,9 +12,10 @@
  * - Entries are read one level deep (`readdir` with their own types, which do not follow links): a
  *   link or junction is `link`, the root's `.codaryn` is `state`; neither can be listed in turn.
  * - Names are shown masked: a name with a control character is not shown at all (""); otherwise the
- *   key shapes and every key value set now (`hideKeys`), then the values the settings register now
- *   (the gateway's `mask`, AC-D14), both on the name as it is, so a value split by an invisible
- *   character is still found; then `cleanText`, and (U-102, R-78 L-2) every default ignorable
+ *   values the settings register now (the gateway's `mask`, AC-D14), then the key shapes and every key
+ *   value set now (`hideKeys`), so a registered value holding a key shape is masked whole
+ *   (display-mask-order) and a value split by an invisible character is still found; then
+ *   `cleanText`, and (U-102, R-78 L-2) every default ignorable
  *   character (zero width space and joiners, BOM, soft hyphen, Hangul fillers, variation selectors)
  *   is shown as "?", so two names cannot look the same. An entry whose shown name is not its name is
  *   `masked` and carries no `name`: the real name of a masked entry never leaves the app layer, and
@@ -123,12 +124,15 @@ function shownOf(name: string, source: WorkspaceDirSource): string {
   if (CONTROL.test(name)) return "";
   let masked;
   try {
-    // On the name as it is: hideKeys and the gateway find a value split by an invisible character.
-    masked = source.privacy.mask(hideKeys(name, source.keys));
+    // On the name as it is: the gateway first, so a registered value holding a key shape is masked
+    // whole (display-mask-order), then hideKeys; each finds a value split by an invisible character.
+    const registered = source.privacy.mask(name);
+    if (!registered.ok) return "";
+    masked = hideKeys(registered.text, source.keys);
   } catch {
     return "";
   }
-  return masked.ok ? cleanText(masked.text).replace(INVISIBLE, REPLACEMENT) : "";
+  return cleanText(masked).replace(INVISIBLE, REPLACEMENT);
 }
 
 /** `workspace` with its path resolutions kept for one listing (the policy's matcher resolves its entries for every path). */

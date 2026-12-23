@@ -29,8 +29,8 @@
  *   events leave it out.
  * - Every record is masked again as an event is (DR-15): a model run's with `sanitizeRecord` (tool
  *   names limited), an apply's with `maskStrings`, both with the gateway of the values the settings
- *   register now; then the key shapes and every key value set now (`hideKeysInStrings`). A record
- *   that cannot be masked is skipped. Tokens are never restored.
+ *   register now; then the JSON texts inside (U-121, below); then the key shapes and every key value
+ *   set now (`hideKeysInStrings`). A record that cannot be masked is skipped. Tokens are never restored.
  * - U-121 (R-80b L-1): a tool result's `content` and a tool call's `argsJson` are JSON text. Such a
  *   string is parsed, and every inner string and field name is masked with the same gateway, key
  *   shapes hidden and cleaned (below), then written as JSON again: an adapter that parses it gets
@@ -252,10 +252,12 @@ function readRecord(record: Record<string, unknown>, runKind: "run" | "apply", s
     if (taken) return { kind: "taken" };
     const masked = runKind === "run" ? sanitizeRecord(record as unknown as JournalRecord, source.privacy) : maskStrings(record, source.privacy);
     if (masked === null) return { kind: "skipped" };
-    // U-121: the JSON texts inside, masked and cleaned through, before the record's own strings are cleaned.
-    const inner = withShownJsonTexts(hideKeysInStrings(masked as unknown as StoredRunRecord, source.keys), source);
+    // U-121: the JSON texts inside, parsed, masked and cleaned through first; only then the key shapes
+    // and key values in the record's own strings (display-mask-order: in a JSON text a line break is
+    // the two characters `\n`, so hiding keys there first left a key's part after it), then cleaned.
+    const inner = withShownJsonTexts(masked as unknown as StoredRunRecord, source);
     if (inner === null) return { kind: "skipped" };
-    return { kind: "record", record: cleanStrings(inner) };
+    return { kind: "record", record: cleanStrings(hideKeysInStrings(inner, source.keys)) };
   } catch {
     // A record whose fields do not fit what the masking walks through is not given.
     return { kind: "skipped" };

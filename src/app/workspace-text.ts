@@ -19,10 +19,11 @@
  *   readText. A file not opened gives no text.
  *
  * What a read gives (judge):
- * - The text as shown: the BOM taken off, every CRLF as LF, then key values and key shapes hidden
- *   (`hideKeys`) and the values the settings register now masked (the gateway's `mask`, AC-D14), both
- *   on the text as it is (a value split by an invisible character is still found), then
- *   `cleanText` with LF and TAB kept. `masked`: masking changed it.
+ * - The text as shown: the BOM taken off, every CRLF as LF, then the values the settings register now
+ *   masked (the gateway's `mask`, AC-D14) and after that key values and key shapes hidden
+ *   (`hideKeys`), each finding a value split by an invisible character, then `cleanText` with LF and
+ *   TAB kept. The registered values come first so that one holding a key shape is masked whole
+ *   (display-mask-order). `masked`: masking changed it.
  * - Editable only when nothing keeps it (WorkspaceTextReadOnlyReason, in that order): the shown text
  *   is the file's (`masked`, `control_characters`), one line ending (`mixed_line_endings`: a CR
  *   alone counts too), not protected (the policy gate's write check by letters and by real path, as
@@ -297,15 +298,21 @@ function lineEndingOf(body: string): WorkspaceTextLineEnding {
   return lf > 0 ? "lf" : "none";
 }
 
-/** `text` shown: key values and shapes hidden and the registered values masked, on the text as it is; then cleaned (LF, TAB kept). Null when masking failed. */
+/**
+ * `text` shown: the registered values masked on the text as it is first, then key values and shapes
+ * hidden (display-mask-order: a registered value that holds a key shape stays whole, its other
+ * characters too); then cleaned (LF, TAB kept). Null when masking failed.
+ */
 function showText(text: string, source: WorkspaceTextSource): { readonly masked: string; readonly shown: string } | null {
   let masked;
   try {
-    masked = source.privacy.mask(hideKeys(text, source.keys));
+    const registered = source.privacy.mask(text);
+    if (!registered.ok) return null;
+    masked = hideKeys(registered.text, source.keys);
   } catch {
     return null;
   }
-  return masked.ok ? { masked: masked.text, shown: cleanText(masked.text, true) } : null;
+  return { masked, shown: cleanText(masked, true) };
 }
 
 const fold = (file: string): string => (process.platform === "win32" ? file.toLowerCase() : file);

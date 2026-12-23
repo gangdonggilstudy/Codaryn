@@ -165,6 +165,8 @@ describe("models (text): the table is measured on the masked values", () => {
     ];
     const { text } = await modelsRun({ ANTHROPIC_API_KEY: CURRENT }, models, { [TOKEN_ENV]: REGISTERED_PLAIN });
     const table = tableOf(text, models.length);
+    // cli-lows (models review L3): the header and one row per model, so the widths below are compared.
+    assert.equal(table.filter((line) => line.length > 0).length, models.length + 1, text);
     assert.deepEqual(table.map((line) => line.length), table.map(() => table[0]?.length), text);
   });
 
@@ -174,7 +176,31 @@ describe("models (text): the table is measured on the masked values", () => {
       { id: "model-b", displayName: "Short" },
     ];
     const { question } = await modelsRun({ ANTHROPIC_API_KEY: CURRENT }, models, { [TOKEN_ENV]: REGISTERED_PLAIN }, true);
+    // cli-lows (models review L3): the question was asked, its table has the header and one row per
+    // model, and the registered value is [secret] in it (an empty table would pass the widths alone).
+    assert.notEqual(question, null);
     const table = tableOf(question ?? "", models.length);
+    assert.equal(table.filter((line) => line.length > 0).length, models.length + 1, question ?? "");
+    assert.ok((question ?? "").includes("[secret]"), question ?? "");
     assert.deepEqual(table.map((line) => line.length), table.map(() => table[0]?.length), question ?? "");
+  });
+});
+
+// cli-lows (models review L4): the tests above with MIXED_KEY use ANTHROPIC_API_KEY, the anthropic
+// listing's own key (secrets[0]), so scrub hides it. Another provider's key with a key-shaped part and a
+// character a key does not have is not a secret of the listing; only the current key step hides it.
+describe("models (text): another provider's key with a key-shaped part is hidden by the current key step", () => {
+  const OTHER_MIXED = `${SHAPE_PART}.${made(12, 11, 8)}`;
+
+  test("in a listed id, with the anthropic provider: no piece", async () => {
+    const { text } = await modelsRun({ ANTHROPIC_API_KEY: CURRENT, OPENAI_API_KEY: OTHER_MIXED }, [{ id: `id-${OTHER_MIXED}`, displayName: "Name" }]);
+    assert.equal(pieces(text, OTHER_MIXED), 0, text);
+    assert.ok(text.includes("[key]"), text);
+  });
+
+  test("in a listed name, in the terminal question's table: no piece", async () => {
+    const { question } = await modelsRun({ ANTHROPIC_API_KEY: CURRENT, OPENAI_API_KEY: OTHER_MIXED }, [{ id: "model-a", displayName: `Team ${OTHER_MIXED}` }], {}, true);
+    assert.notEqual(question, null);
+    assert.equal(pieces(question ?? "", OTHER_MIXED), 0, question ?? "");
   });
 });

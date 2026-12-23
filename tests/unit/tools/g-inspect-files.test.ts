@@ -171,7 +171,9 @@ test("G-C inspect_files: links are neither listed nor followed", async (t) => {
     await fs.writeFile(path.join(outside, "secret.txt"), "outside", "utf8");
     try {
       await fs.symlink(outside, path.join(fx.root, "jump"), "junction");
-    } catch {
+    } catch (error) {
+      // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       t.skip("directory links cannot be created here");
       return;
     }

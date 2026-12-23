@@ -48,7 +48,7 @@ for (const kind of ["hardlink", "directory", "symlink"] as const) {
     else if (kind === "directory") await mkdir(f.log);
     else {
       try { await symlink(join(f.outside, "sentinel"), f.log, "file"); }
-      catch (e) { if ((e as NodeJS.ErrnoException).code === "EPERM") { t.skip("file symlinks unavailable"); return; } throw e; }
+      catch (e) { if (["EPERM", "EACCES", "ENOTSUP"].includes((e as NodeJS.ErrnoException).code ?? "")) { t.skip("file symlinks unavailable"); return; } throw e; }
     }
     await assert.rejects(applyCleanupWith(f.request));
     assert.ok(existsSync(f.run)); assert.equal(existsSync(join(f.state, "lock.json")), false);

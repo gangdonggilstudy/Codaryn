@@ -323,7 +323,9 @@ test("T-4 real: an .exe inside the workspace is not started, by path or through 
   // A small harmless system program under the name node.exe (it only prints usage if it ever ran).
   try {
     fs.copyFileSync(path.join(systemRoot, "System32", "where.exe"), path.join(tools, "node.exe"));
-  } catch {
+  } catch (error) {
+    // Only an OS or user that refuses the copy gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     t.skip("cannot copy a system program into the temporary workspace");
     return;
   }

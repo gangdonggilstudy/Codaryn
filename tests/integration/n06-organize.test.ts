@@ -363,6 +363,8 @@ test("G-G R-9 M-1 보관함 안의 링크를 따라가 작업 공간 밖 파일�
   try {
     symlinkSync(outside, join(discardedDirOf(p.sb.workspace, applyRunId), "sub"), process.platform === "win32" ? "junction" : "dir");
   } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     t.skip(`cannot create a directory link here: ${String(error)}`);
     return;
   }

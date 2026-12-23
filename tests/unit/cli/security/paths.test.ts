@@ -104,7 +104,9 @@ describe("S-1 locateInWorkspace (real paths)", () => {
     const link = path.join(outside, "link-to-workspace");
     try {
       fs.symlinkSync(root, link, "junction");
-    } catch {
+    } catch (error) {
+      // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       t.skip("cannot create a directory link on this system");
       return;
     }
@@ -117,7 +119,9 @@ describe("S-1 locateInWorkspace (real paths)", () => {
     const link = path.join(root, "link-out");
     try {
       fs.symlinkSync(outside, link, "junction");
-    } catch {
+    } catch (error) {
+      // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       t.skip("cannot create a directory link on this system");
       return;
     }
@@ -147,7 +151,9 @@ describe("S-1 locateInWorkspace (real paths)", () => {
     const dangling = path.join(root, "dangling");
     try {
       fs.symlinkSync(path.join(base, "gone"), dangling, "junction");
-    } catch {
+    } catch (error) {
+      // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       t.diagnostic("dangling link case not covered: cannot create a directory link");
       return;
     }

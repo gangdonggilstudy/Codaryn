@@ -65,7 +65,9 @@ before(async () => {
   try {
     fs.symlinkSync(path.join(root, "private"), path.join(root, "alias"), "junction");
     linked = true;
-  } catch {
+  } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     linked = false;
   }
   workspace = await createWorkspace({ root });

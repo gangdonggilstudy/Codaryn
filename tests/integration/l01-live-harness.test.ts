@@ -13,6 +13,7 @@
  */
 
 import assert, { AssertionError } from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
@@ -195,7 +196,12 @@ test("LH-11 실제 API 차단: 공식 주소는 CODARYN_LIVE=1일 때만, 가짜
   await assert.rejects(openAIModelsCheck(t, officialTarget("openai")), /^Error: refused: the official openai address/);
 
   // A fake target whose address is the official one, another host or scheme, or no port.
-  const refused = [DEFAULT_ANTHROPIC_API_BASE_URL, "https://127.0.0.1:9", "http://localhost:9", "http://127.0.0.2:9", "http://127.0.0.1", "127.0.0.1:9"];
+  // small-followups (live-harness review L2): the IPv6 loopback, the all-hosts address and a userinfo that names
+  // 127.0.0.1 before another host are refused too, so a host check widened like the guard's list shows here.
+  const refused = [
+    DEFAULT_ANTHROPIC_API_BASE_URL, "https://127.0.0.1:9", "http://localhost:9", "http://127.0.0.2:9", "http://127.0.0.1", "127.0.0.1:9",
+    "http://[::1]:9", "http://0.0.0.0:9", "http://127.0.0.1:9@other.example:9",
+  ];
   for (const address of refused) {
     assert.notEqual(targetRefusal(fakeTarget(t, "anthropic", address, FAKE_MODEL_ENV), "1"), null, address);
   }
@@ -209,4 +215,14 @@ test("LH-11 실제 API 차단: 공식 주소는 CODARYN_LIVE=1일 때만, 가짜
   assert.match(targetRefusal({ ...good, netGuardLog: null }) ?? "", /network guard/);
   // An official target given an address variable would not go to the official address.
   assert.match(targetRefusal({ ...officialTarget("anthropic"), env: good.env }, "1") ?? "", /passes no address variable/);
+});
+
+test(`${MOCK_LABEL} LH-12 망 가드 로그: CLI가 루프백 밖 호스트로 가려 한 줄이 로그에 있으면 LH-1 꼴 실행도 실패`, { timeout: 60_000 }, async (t) => {
+  // small-followups (live-harness review L1): the run itself passes as LH-1's; a line the guard would have
+  // written for another host (put there first, the guard only appends) makes the check fail on that assertion.
+  const api = await startFakeAnthropic(t, [replyTools([readReadme("toolu_r1")]), replyTools([writeReadme("toolu_w1")]), replyText("절을 더했다.")]);
+  const target = fakeTarget(t, "anthropic", api.url, FAKE_MODEL_ENV);
+  assert.ok(target.netGuardLog !== null);
+  writeFileSync(target.netGuardLog, "http://127.0.0.2:9\n");
+  await failsWith(anthropicDocumentCheck(t, target), "the CLI tried to reach a host other than the loopback fake server");
 });

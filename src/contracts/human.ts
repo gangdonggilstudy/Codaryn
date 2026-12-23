@@ -545,8 +545,10 @@ export type MessageFormatArgs<I extends MessageId> = I extends FixedMessageId
 
 /**
  * U-207 (P-3; draft for p4g's A-6): the review checklist item analyze-private adds to analyze's two,
- * as its definition records it (EngineResult.review.checklist holds the definition's own text). The
- * renderer shows `review.item.no_identifying_values` in the chosen language for an entry equal to it.
+ * as its definition records it (EngineResult.review.checklist holds the definition's own text). The CLI's
+ * end summary and `codaryn review` show `review.item.no_identifying_values` in the chosen language for an
+ * entry equal to it (builtinReviewItemText). The report Markdown and the GUI show it as recorded, in English;
+ * the item's language waits on the user's decision (DR-57, pending-user-decisions item 26).
  */
 export const PRIVATE_REVIEW_ITEM = "No value in the result table or the report can identify a person.";
 

@@ -41,6 +41,8 @@ import { knownKeyValues } from "../app/input/settings.js";
 import type { SettingsEnvironment } from "../app/input/settings.js";
 import { inputFileTooLarge } from "../app/input/security/index.js";
 import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { finalLine, hideKeysKeepingLines } from "../app/input/format.js";
+import type { KnownKeys } from "../app/input/security/index.js";
 
 export const CHANGES_USAGE =
   "codaryn changes (--task <task.json> | --workspace <dir> [--profile <name>]) " +
@@ -214,12 +216,20 @@ function shown(prefix: string, items: readonly string[], words: ChangesWords): s
   return out;
 }
 
+/** changes-lines-mask: the texts whose lines a region shows, line for line those of the texts compared. */
+export interface ShownTexts {
+  readonly before: string | null;
+  readonly after: string | null;
+}
+
 /**
  * The changed region of two texts: the lines between their common first and last lines, as one
  * `@@ -start,count +start,count @@` block. Empty when they are the same. `messages` (U-36) words
- * the "more lines" line of a cut side; English without it.
+ * the "more lines" line of a cut side; English without it. changes-lines-mask: with `shownTexts` the
+ * region is still found on `before` and `after` (its lines, places and "no difference" are theirs),
+ * and the lines shown are the same lines of `shownTexts` (the texts with keys hidden, lines kept).
  */
-export function changedRegion(before: string | null, after: string | null, messages?: MessageCatalog): string[] {
+export function changedRegion(before: string | null, after: string | null, messages?: MessageCatalog, shownTexts?: ShownTexts): string[] {
   const words = wordsOf(messages);
   const old = before === null ? [] : lines(before);
   const now = after === null ? [] : lines(after);
@@ -227,14 +237,22 @@ export function changedRegion(before: string | null, after: string | null, messa
   while (head < old.length && head < now.length && old[head] === now[head]) head += 1;
   let tail = 0;
   while (tail < old.length - head && tail < now.length - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) tail += 1;
-  const removed = old.slice(head, old.length - tail);
-  const added = now.slice(head, now.length - tail);
+  const oldShown = shownTexts === undefined ? old : shownTexts.before === null ? [] : lines(shownTexts.before);
+  const nowShown = shownTexts === undefined ? now : shownTexts.after === null ? [] : lines(shownTexts.after);
+  const removed = oldShown.slice(head, old.length - tail);
+  const added = nowShown.slice(head, now.length - tail);
   if (removed.length === 0 && added.length === 0) return [];
   return [`@@ -${head + 1},${removed.length} +${head + 1},${added.length} @@`, ...shown("-", removed, words), ...shown("+", added, words)];
 }
 
 /**
- * The text form. Every piece comes from the masked output; control characters are replaced. U-36:
+ * The text form. Every piece comes from the masked output. The current key (`currentKey`) is hidden
+ * first, together with key shapes (models review L1: a key shape must not take part of a current
+ * key), then each piece ends with the last step of every human line (format.ts finalLine, N-23(h)).
+ * The path: hideKeys, then finalLine. The region (changes-lines-mask): found on the file's texts, and
+ * shown from the same texts with the current key and key shapes hidden across control characters and
+ * line breaks, lines kept (hideKeysKeepingLines), so its lines, places and "no difference" are the
+ * file's and a key split by a line break is hidden; then each line ends with finalLine. U-36:
  * the words are `messages`' (the person's language); the English before U-36 without it.
  */
 /**
@@ -245,7 +263,7 @@ export interface ChangesPlanRun {
   readonly apply: ReturnType<typeof planApplyStateOf>;
 }
 
-export function renderChanges(output: ChangesOutput, messages?: MessageCatalog, planRun?: ChangesPlanRun | null): string {
+export function renderChanges(output: ChangesOutput, messages?: MessageCatalog, planRun?: ChangesPlanRun | null, currentKey: KnownKeys = null): string {
   const words = wordsOf(messages);
   // The app layer gives only run ids that pass RUN_ID_PATTERN.
   const out = [words.heading(output.runId as RunId)];
@@ -266,14 +284,18 @@ export function renderChanges(output: ChangesOutput, messages?: MessageCatalog, 
     if (apply !== null) out.push(apply.state === "applied" ? words.planApplied(apply.applyRunId) : words.planApplyOther(apply.applyRunId));
   } else if (output.files.length === 0) out.push(words.none());
   for (const file of output.files) {
-    out.push(`== ${cleanText(file.path)}: ${words.file(file.created)}; ${words.state(file.state)}`);
+    // The current key and key shapes in the path are hidden before its control characters are replaced.
+    out.push(`== ${finalLine(hideKeys(file.path, currentKey))}: ${words.file(file.created)}; ${words.state(file.state)}`);
     if (file.unavailable !== null) {
       out.push(`   ${words.unavailable(file.unavailable)} (${file.unavailable})`);
       continue;
     }
-    const region = changedRegion(file.created ? null : file.before, file.after, messages);
+    const before = file.created ? null : file.before;
+    const hidden = (text: string | null): string | null => (text === null ? null : hideKeysKeepingLines(text, currentKey));
+    const region = changedRegion(before, file.after, messages, { before: hidden(before), after: hidden(file.after) });
     if (region.length === 0) out.push(`   ${words.noDifference()}`);
-    for (const line of region) out.push(cleanText(line));
+    // Each shown line, its keys already hidden, ends with the last step of every human line.
+    for (const line of region) out.push(finalLine(line));
   }
   return `${out.join("\n")}\n`;
 }
@@ -341,6 +363,6 @@ export async function runChanges(io: ChangesEnvironment): Promise<CommandOutcome
   // N-19: one ASCII JSON line. N-27 (c): keys are hidden in the strings before the JSON is written
   // (in JSON text a control character becomes a six-character escape the key check cannot see through).
   const planRun = parsed.args.json || outcome.output.files.length > 0 || outcome.output.applyRun !== undefined ? null : await planRunOf(io, parsed.args.settings, outcome.output.runId);
-  const text = parsed.args.json ? jsonLine(hideKeysInStrings(outcome.output, currentKey)) : hideKeys(renderChanges(outcome.output, io.messages, planRun), currentKey);
+  const text = parsed.args.json ? jsonLine(hideKeysInStrings(outcome.output, currentKey)) : hideKeys(renderChanges(outcome.output, io.messages, planRun, currentKey), currentKey);
   return { text, exitCode: outcome.output.exitCode };
 }

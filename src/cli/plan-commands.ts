@@ -23,7 +23,7 @@ import { parseApplyArgs, parsePlanArgs, parseReviewArgs } from "./args.js";
 import type { ApplyArgs } from "./args.js";
 import type { CommandOutcome } from "./guard.js";
 import { jsonLine } from "./guard.js";
-import { PROGRESS_PREFIX } from "./progress.js";
+import { PROGRESS_PREFIX, changedStrings } from "./progress.js";
 import { createRunDisplay, hideKeysInVerifiers } from "./run.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import type { CliEnvironment } from "./run.js";
@@ -89,46 +89,21 @@ function catalogLine(messages: MessageCatalog | undefined, line: (catalog: Messa
 }
 
 /**
- * cli-lows-fix (review L1): the fields of an apply record or result that the renderer draws a line by
- * (human/output.ts applyProgressLine, applySummary, and progressLine for the records it shares with a
- * run): it checks each against a closed list (record type, approval and consent, narrowing, action and
- * verifier kind, plan problem, phase, outcome, status and reason, notice kind and cause) or a pattern
- * (run id, plan run id, digest), and shows nothing else of them. Masked first, a registered value or a
- * current key equal to one would make it fail its check and close the line; left as recorded, a value
- * that passes is in the drawn line, where the last mask (facts.mask) hides it as before.
- */
-const JUDGED_FIELDS: ReadonlySet<string> = new Set([
-  "type", "approval", "unsafeMoveConsent", "kind", "problem", "phase", "outcome",
-  "status", "reason", "noticeKinds", "planRecordsUncheckedCause", "runId", "planRunId", "digest",
-]);
-
-/**
  * cli-lows (human-lines-key's order, for apply): every free-text string of `value` (a path, a note, a
- * verifier's texts, the task id: every string but a JUDGED_FIELDS one) through the apply's gate and then
- * with the key values set now hidden, before a line for people is drawn from it, so a path cut at 200
- * characters, a control character replaced or a key shape hidden first cannot leave a piece of a
- * registered value or a current key. Null when a string cannot be masked. A stored record's strings are
- * masked already, so the gate matters for a raw record only.
+ * verifier's texts, the task id) through the apply's gate and then with the key values set now hidden,
+ * before a line for people is drawn from it, so a path cut at 200 characters, a control character replaced
+ * or a key shape hidden first cannot leave a piece of a registered value or a current key. Null when a
+ * string cannot be masked. A stored record's strings are masked already, so the gate matters for a raw
+ * record only. cli-lows-fix (review L1), judged-fields: the fields the renderer judges a line by (record
+ * type, approval and consent, kinds, problem, phase, outcome, status and reason, notice kind and cause, run
+ * ids, digest: progress.ts JUDGED_FIELDS, shared with a run's lines) stay as recorded, and the last mask of
+ * the drawn line (facts.mask) hides a registered value or a current key that passes, as before.
  */
 function shownFirst<T>(value: T, mask: (text: string) => string | null, keys: KnownKeys): T | null {
-  let failed = false;
-  const walk = (item: unknown): unknown => {
-    if (typeof item === "string") {
-      const masked = mask(item);
-      if (masked === null) {
-        failed = true;
-        return item;
-      }
-      return hideKeys(masked, keys);
-    }
-    if (Array.isArray(item)) return item.map(walk);
-    if (typeof item === "object" && item !== null) {
-      return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, JUDGED_FIELDS.has(name) ? child : walk(child)]));
-    }
-    return item;
-  };
-  const out = walk(value) as T;
-  return failed ? null : out;
+  return changedStrings(value, (text) => {
+    const masked = mask(text);
+    return masked === null ? null : hideKeys(masked, keys);
+  });
 }
 
 /** A run id for a message; not one throws, so catalogLine gives the English. */

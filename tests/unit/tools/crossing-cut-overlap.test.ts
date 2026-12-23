@@ -9,7 +9,7 @@
  */
 
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
@@ -86,22 +86,74 @@ describe("D5: the stop's cut and overlapping registered values", () => {
   });
 });
 
-describe("D5 through the runner: a command stopped by its time limit", () => {
+describe("D5 through the runner: a command stopped while its line is unfinished", () => {
   const dirs: string[] = [];
   after(async () => {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true });
   });
 
   test("the stopped stream keeps no raw piece of the outer value", async () => {
+    // evidence-lows (Low-4 d): stopped by a cancel once the child says it wrote its line (a file it makes
+    // after the write), not by a short time limit a slow host could reach before the write.
     const root = await mkdtemp(path.join(tmpdir(), "codaryn-crossing-cut-"));
     dirs.push(root);
     const line = lineAround(OUTER, OUTER.length - 6);
     const privacy = createPrivacyGateway({ secrets: [OUTER, INNER] });
     const runner = createWorkspaceCommandRunner({ workspace: { root }, privacy });
-    const script = `process.stdout.write(${JSON.stringify(line)}); setTimeout(() => {}, 60000);`;
-    const ran = await runner.run({ executable: "node", args: ["-e", script], cwdAbsolute: root, timeoutMs: 1500 }, new AbortController().signal);
+    const script = `process.stdout.write(${JSON.stringify(line)}, () => require("fs").writeFileSync("written.txt", "1")); setTimeout(() => {}, 120000);`;
+    const stop = new AbortController();
+    const running = runner.run({ executable: "node", args: ["-e", script], cwdAbsolute: root, timeoutMs: 120_000 }, stop.signal);
+    for (let waited = 0; !(await stat(path.join(root, "written.txt")).then(() => true, () => false)); waited += 50) {
+      assert.ok(waited < 60_000, "the child did not write its line");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    stop.abort();
+    const ran = await running;
     assert.ok(!("spawnFailed" in ran), JSON.stringify(ran).slice(0, 200));
-    assert.equal(ran.timedOut, true);
     assert.equal(ran.stdout.length, PAD, `kept ${ran.stdout.length}`);
+  });
+});
+
+describe("the stop cut's fallback when the search cannot finish (evidence-lows, Low-3)", () => {
+  /** One made-up value that matches every 3 characters of an `abcabc…` run: each split leaves a raw letter. */
+  const RUN = ["abc", "abc", "ab"].join("");
+  const FAR = ["made", "up", "fallback", "value", "0042"].join("-");
+  const SEARCH = 16_384;
+  /**
+   * A first line, then a last line whose stop cut lands 400 characters into a long `abc` run (more than 64
+   * steps back). `middle` starts 50 characters into the last line; the search start (cut - 16,384) is
+   * 1,000 characters after that. The length, and so the cut and the search start, do not depend on it.
+   */
+  function longLine(middle: string): { readonly text: string; readonly from: number; readonly lineStart: number; readonly middleAt: number } {
+    const head = `${"p".repeat(10)}\n`;
+    const before = "q".repeat(50);
+    const run = "abc".repeat(200);
+    const after = "s".repeat(MAX_UNFINISHED_LINE_DROP_BYTES - 200);
+    const fill = SEARCH + 600;
+    const text = `${head}${before}${middle}${"r".repeat(fill - middle.length)}${run}${after}`;
+    const cut = text.length - MAX_UNFINISHED_LINE_DROP_BYTES;
+    return { text, from: cut - SEARCH, lineStart: head.length, middleAt: head.length + before.length };
+  }
+  const probe = longLine("");
+
+  test("more than 64 steps, a value across the search start: cut at that line's start, not inside the value", () => {
+    const { text, from, lineStart } = longLine(`${"r".repeat(probe.from - probe.middleAt - 5)}${FAR}`);
+    assert.equal(text.slice(from - 5, from - 5 + FAR.length), FAR, "FAR lies across the search start");
+    const kept = dropUnfinishedLine(text, envValueFreeOfSecrets(createPrivacyGateway({ secrets: [RUN, FAR] })));
+    assert.equal(kept, text.slice(0, lineStart));
+  });
+
+  test("more than 64 steps, the search start inside a surrogate pair: the pair is not split", () => {
+    const { text, from } = longLine(`${"r".repeat(probe.from - probe.middleAt - 1)}\u{1F600}`);
+    assert.equal(text.charCodeAt(from - 1) >= 0xd800 && text.charCodeAt(from - 1) <= 0xdbff, true, "a high surrogate just before the search start");
+    const kept = dropUnfinishedLine(text, envValueFreeOfSecrets(createPrivacyGateway({ secrets: [RUN] })));
+    assert.equal(kept, text.slice(0, from - 1));
+  });
+
+  test("the mask fails: nothing of the stream is kept", () => {
+    const { text } = probe;
+    const failing = Object.assign((value: string) => value.length >= 0, { mask: () => null });
+    assert.equal(dropUnfinishedLine(text, failing), "");
   });
 });

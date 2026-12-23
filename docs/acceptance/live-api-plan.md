@@ -18,12 +18,12 @@
 | 3 | 실행본·검증기·정책 파일 쓰기가 거부된다. 보호 대상이 바뀌면 검증이 무효다. 과제 하나 이상에서 후보가 보호된 검증을 거쳐 보고서를 낸다. 채택·반려는 사람이 정하고 자동 교체는 없다 | roadmap.md:94–105 |
 
 **이 계획으로 보이려는 것**
-- 실제 API 경로가 연결되고, 도구 한 바퀴와 작은 코드 수정이 검증까지 가며, 키가 출력과 기록에 남지 않는다(tests/live/README.md:79).
+- 실제 API 경로가 연결되고, 도구 한 바퀴와 작은 코드 수정이 검증까지 가며, 키가 출력과 기록에 남지 않는다(tests/live/README.md:81).
 - 실제 모델에서도 재수정 반복, 보호 경로, 한도, 취소가 문서대로 끝나는지 관찰한다(단계 2).
 - 실제 모델로 후보 하나를 만들고 보호된 검증과 보고서까지 가는지 관찰한다(단계 3).
 
 **이 계획으로 보이지 않는 것**
-- 실제 모델이 매번 같은 결과를 내는지, 요금, 다른 모델이나 긴 작업에서의 동작, 속도 제한 상황(tests/live/README.md:78).
+- 실제 모델이 매번 같은 결과를 내는지, 요금, 다른 모델이나 긴 작업에서의 동작, 속도 제한 상황(tests/live/README.md:80).
 - OS 수준 격리나 네트워크 차단. worktree와 보호 경로는 보안 경계가 아니다(testing.md:107–112, self-development.md:101–107).
 - 검증 도중에만 바꿨다 되돌리는 변조의 탐지(self-development.md:110).
 - 키 없는 Windows 수동 12항목, 다른 OS, 설치 패키지·서명·배포(GU-9/DR-67). 이것들은 별도 범위다([CP54 수동 인수](windows-keyless-cp54.md) 58–59줄).
@@ -33,29 +33,29 @@
 ### 2.1 판과 빌드
 
 - PM이 실행할 판(커밋)과 체크아웃 위치를 알려 준다. 사용자는 실행 전에 `git rev-parse HEAD`와 `node --version`(26 이상)을 적는다(manual-checks.md 0절, usage.md 1절).
-- 빌드는 `npm run build`다(tests/live/README.md:13–17). 의존성이 없는 체크아웃이면 먼저 `npm ci`가 필요하다. 이것은 네트워크를 쓰는 설치이므로 사용자가 판단한다.
+- 빌드는 `npm run build`다(tests/live/README.md:15–19). 의존성이 없는 체크아웃이면 먼저 `npm ci`가 필요하다. 이것은 네트워크를 쓰는 설치이므로 사용자가 판단한다.
 - 실제 API 점검은 기본 npm 시험 명령에 들어 있지 않다. 사용자가 일부러 실행해야만 돈다(tests/live/README.md:7).
 
 ### 2.2 키
 
 - 키는 사용자 PC의 **환경 변수로만** 둔다. Anthropic은 `ANTHROPIC_API_KEY`, OpenAI는 `OPENAI_API_KEY`다(usage.md:237, privacy.md:255). Windows에서는 `rundll32 sysdm.cpl,EditEnvironmentVariables`로 사용자 변수를 더하고 **새 터미널**을 연다.
-- 키를 파일, 채팅, 로그, 결과 보고, 커밋, 명령줄에 쓰지 않는다(AGENTS.md:68, tests/live/README.md:19). task·설정 파일이나 목표에 키가 있으면 CLI가 `key_in_file`(종료 2)로 바로 멈추고 아무것도 보내지 않는다(usage.md:242–245).
-- 실제 API 점검(3.1)은 변수 파일을 쓰지 않고 환경 변수만 넘긴다(tests/live/README.md:43). CLI 실행(3.2·3.3)에서도 같은 방식을 권한다. `--vars-file`은 작업 공간 밖의 파일일 때만 쓰고, `--env-file`은 쓰지 않는다(usage.md:238–239).
+- 키를 파일, 채팅, 로그, 결과 보고, 커밋, 명령줄에 쓰지 않는다(AGENTS.md:68, tests/live/README.md:21). task·설정 파일이나 목표에 키가 있으면 CLI가 `key_in_file`(종료 2)로 바로 멈추고 아무것도 보내지 않는다(usage.md:242–245).
+- 실제 API 점검(3.1)은 변수 파일을 쓰지 않고 환경 변수만 넘긴다(tests/live/README.md:45). CLI 실행(3.2·3.3)에서도 같은 방식을 권한다. `--vars-file`은 작업 공간 밖의 파일일 때만 쓰고, `--env-file`은 쓰지 않는다(usage.md:238–239).
 - 키, 모델, 출력 상한 가운데 하나라도 없으면 `provider_not_configured`(종료 7)이고 아무것도 보내지 않는다(usage.md:262).
 
 ### 2.3 모델
 
 - 모델은 `codaryn models`로 키가 쓸 수 있는 목록을 보고 고른다(usage.md:264–302). 이 명령도 **실제 API 요청**이다(`GET /v1/models`, usage.md:275). 사용자가 실행한다.
-- 실제 API 점검은 `CODARYN_MODEL`(OpenAI는 `CODARYN_OPENAI_MODEL`) 환경 변수로 모델을 받는다(tests/live/README.md:25·34). CLI는 task `model.model` → 이 변수 → 설정 파일 순서다(usage.md:252·255). `models --use <번호>`는 설정 파일에 쓴다(usage.md:296).
+- 실제 API 점검은 `CODARYN_MODEL`(OpenAI는 `CODARYN_OPENAI_MODEL`) 환경 변수로 모델을 받는다(tests/live/README.md:27·36). CLI는 task `model.model` → 이 변수 → 설정 파일 순서다(usage.md:252·255). `models --use <번호>`는 설정 파일에 쓴다(usage.md:296).
 - **어떤 모델을 쓸지는 이 문서에서 정하지 않는다(사용자 결정 필요).** 결과에는 쓴 모델 id를 꼭 적는다(testing.md:79·194).
-- OpenAI 점검 3을 보려면 추론 모델이 필요하다. 추론 항목을 돌려주지 않는 모델이면 점검 3은 "건너뜀"이 된다(tests/live/README.md:34·67).
+- OpenAI 점검 3을 보려면 추론 모델이 필요하다. 추론 항목을 돌려주지 않는 모델이면 점검 3은 "건너뜀"이 된다(tests/live/README.md:36·69).
 
 ### 2.4 비용·호출 상한
 
 - 비용 한도 값은 정해지지 않았다(testing.md:83·204 [미정]). 문서에는 요금 정보가 없다. 아래는 **호출 수와 토큰 수의 상한**일 뿐 금액이 아니다.
 - 실제 API 점검의 상한은 코드에 고정돼 있다. 바꾸려면 코드를 고쳐야 한다(anthropic-live.ts:36–38, openai-live.ts:36–38).
-  - Anthropic: 작업마다 턴 4, 도구 호출 4, 요청당 재시도 1, 요청당 출력 1,024토큰, 총 30,000토큰, 3분. 작업 둘을 합쳐 HTTP 요청 최대 16건, 토큰 최대 60,000(tests/live/README.md:56–57).
-  - OpenAI: 턴 4, 도구 호출 4, 재시도 1, 출력 4,096토큰, 총 40,000토큰, 3분. HTTP 요청 최대 10건(tests/live/README.md:68–69).
+  - Anthropic: 작업마다 턴 4, 도구 호출 4, 요청당 재시도 1, 요청당 출력 1,024토큰, 총 30,000토큰, 3분. 작업 둘을 합쳐 HTTP 요청 최대 16건, 토큰 최대 60,000(tests/live/README.md:58–59).
+  - OpenAI: 턴 4, 도구 호출 4, 재시도 1, 출력 4,096토큰, 총 40,000토큰, 3분. HTTP 요청 최대 10건(tests/live/README.md:70–71).
 - CLI 실행의 상한은 task와 설정 파일의 `limits`로 정한다: `maxModelTurns`, `maxToolCalls`, `maxTotalTokens`, `maxDurationMs`, `maxRepairAttempts`, `maxSameFailures`. 설정 파일 값이 상한이고, task는 그 값 이하만 줄 수 있다. API 제공자(anthropic, openai)에서는 총 토큰 한도가 필수다(usage.md:553, src/app/input/security/limits.ts:122–127). 처음에는 낮게 두고 `usage`를 보며 올린다(usage.md:548, 1328).
 - 권고(초안) 출발값: 저장소에 이미 있는 값을 그대로 쓴다. **사용자 결정 필요.**
 
@@ -70,17 +70,17 @@
 
 ## 3. 실행 단계
 
-모든 단계는 **원본이나 개발 소스가 아닌 연습 폴더**에서 한다. 3.1은 시험이 임시 폴더를 만들고 끝나면 지운다(tests/live/README.md:47). 3.2와 3.3은 사용자가 저장소 **밖**에 새 연습 폴더를 만든다. 예시를 저장소 안에서 돌리면 모델이 예시 파일을 실제로 고치고, 작업 공간이 설치 위치와 겹치면 `workspace_is_install_dir`로 거부된다(usage.md:588·591). 각 단계는 앞 단계 결과를 PM이 읽은 뒤에 시작한다.
+모든 단계는 **원본이나 개발 소스가 아닌 연습 폴더**에서 한다. 3.1은 시험이 임시 폴더를 만들고 끝나면 지운다(tests/live/README.md:49). 3.2와 3.3은 사용자가 저장소 **밖**에 새 연습 폴더를 만든다. 예시를 저장소 안에서 돌리면 모델이 예시 파일을 실제로 고치고, 작업 공간이 설치 위치와 겹치면 `workspace_is_install_dir`로 거부된다(usage.md:588·591). 각 단계는 앞 단계 결과를 PM이 읽은 뒤에 시작한다.
 
 ### 3.1 단계 1b — 기존 실제 API 점검(M-2.1, 선택 M-2.2)
 
 | 항목 | 내용 |
 | --- | --- |
-| 명령 | 아래 PowerShell(tests/live/README.md:21–36, manual-checks.md:525–531) |
+| 명령 | 아래 PowerShell(tests/live/README.md:23–38, manual-checks.md:525–531) |
 | 작업 공간 | 시험이 만드는 임시 폴더. CLI에는 허용 목록 변수와 그 제공자의 키·모델만 넘기고, `CODARYN_CONFIG`와 주소 변수는 넘기지 않는다(live-support.ts:25–33) |
 | 보호된 검증기 | 코드 작업의 `check.mjs`(`protectedPaths`)를 실행하는 `command` 검증기(anthropic-live.ts:117–118) |
 | 예상 산출 | 진단 줄 `status`·`reason`·`turns`·토큰 수(anthropic-live.ts:66–69), 끝의 pass·fail·skipped 집계 |
-| 합격 기준 | Anthropic: 문서 작업 `done`이고 원래 글이 그대로다. 코드 작업 `done`, 검증기 `pass`, `check.mjs`가 그대로다. 키 원문과 변형 0건. 집계 `fail 0`, `skipped 0`(tests/live/README.md:53–54, manual-checks.md:533–537). OpenAI: tests/live/README.md:63–65의 세 기준 |
+| 합격 기준 | Anthropic: 문서 작업 `done`이고 원래 글이 그대로다. 코드 작업 `done`, 검증기 `pass`, `check.mjs`가 그대로다. 키 원문과 변형 0건. 집계 `fail 0`, `skipped 0`(tests/live/README.md:55–56, manual-checks.md:533–537). OpenAI: tests/live/README.md:65–67의 세 기준 |
 
 ```powershell
 npm run build
@@ -190,7 +190,7 @@ node <실행본>\dist\src\cli\main.js report --workspace <후보 디렉터리> -
 | 3 후보 과제 | | | | | |
 
 - 실행하지 않은 항목은 NOT_RUN이다. `skipped`는 NOT_RUN으로 적는다. 2-R은 `repairAttempts`가 0이면 NOT_RUN이다(D-6b). 모의 결과로 채우지 않는다(testing.md:22·43).
-- 보관과 폐기: 3.1의 임시 폴더는 시험이 지운다(tests/live/README.md:47). 연습 폴더의 `.codaryn/` 기록은 PM이 결과를 읽을 때까지 둔다. 그 뒤 `cleanup`으로 미리 본 다음 지운다(usage.md:1210). 후보를 반려하면 사람이 지운다(self-development.md:42).
+- 보관과 폐기: 3.1의 임시 폴더는 시험이 지운다(tests/live/README.md:49). 연습 폴더의 `.codaryn/` 기록은 PM이 결과를 읽을 때까지 둔다. 그 뒤 `cleanup`으로 미리 본 다음 지운다(usage.md:1210). 후보를 반려하면 사람이 지운다(self-development.md:42).
 
 ## 6. PM이 이후에 할 일
 
@@ -206,10 +206,10 @@ node <실행본>\dist\src\cli\main.js report --workspace <후보 디렉터리> -
 | D-1 | 이번에 실행할 범위 | **사용자 결정(2026-11-23): 3.1(Anthropic)만 먼저.** 결과를 본 뒤 3.2, 그 뒤 3.3을 다시 묻는다 | roadmap.md:94(단계 3 입력이 단계 2 통과) |
 | D-2 | 실행 판과 체크아웃 위치 | PM이 지정한 채택 커밋. 관리용 main 작업 트리에 빌드 산출물을 만들지 여부 포함 | development-workflow.md:113(G-9) |
 | D-3 | 모델(Anthropic, OpenAI) | 문서는 정하지 않는다. `models`로 고르고 결과에 id를 적는다 | testing.md:83, usage.md:264 |
-| D-4 | OpenAI 점검 포함 여부 | **사용자 결정(2026-11-23): 이번에는 빼고 Anthropic 결과를 먼저 본다.** 나중에 하면 점검 3을 위해 추론 모델 | tests/live/README.md:34·67 |
+| D-4 | OpenAI 점검 포함 여부 | **사용자 결정(2026-11-23): 이번에는 빼고 Anthropic 결과를 먼저 본다.** 나중에 하면 점검 3을 위해 추론 모델 | tests/live/README.md:36·69 |
 | D-5 | 토큰·호출·비용 상한 | **사용자 결정(2026-11-23): 코드에 고정된 점검 상한(2.4) 그대로.** 금액 한도는 따로 두지 않고, 제공자 쪽 사용량은 사용자가 본다 | testing.md:83, usage.md:452 |
 | D-6a | 단계 2 과제 수와 합격 기준 | `code-task.json` 1개로 시작한다. 기준은 "done 또는 정해진 상태로 멈춤 + 보호 파일 불변"으로 두고 testing.md에 정식으로 정한다 | roadmap.md:37·86 |
-| D-6b | 실제 모델의 "실패 → 실패 근거 → 재수정" 관찰을 단계 2 판정의 필수로 할지 | 필수로 하지 않는다. 판정은 D-6a 기준으로 하고, `repairAttempts`가 0이면 2-R 행은 NOT_RUN으로 둔다. 단계 3 진입(roadmap.md:94)은 이와 별개로 PM이 기록을 보고 판단하며, 2-R이 NOT_RUN이면 남은 경계로 함께 적는다. 필수로 정하면 첫 검증에서 실패하는 과제가 필요하다 → 기준 필요 | 실 API 기준은 통과 또는 이유 있는 멈춤(roadmap.md:86). 실패 → 재수정 → 통과는 오프라인 기준이 재현한다(:85). 단계 2가 더하는 반복(:76·80). 실제 모델이 같은 결과를 내는지는 입증하지 않는다(tests/live/README.md:78) |
+| D-6b | 실제 모델의 "실패 → 실패 근거 → 재수정" 관찰을 단계 2 판정의 필수로 할지 | 필수로 하지 않는다. 판정은 D-6a 기준으로 하고, `repairAttempts`가 0이면 2-R 행은 NOT_RUN으로 둔다. 단계 3 진입(roadmap.md:94)은 이와 별개로 PM이 기록을 보고 판단하며, 2-R이 NOT_RUN이면 남은 경계로 함께 적는다. 필수로 정하면 첫 검증에서 실패하는 과제가 필요하다 → 기준 필요 | 실 API 기준은 통과 또는 이유 있는 멈춤(roadmap.md:86). 실패 → 재수정 → 통과는 오프라인 기준이 재현한다(:85). 단계 2가 더하는 반복(:76·80). 실제 모델이 같은 결과를 내는지는 입증하지 않는다(tests/live/README.md:80) |
 | D-7 | 단계 2 선택 관찰 | 취소와 한도 초과 각 1회(한도 초과는 3.2의 절차대로 task와 설정을 함께 낮춤). 보호 경로 유도는 선택 | roadmap.md:87–88 |
 | D-8 | 단계 3 후보 만드는 방법 | 별도 복제본도 `git worktree add` 금지의 자동 예외가 아니다. 사용자가 명시적 예외를 주면 프로젝트 폴더 밖 별도 복제본에서 `new-candidate.mjs`를 쓴다. 다른 준비 방식을 정할 수도 있다. 정해지기 전에는 단계 3을 실행하지 않고, 실제 생성 명령은 결정 뒤 구체화한다 | development-workflow.md:176, scripts/new-candidate.mjs:444, self-development.md:103 |
 | D-9 | 단계 3 과제와 과제별 한도 | 작은 과제 하나, 틀 기본값(12/24/150,000/30분/2/2)에서 시작 | roadmap.md:104, self-development.md:55 |
@@ -220,5 +220,5 @@ node <실행본>\dist\src\cli\main.js report --workspace <후보 디렉터리> -
 
 초안(main `a91cf12a` 기준)에서 찾은 두 건은 2026-11-23 main에서 바로잡았다.
 
-- roadmap.md:34는 `anthropic-live.ts`가 "문서 작업 하나만 다루고(코드 작업 없음)"라고 적었다. **2026-11-23 main에서 바로잡음**(`4f0922c1`): 지금은 문서 작업과 코드 작업(U-101) 둘, 그리고 `openai-live.ts`를 적는다(anthropic-live.ts:105–125, tests/live/README.md:49–59).
-- testing.md:35는 실제 API 층에 `anthropic-live.ts`만 적고, 4절 상한은 HTTP 요청 8회로 적었다. **2026-11-23 main에서 바로잡음**(`4f0922c1`, `6643d54c`): 지금은 35줄에 두 파일, 73~76줄에 두 점검의 실행 조건과 상한(Anthropic 둘이면 16건, OpenAI 10건)을 적는다(tests/live/README.md:57·69).
+- roadmap.md:34는 `anthropic-live.ts`가 "문서 작업 하나만 다루고(코드 작업 없음)"라고 적었다. **2026-11-23 main에서 바로잡음**(`4f0922c1`): 지금은 문서 작업과 코드 작업(U-101) 둘, 그리고 `openai-live.ts`를 적는다(anthropic-live.ts:105–125, tests/live/README.md:51–61).
+- testing.md:35는 실제 API 층에 `anthropic-live.ts`만 적고, 4절 상한은 HTTP 요청 8회로 적었다. **2026-11-23 main에서 바로잡음**(`4f0922c1`, `6643d54c`): 지금은 35줄에 두 파일, 73~76줄에 두 점검의 실행 조건과 상한(Anthropic 둘이면 16건, OpenAI 10건)을 적는다(tests/live/README.md:59·71).

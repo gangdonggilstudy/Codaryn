@@ -16,8 +16,9 @@ import { RUN_ID_PATTERN } from "../contracts/index.js";
 import { resolveWorkspaceRoot } from "./workspace-root.js";
 import { STORE_RUN_REFERENCE_DEPS, resolveRunReference } from "./input/run-ref.js";
 import { knownKeyValues } from "./input/settings.js";
-// U-315 (C-9a): the shared key hiding for the JSON, in place of a copy of it here.
-import { hideKeysInStrings } from "./input/text-safety.js";
+// U-315 (C-9a): the shared key hiding for the JSON, in place of a copy of it here; report-runs-spans: in one
+// pass with the records' tokens, as `report` (an entry's strings are checked names, so none holds a token today).
+import { shownRecordStrings } from "../presentation/report-core.js";
 import { copyEnvironment } from "./environment.js";
 import { appError, fromCliError } from "./errors.js";
 import type { AppCallOutcome, AppEnvironment, AppError, ListRunsRequest, ResolvedRun, ResolveRunRequest } from "./types.js";
@@ -77,7 +78,7 @@ export async function listRunsIn(environment: AppEnvironment, request: ListRunsR
     omitted: Math.max(0, listed.value.runs.length - limit),
   };
   // SP-2: every API provider's key, as the CLI's `runs` hides them.
-  return { ok: true, output: hideKeysInStrings(output, knownKeyValues(copyEnvironment(environment.env, environment.platform))) };
+  return { ok: true, output: shownRecordStrings(output, knownKeyValues(copyEnvironment(environment.env, environment.platform))) };
 }
 
 /** N-23(b): which run a reference names, with its start time, so an adapter can show it before acting. */

@@ -11,7 +11,9 @@
  * The argument parser lives here until N-A moves it into args.ts; main.ts connects the command.
  * U-315 (the CLI migration's C-9a, the run list's side): `resolveWorkspaceRoot` is the app's
  * (src/app/workspace-root.ts), re-exported here (plan A); the JSON's key hiding is the shared
- * `hideKeysInStrings`. The text is still drawn first and its key shapes hidden after (N-23 a).
+ * `hideKeysInStrings`, and since report-runs-spans `report`'s pass with the records' tokens
+ * (presentation/report-core.ts shownRecordStrings). The text is still drawn first and its key shapes
+ * hidden after (N-23 a).
  */
 
 import {
@@ -28,7 +30,7 @@ import { STORE_RUN_REFERENCE_DEPS, resolveRunReference } from "./run-ref.js";
 import { argumentsError, cliError } from "./run.js";
 import { knownKeyValues } from "../app/input/settings.js";
 import type { SettingsEnvironment } from "../app/input/settings.js";
-import { hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { shownRecordStrings, shownRecordText } from "../presentation/report-core.js";
 import { resolveWorkspaceRoot } from "../app/workspace-root.js";
 
 /** U-315: the app's (src/app/workspace-root.ts), kept at this path (plan A). */
@@ -137,6 +139,6 @@ export async function runRuns(io: RunsEnvironment): Promise<CommandOutcome> {
   const currentKey = knownKeyValues(io.env);
   // N-23(a): the JSON hides key shapes and the current key too, as `report` does. Run ids and
   // task ids are names a command allowed during a run could have chosen.
-  if (json) return { output: hideKeysInStrings(output, currentKey), exitCode: output.exitCode };
-  return { text: hideKeys(io.human.runsText(output), currentKey), exitCode: output.exitCode };
+  if (json) return { output: shownRecordStrings(output, currentKey), exitCode: output.exitCode };
+  return { text: shownRecordText(io.human.runsText(output), currentKey), exitCode: output.exitCode };
 }

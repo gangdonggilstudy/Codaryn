@@ -112,6 +112,7 @@ test("U-189: a folder swapped between the walk and the open: the handle is anoth
 test("U-189: a folder swapped after the open: the second walk sees it (or the platform will not let it move)", { skip: !junctions && "no junctions here" }, async () => {
   let armed = false;
   let swapped = false;
+  let swapError: unknown = null;
   const layer: FileLayer = {
     ...nodeFileLayer,
     openRead: async (target) => {
@@ -120,8 +121,11 @@ test("U-189: a folder swapped after the open: the second walk sees it (or the pl
         armed = false;
         try {
           swapped = swap("w3");
-        } catch {
-          // Windows: a folder whose file is open cannot be renamed. The swap cannot happen then.
+        } catch (error) {
+          // Windows: a folder whose file is open cannot be renamed (EPERM, EACCES or EBUSY, as u321). The swap
+          // cannot happen then. Any other error is kept and thrown after the read: thrown here, inside the
+          // file layer, it would become the read's io_error.
+          if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) swapError = error;
           swapped = false;
         }
       }
@@ -132,6 +136,7 @@ test("U-189: a folder swapped after the open: the second walk sees it (or the pl
   const resolved = await prepared(workspace, "w3");
   armed = true;
   const read = await workspace.readText(resolved);
+  if (swapError !== null) throw swapError;
   if (swapped) assert.deepEqual(read, { ok: false, code: "io_error" });
   else assert.ok(read.ok && read.snapshot.text === "inside\n", "no swap: the checked file, as it is");
 });

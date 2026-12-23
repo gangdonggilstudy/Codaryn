@@ -350,7 +350,7 @@ node dist/src/cli/main.js apply --task "$HOME/codaryn-organize-demo/task.json" -
 - 이것은 코드를 읽어 낸 기대다. 어느 쪽이 나오든 적는다.
 - `isTTY`가 `undefined`로 나오면(파이프)
   - `revert --dry-run`은 JSON 줄과 요약을 함께 낸다.
-  - `init`은 묻지 않는다. `Not a terminal: nothing was asked and only the defaults were written.`을 내고 파일을 만든다(종료 0).
+  - `init`은 묻지 않는다. `Not a terminal: nothing was asked and only the defaults were written.`을 내고 파일을 만든다(종료 0). 자동 시험: `tests/unit/cli/m14-init-not-terminal.test.ts`(파이프 stdin: 질문 없음, 기본값 파일, 종료 0).
   - `apply`는 묻지 않고 `plan_not_approved`(종료 2)로 끝나며, 아무것도 옮기지 않는다.
 - `winpty`나 ConPTY(`MSYS`에 `enable_pcon`)로 `true`가 나오면 M-1.1·M-1.3과 같다.
 - 한국어 글이 깨지지 않는다.
@@ -2265,7 +2265,7 @@ node dist/src/cli/main.js plan --task $pr\task.json --config $pr\config.json --r
 
 **여기서 못 한 까닭**
 - 질문은 stdin과 stderr가 터미널일 때만 나온다.
-- 자동 시험은 `--digest`로만 승인했다(n15). 바꾸기 계획의 질문은 흉내 낸 터미널의 단위 시험뿐이다.
+- 자동 시험은 `--digest`로만 승인했다(n15). 바꾸기 계획의 질문은 흉내 낸 터미널의 단위 시험뿐이다. 흉내 낸 터미널의 apply 질문은 `tests/unit/cli/g-u228-plan-run-cli.test.ts` "M-7.1"이 고정한다(Enter 거절, Ctrl+C 종료 5, y 뒤 끝 요약의 계획 줄, 두 번째 apply는 묻지 않고 `plan_already_applied`).
 
 **준비**: 위의 "대본 계획 실행 준비"를 하고 `$plan`을 적는다.
 
@@ -2406,7 +2406,7 @@ node dist/src/cli/main.js revert --workspace $rp\workspace --run latest
 
 **여기서 못 한 까닭**
 - 대본 모델의 수행은 너무 빨라 손으로 멈출 수 없다.
-- 계획을 쓰인 것으로 표시하는 일(`applied.json`)은 첫 모델 요청 전에 일어난다(코드 기준, U-187). 멈춘 뒤의 모습은 사람이 보는 것이 맞다.
+- 계획을 쓰인 것으로 표시하는 일(`applied.json`)은 첫 모델 요청 전에 일어난다(코드 기준, U-187). 멈춘 뒤의 모습은 사람이 보는 것이 맞다. 앱 수준의 자동 시험: `tests/unit/app/u218-run-plan-apply.test.ts` "M-7.3"(첫 쓰기 뒤 취소: applied·appliedBy=취소된 실행, 두 번째 apply `plan_already_applied`, revert가 그 쓰기를 되돌림). CLI 화면은 사람이 본다.
 
 **준비**: M-7.2를 처음부터 다시 만든다(`$rp`를 지우고 준비를 다시 한다). 계획 실행과 `plan`까지 한다.
 

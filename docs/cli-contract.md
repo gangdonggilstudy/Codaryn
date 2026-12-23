@@ -1349,11 +1349,10 @@ codaryn changes [--task <task.json> | --workspace <dir> [--profile <name>]] [--c
   - 실행이 만든 파일인지
   - 상태: `as_run_left`, `changed_since_run`, `missing`, `unknown`
 - DR-29(검토 R-11과 같은 구조)
-  - 파일 글(실행 전후 내용과 바뀐 구역)은 실행이 그 글을 어떻게 가렸는지 기록했을 때만 보인다. 지금은 실행이 그것을 기록하지 않으므로 글을 내지 않는다.
-  - `--json`에서는 `before`·`after`가 `null`이고 `unavailable: "masking_unverified"`다.
-  - 글 출력은 그 이유를 한 번 말하고, 파일마다 경로와 상태만 보인다.
-  - 다른 이유(`masked_path`: 경로에 가림 토큰이 있음, `snapshot_missing`, `not_text`, `too_large` 등)는 파일마다 보인다.
-  - 실행이 글의 가림을 기록하게 되면(계약·store) 바뀐 구역(`-`/`+` 줄)을 다시 보인다.
+  - 파일 글(실행 전후 내용과 바뀐 구역)은 지금 등록한 값이 실행의 기록대로 그 글을 가릴 때만 보인다. 그렇지 않은 파일은 `--json`에서 `before`·`after`가 `null`이고 `unavailable: "masking_unverified"`다.
+  - 글 출력은 그런 파일이 있으면 그 이유를 한 번 말하고, 그 파일은 경로와 상태만 보인다. 다른 이유(`masked_path`: 경로에 가림 토큰이 있음, `snapshot_missing`, `not_text`, `too_large` 등)는 파일마다 보인다.
+  - 볼 수 있는 파일은 바뀐 구역(`-`/`+` 줄)을 보인다. 구역은 파일의 원래 줄로 찾고, 보이는 줄은 파일 글 전체에서 지금 키와 키 모양을 함께 가린 사본(줄바꿈은 그대로)의 같은 줄이다. 그래서 줄바꿈이나 제어 문자로 갈린 키도 가려지고, 줄·번호·차이 판정은 파일 그대로다(N-23 (h)). 경로는 지금 키를 먼저, 그다음 키 모양을 가린다.
+  - 한계: 키 바로 뒤의 다음 줄이나 같은 줄의 제어 문자 너머가 키 문자로 시작하면 그 앞부분도 `[key]`로 보인다(`NEXT=1` → `[key]=1`). 줄과 그 변경은 그대로 보인다.
 - 실행 id는 18.7의 규칙을 따른다(앱 계층이 store의 `inspectRun`으로 판정). 그 이름 그대로인 실행 디렉터리가 없으면 `run_not_found`, 실행 목록이 손상으로 보는 실행은 `invalid_run_record`(종료 2)이고, 경로도 내지 않는다.
 - 읽기만 한다. 잠금도, 요청도 하지 않는다.
 - `--json`은 `ChangesOutput` ASCII 한 줄이다(N-19). 키 모양은 JSON으로 만들기 전에 문자열마다 가린다(N-27 (c)).

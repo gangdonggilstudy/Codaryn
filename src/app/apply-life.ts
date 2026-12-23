@@ -64,7 +64,7 @@ import {
   writeResult,
 } from "../store/index.js";
 import { createCommandRunner, createPlanExecutor, envValueFreeOfSecrets } from "../tools/index.js";
-import { createIntegrityChecker, createInventoryChecker, createVerifierRunner } from "../verify/index.js";
+import { createIntegrityChecker, createInventoryChecker, createVerifierRunner, verifierMaskOf } from "../verify/index.js";
 import { createWorkspace } from "../workspace/index.js";
 import { deliverApply } from "./apply.js";
 import type { Assemble } from "./assembly.js";
@@ -406,7 +406,7 @@ export async function applyLife(io: ApplyLifeEnvironment, args: ApplyLifeArgs, v
         discardedRoot: await prepareDiscardedRoot(workspaceRoot, runId),
         privacy,
         // U-210 (R-6; U-223): the apply's checks keep the numbers of unreadable sources out, as a run's do.
-        verifiers: createVerifierRunner({ workspace, commandRunner, ...guards.verifiers }),
+        verifiers: createVerifierRunner({ workspace, commandRunner, ...guards.verifiers, mask: verifierMaskOf(privacy) }),
         // R-13 L-3: the listing stops when the apply is cancelled.
         inventory: (io.createInventoryChecker ?? createInventoryChecker)({ workspaceRoot, signal: cancel.signal }),
         journal,

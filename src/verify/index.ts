@@ -11,12 +11,19 @@
 
 import { stat } from "node:fs/promises";
 
-import { DEFAULT_COMMAND_TIMEOUT_MS, MARKDOWN_RULE_LIMITS, MARKDOWN_RULE_TYPES, MAX_COMMAND_OUTPUT_BYTES, markdownRuleLabel } from "../contracts/index.js";
+import {
+  DEFAULT_COMMAND_TIMEOUT_MS,
+  MARKDOWN_RULE_LIMITS,
+  MARKDOWN_RULE_TYPES,
+  MAX_COMMAND_OUTPUT_BYTES,
+  markdownRuleLabel,
+} from "../contracts/index.js";
 import type {
   CommandVerifierConfig,
   FileRule,
   FileRulesVerifierConfig,
   MarkdownFileRule,
+  PrivacyGateway,
   RawVerifierResult,
   RunCommandPayload,
   VerifierConfig,
@@ -24,7 +31,7 @@ import type {
   VerifierRunner,
   Workspace,
 } from "../contracts/index.js";
-import { runDataChecksVerifier } from "./data-checks.js";
+import { runDataChecksVerifier, safeTextHead } from "./data-checks.js";
 import { checkMarkdownHeadings, checkMarkdownLinks } from "./markdown.js";
 import { createRawVerifierResult } from "./result.js";
 import { FILE_NOT_JUDGED_NOTE, fileRulesNotComparedLimit, unreadablePathSet } from "./unreadable.js";
@@ -71,6 +78,29 @@ export interface VerifierRunnerOptions {
    * Absent: DEFAULT_MIN_GROUP_SIZE (5); never below 5.
    */
   readonly minGroupSize?: number;
+  /**
+   * verify-cut-mask (T-6: a verifier does not cut raw text): the run's mask, so a text the runner
+   * shortens for its evidence or checks is masked first and cut after, never inside a privacy token.
+   * Null when the text cannot be masked; the text is then not shown. The CLI's and the app's assembly
+   * and the apply pass the run's gateway (`verifierMaskOf`), as they pass its unreadable paths.
+   * Absent: texts are cut as they are (no secrets registered).
+   */
+  readonly mask?: VerifierTextMask;
+}
+
+/** verify-cut-mask: a text as the run's gate masks it, or null when it cannot be masked. */
+export type VerifierTextMask = (text: string) => string | null;
+
+/** verify-cut-mask: the runner's mask made from a run's privacy gateway. */
+export function verifierMaskOf(privacy: PrivacyGateway): VerifierTextMask {
+  return (text) => {
+    try {
+      const masked = privacy.mask(text);
+      return masked.ok ? masked.text : null;
+    } catch {
+      return null;
+    }
+  };
 }
 
 function errorMessage(error: unknown): string {
@@ -170,31 +200,57 @@ interface RuleVerdict {
 
 const FILE_NOT_JUDGED: RuleVerdict = { state: "undecided", note: FILE_NOT_JUDGED_NOTE, notCompared: true };
 
-function describeText(text: string): string {
+/** A rule text's JSON literal is shown whole up to this many UTF-16 units, else its head and `..."`. */
+const DESCRIBED_TEXT_MAX = 80;
+const DESCRIBED_TEXT_HEAD = 77;
+/** verify-cut-mask: what stands for a rule text the run's mask could not mask. */
+const TEXT_NOT_MASKED = "(a text that could not be masked)";
+
+/**
+ * verify-cut-mask (T-6, privacy.md 5 "masked, then cut"): the literal is masked first and cut after,
+ * so a registered value the cut would split becomes a whole token or goes. Without secrets the mask
+ * leaves the literal as it is, and the cut is today's (77 units, except that it no longer splits a
+ * surrogate pair).
+ */
+function describeText(text: string, mask: VerifierTextMask | undefined): string {
   const literal = JSON.stringify(text);
-  return literal.length <= 80 ? literal : `${literal.slice(0, 77)}..."`;
+  const shown = mask === undefined ? literal : mask(literal);
+  if (shown === null) return TEXT_NOT_MASKED;
+  return shown.length <= DESCRIBED_TEXT_MAX ? shown : `${safeTextHead(shown, DESCRIBED_TEXT_HEAD)}..."`;
 }
 
-function describeRule(rule: FileRule): string {
+/** verify-cut-mask: a Markdown rule whose listed headings are masked, before its label cuts them. */
+function maskedMarkdownRule(rule: MarkdownFileRule, mask: VerifierTextMask | undefined): MarkdownFileRule {
+  if (mask === undefined || rule.type !== "markdown_headings") return rule;
+  return { ...rule, headings: rule.headings.map((heading) => ({ ...heading, text: mask(heading.text) ?? TEXT_NOT_MASKED })) };
+}
+
+function describeRule(rule: FileRule, mask: VerifierTextMask | undefined): string {
   switch (rule.type) {
     case "exists":
       return `"${rule.path}" exists`;
     case "absent":
       return `"${rule.path}" is absent`;
     case "contains":
-      return `"${rule.path}" contains the literal text ${describeText(rule.text)}`;
+      return `"${rule.path}" contains the literal text ${describeText(rule.text, mask)}`;
     case "not_contains":
-      return `"${rule.path}" does not contain the literal text ${describeText(rule.text)}`;
+      return `"${rule.path}" does not contain the literal text ${describeText(rule.text, mask)}`;
     case "markdown_headings":
     case "markdown_links":
       // U-116: the contract's label (the headings listed, as the evidence lists them).
-      return markdownRuleLabel(rule);
+      return markdownRuleLabel(maskedMarkdownRule(rule, mask));
   }
 }
 
 const isMarkdownRule = (rule: FileRule): rule is MarkdownFileRule => (MARKDOWN_RULE_TYPES as readonly string[]).includes(rule.type);
 
-async function checkRule(rule: FileRule, workspace: Workspace, signal: AbortSignal, unreadable: PathSet | null): Promise<RuleVerdict> {
+async function checkRule(
+  rule: FileRule,
+  workspace: Workspace,
+  signal: AbortSignal,
+  unreadable: PathSet | null,
+  mask?: VerifierTextMask,
+): Promise<RuleVerdict> {
   // U-276 (Codex V-28 H1): a rule on a file under the run's unreadable paths is not compared, whatever
   // it checks and whether the file is there: its verdict would tell the model about the file.
   if (unreadable !== null && typeof rule.path === "string") {
@@ -204,7 +260,7 @@ async function checkRule(rule: FileRule, workspace: Workspace, signal: AbortSign
   // U-116: the Markdown rules read their file themselves (up to MAX_MARKDOWN_RULE_FILE_BYTES); they
   // look at the signal between their long steps (R-89 M-1, L-2). U-276: and a link target's place.
   const isUnreadable = unreadable === null ? undefined : (relative: string): Promise<boolean> => unreadable.coversEffective(relative, workspace);
-  const markdown = { signal, ...(isUnreadable === undefined ? {} : { isUnreadable }) };
+  const markdown = { signal, ...(isUnreadable === undefined ? {} : { isUnreadable }), ...(mask === undefined ? {} : { mask }) };
   if (rule.type === "markdown_headings") return checkMarkdownHeadings(rule, workspace, markdown);
   if (rule.type === "markdown_links") return checkMarkdownLinks(rule, workspace, markdown);
   const resolved = await workspace.resolve(rule.path, "read");
@@ -250,6 +306,7 @@ async function runFileRulesVerifier(
   workspace: Workspace,
   signal: AbortSignal,
   unreadable: PathSet | null = null,
+  mask?: VerifierTextMask,
 ): Promise<RawVerifierResult> {
   const rules = Array.isArray(config.rules) ? config.rules : [];
   if (rules.length === 0) {
@@ -269,14 +326,14 @@ async function runFileRulesVerifier(
   let undecided = false;
   let notCompared = 0;
   for (const rule of rules) {
-    const label = describeRule(rule);
+    const label = describeRule(rule, mask);
     checked.push(label);
     let verdict: RuleVerdict;
     if (signal.aborted) {
       verdict = { state: "undecided", note: "cancelled before this rule was checked" };
     } else {
       try {
-        verdict = await checkRule(rule, workspace, signal, unreadable);
+        verdict = await checkRule(rule, workspace, signal, unreadable, mask);
       } catch (error) {
         verdict = { state: "undecided", note: `check failed: ${errorMessage(error)}` };
       }
@@ -304,7 +361,7 @@ async function runFileRulesVerifier(
 }
 
 export function createVerifierRunner(options: VerifierRunnerOptions): VerifierRunner {
-  const { workspace, commandRunner, unreadablePaths, minGroupSize } = options;
+  const { workspace, commandRunner, unreadablePaths, minGroupSize, mask } = options;
   // U-276: file_rules judges the run's unreadable paths as data_checks does.
   const unreadable = unreadablePathSet(unreadablePaths);
   return {
@@ -314,12 +371,13 @@ export function createVerifierRunner(options: VerifierRunnerOptions): VerifierRu
           return await runCommandVerifier(config, workspace, commandRunner, signal);
         }
         if (config.kind === "file_rules") {
-          return await runFileRulesVerifier(config, workspace, signal, unreadable);
+          return await runFileRulesVerifier(config, workspace, signal, unreadable, mask);
         }
         if (config.kind === "data_checks") {
           return await runDataChecksVerifier(config, workspace, signal, {
             ...(unreadablePaths === undefined ? {} : { unreadablePaths }),
             ...(minGroupSize === undefined ? {} : { minGroupSize }),
+            ...(mask === undefined ? {} : { mask }),
           });
         }
       } catch (error) {

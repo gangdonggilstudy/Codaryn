@@ -2,7 +2,7 @@
 
 사용성·UX 설계와 단계 4·5(범용 작업, 어댑터, GUI·IDE) 설계 문서를 모은다. 구조와 보안 설계는 상위 문서([architecture.md](../architecture.md), [decisions.md](../decisions.md), [cli-contract.md](../cli-contract.md))가 기준이다. 이 폴더의 문서는 그 결정을 바꾸지 않는다. 바꿔야 하는 것은 각 문서의 "결정 필요" 절에 권고와 함께 적고 PM이 정한다. PM의 결정은 작업 지시서([사용성 개선 지시](../work-orders/phase-4-usability.md), [단계 4·5 설계 지시](../work-orders/phase-4-5-design.md))의 결정 절에 있다.
 
-상태 칸은 main `3e36b1b`(두 번째 묶음 병합 `c20c51d` 뒤)에서 코드와 대조해 적었다. 두 번째 묶음과 관계없는 칸은 main `207d36e` 때 대조한 그대로다. 표기는 **구현됨**, **일부 구현**, **설계만**, **추진하지 않음**, 그리고 문서 자체의 **갱신 대기**다.
+상태 칸은 main `3e36b1b`(두 번째 묶음 병합 `c20c51d` 뒤)에서 코드와 대조해 적었다. 두 번째 묶음과 관계없는 칸은 main `207d36e` 때 대조한 그대로다. 표기는 **구현됨**, **일부 구현**, **설계만**, **추진하지 않음**, 그리고 문서 자체의 **갱신 대기**다. `ux-midpoint-review.md`부터 `readiness-check.md`까지 다섯 행은 2026-12-23 main `d5994bdd`에서 각 문서의 머리와 결정 등록부·PM 상태에 대조해 더했다.
 
 | 문서 | 내용 | 상태 |
 | --- | --- | --- |
@@ -16,13 +16,18 @@
 | [gu9-packaging-proposal.md](gu9-packaging-proposal.md) | GUI 꾸러미(GU-9) 승인 제안서: `@electron/packager`·`@electron/fuses`의 정확한 판·무결성·주소·라이선스, Node 26.13.1 배포물, Electron zip 경로, 명령 순서, 산출물, 검증, 사용자 결정 D-1~D-10 | **제안, 승인 전.** 아무것도 설치·내려받기·꾸러미로 만들지 않았다(2026-11-23 채택, DR-67) |
 | [second-provider.md](second-provider.md) | 두 번째 API 제공자 설계(OpenAI의 Codex 계열, DR-22): 제공자 중립 계약(제공자 표, 키 환경 변수와 비밀 등록, 키 모양 검사, API 주소, 모델 설정과 목록, 오류와 HTTP 상태, 사용량, 도구 정의 형식, 대화 형식), 공용 HTTP 모듈, 설정에서 제공자 고르기, Anthropic 동작 불변 확인, 보안 점검, 구현 분할, 시험, 결정 SP-D1~SP-D13 | **구현됨, 실제 API 미검증.** 계약(SP-1), 공용 HTTP(SP-3), CLI의 키 등록·가림(SP-2)과 설정(SP-4)과 연결(SP-6), Responses API 어댑터(SP-5), Anthropic 고정 시험(SP-0)이 main에 있다(`c20c51d`). 결정은 DR-31~DR-35. 실제 OpenAI API로는 점검하지 않았다(가짜 서버만). OpenAI 실행도 `runs`·`report`·`changes`·`revert`로 다룬다(main `e75726e`에서 store가 제공자 이름을 계약 상수로 읽게 고침, [사용 안내](../usage.md) 4절). doctor가 키를 보낼 주소와 출처를, `models`가 모델의 출처 변수(`CODARYN_OPENAI_MODEL`)를 보인다(DR-36 (a)(b), main `5701ebe`). 남은 것: `init`의 제공자 질문(SP-D13 보류, DR-36 (d)), 키 거부의 남은 빈틈과 오탐(DR-43 (c)) |
 | [second-provider-facts.md](second-provider-facts.md) | 두 번째 제공자(OpenAI, DR-22)의 사실 확인: 두 번째 제공자 설계의 확인 필요 C-1~C-15에 대한 답(Responses API, 인증, 키 환경 변수, 주소, 오류와 429 구분 등), 설계의 가정과 다른 점, 출처. 항목마다 [확인]·[미확인] 표기 | PM이 OpenAI 공식 문서로 확인(2026-11-12, `1396caa`). 실제 API는 호출하지 않았다. DR-31의 사실 기준. [두 번째 제공자 설계](second-provider.md)의 확인 필요 항목에 답한다 |
+| [ux-midpoint-review.md](ux-midpoint-review.md) | 사용성 중간 점검(2026-11-12, U-12): 개발자가 아닌 일반 사용자의 눈으로 CLI를 약 125번 실행하고(한국어·영어) 찾은 문제 UXM-n | 검토 기록(main `a7f3a2f` 기준, 실행은 `e0e1180` 빌드). DR-46으로 채택했다 |
+| [ax-midpoint-review.md](ax-midpoint-review.md) | AX(에이전트 경험) 중간 점검(U-12): 사람이 에이전트에게 일을 맡기는 경험과 다른 프로그램·에이전트가 Codaryn을 부품으로 쓰는 경험에서 찾은 문제 AXM-n | 검토 기록(`a7f3a2f` 기준, 실행은 `e0e1180` 빌드). DR-46으로 채택했다 |
+| [text-editing-ux.md](text-editing-ux.md) | 텍스트 편집 기능의 UX 검토(DR-71, U-171): (가) 에이전트의 부분 편집 도구, (나) GUI에서 사람이 작업 공간의 텍스트 파일을 열어 고치는 화면, 기능 가능성 검토에 넘길 물음 | UX 검토 기록(main `f53af2b` 기준). PM 결정은 DR-72. (나)는 **구현됨**: 읽기 전용 보기(U-174)와 편집·저장(U-184), 병합 `111e25d`([독립 GUI](standalone-gui.md) 3.14) |
+| [first-run-contract-review.md](first-run-contract-review.md) | 첫 사용 준비·실행 경계 설계와 적용 검토(2026-11-28, 정적 검토): 빠른 시작의 준비 단계, 실행 전에 보이는 보장 범위, 명시 JSON·미리보기 예시의 채택 권고 | 검토 기록(main `ea70c122` 기준, `55a507a1`로 보존). 1차 적용은 README와 사용 안내의 준비·결과 읽기다([PM 상태](../pm-status.md)) |
+| [readiness-check.md](readiness-check.md) | CLI 실행체 이전 준비 점검 설계: 소스의 `node scripts/check-readiness.mjs --purpose build`·`run`으로 런타임·의존성·실행체를 읽기 전용으로 따로 확인한다. 결정 RC-D1~RC-D6 | **일부 구현.** 7절 결정(CP-98)의 소스 v1이 main에 있다(병합 `613c9c2d`). `doctor` 연결과 npm·GUI·동봉판 진입점은 후속 승인 범위다 |
 
 ## 표기 규칙
 
 - 근거: [실행]은 직접 실행한 결과, [코드]는 코드를 읽어 확인한 것, [추정]은 확인하지 않은 것이다.
 - 상태: [구현]은 main에 있는 것, [설계]는 결정만 된 것(코드 없음), [제안]은 이 폴더의 안이다. 단계 4·5 설계 문서는 각자 머리에 표기를 정의한다([선택], [권고], [가정] 등).
 - 출처: 사용자 확정 요구, PM 설계 선택, 미정을 구분해 적는다.
-- 결정 번호는 문서 접두를 붙인다: 사용성 검토 D-n, UX 설계 UX-Dn, 어댑터 계약 AC-Dn, VS Code 확장 VX-Dn, 범용 작업 GT-Dn, 독립 GUI GUI-Dn, 교차 검토 뒤 PM 결정 DR-n. 범용 작업의 엔진 변경 E1~E5는 다른 문서에서 GT-E1~GT-E5로 인용한다(decisions.md D-4).
+- 결정 번호는 문서 접두를 붙인다: 사용성 검토 D-n, UX 설계 UX-Dn, 어댑터 계약 AC-Dn, VS Code 확장 VX-Dn, 범용 작업 GT-Dn, 독립 GUI GUI-Dn, 실행체 준비 점검 RC-Dn, 교차 검토 뒤 PM 결정 DR-n. 범용 작업의 엔진 변경 E1~E5는 다른 문서에서 GT-E1~GT-E5로 인용한다(decisions.md D-4).
 - 출력 예시는 문구 초안이다. 실제 문구는 구현 때 고정 문구 카탈로그로 정한다.
 
 ## 문서 사이의 어긋남과 그 결정

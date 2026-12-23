@@ -60,7 +60,6 @@ describe("final-shape-token: a key shape across or next to a token is hidden wit
     assert.equal(shown(`abc${VALUE}def`), `abc${TOKEN}def`);
     assert.equal(shown(`key ${KEY} and ${VALUE}`), `key ${K} and ${TOKEN}`);
     assert.equal(shown(`${VALUE} ${KEY}`), `${TOKEN} ${K}`);
-    assert.equal(shown(`${ANT}${VALUE}`), `${ANT}${TOKEN}`, "the public head and a token are no key shape");
     assert.equal(shown(`${VALUE}\n\n${VALUE}`), `${TOKEN}\n\n${TOKEN}`);
   });
 

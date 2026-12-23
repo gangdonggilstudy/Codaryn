@@ -162,6 +162,16 @@ const TOKENS = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
  * character, so a `\bsk-` shape right after a token still starts there.
  */
 const TOKEN_CELL = "-";
+/**
+ * shape-token-lows Low-2: how many key characters one token counts as there, the shortest value an
+ * env file registers (the app's MIN_ENV_SECRET_LENGTH, pinned equal by a test). With one, an OpenAI
+ * shape that is a shape only by its length (`sk-proj-` and 20, `sk-` and 32) became too short when
+ * a value sat inside it, and its head and pieces stayed. A value of 8 or more characters is not
+ * counted longer than it is, so nothing is hidden that the text itself would not have been. Values
+ * named by `secretEnv` and the run's own key have no least length: a shorter one is counted as 8,
+ * and a shape it sits in may then be hidden although the text was a little short of one.
+ */
+export const TOKEN_SHAPE_CELLS = 8;
 
 /**
  * Key shapes (API_KEY_MASK_PATTERN_SOURCES) as HIDDEN_KEY_MARKER, found also across LF and TAB:
@@ -172,20 +182,24 @@ const TOKEN_CELL = "-";
  * hidden, never less).
  *
  * final-shape-token: the text is masked before this step, so a registered value inside a key shape
- * is a token here. Each well-formed token counts as one key character (TOKEN_CELL): a shape that
- * runs across tokens, ends at one or starts right after one (with only LF or TAB between) is hidden
- * with them as one HIDDEN_KEY_MARKER, never as `[key][token]` and the key's tail. A token is never
- * the hyphen of a shape's `sk-` (the word `sk` before a token starts nothing). A token away from key
- * shapes, and a text without tokens, give what they gave before.
+ * is a token here. Each well-formed token counts as TOKEN_SHAPE_CELLS key characters (TOKEN_CELL):
+ * a shape that runs across tokens, ends at one or starts right after one (with only LF or TAB
+ * between) is hidden with them as one HIDDEN_KEY_MARKER, never as `[key][token]` and the key's
+ * tail. A token is never the hyphen of a shape's `sk-` (the word `sk` before a token starts
+ * nothing). A token away from key shapes, and a text without tokens, give what they gave before.
  */
 function hideKeyShapes(text: string): string {
-  // For each unit of the view: where its character (or token) starts and ends in `text`.
+  // For each unit of the view: where its character (or token) starts and ends in `text`. The view is
+  // gathered as pieces (one code point, or a token's cells) and joined once (shape-view-array: a
+  // string grown and read back at every token took square time).
   const starts: number[] = [];
   const ends: number[] = [];
   const tokenAt = new Set<number>();
-  let view = "";
+  const pieces: string[] = [];
+  let length = 0;
   const add = (shown: string, start: number, end: number): void => {
-    view += shown;
+    pieces.push(shown);
+    length += shown.length;
     for (let unit = 0; unit < shown.length; unit += 1) {
       starts.push(start);
       ends.push(end);
@@ -201,20 +215,19 @@ function hideKeyShapes(text: string): string {
   let done = 0;
   for (const token of text.matchAll(TOKENS)) {
     addText(done, token.index);
-    tokenAt.add(view.length);
+    // Every shape starts with `sk-`. The word `sk` right before a token must not start one with the
+    // token as its hyphen: its `k` is `K` in the view, still a key character for a shape before it
+    // (shape-token-lows Low-1: one pass, where looking again from each place took square time).
+    const last = pieces.length - 1;
+    if (pieces[last] === "k" && pieces[last - 1] === "s") pieces[last] = "K";
+    for (let cell = 0; cell < TOKEN_SHAPE_CELLS; cell += 1) tokenAt.add(length + cell);
     done = token.index + token[0].length;
-    add(TOKEN_CELL, token.index, done);
+    add(TOKEN_CELL.repeat(TOKEN_SHAPE_CELLS), token.index, done);
   }
   addText(done, text.length);
+  const view = pieces.join("");
   const spans: [number, number][] = [];
-  const shapes = new RegExp(KEY_MASK_SHAPES, "g");
-  for (let match = shapes.exec(view); match !== null; match = shapes.exec(view)) {
-    // Every shape starts with `sk-`. A token standing for that hyphen (the word `sk` right before
-    // a token) makes no shape: look again from the next unit, so a real key further on is found.
-    if (tokenAt.has(match.index + 2)) {
-      shapes.lastIndex = match.index + 1;
-      continue;
-    }
+  for (const match of view.matchAll(new RegExp(KEY_MASK_SHAPES, "g"))) {
     // A token just before the shape is taken in here.
     let first = match.index;
     while (tokenAt.has(first - 1)) first -= 1;

@@ -1225,7 +1225,7 @@ N-B·N-C 보고의 계약 보완이다. 이 계약 커밋 시점에는 계약만
   - 정의의 검증기가 먼저이고, 그다음 id가 정의의 것과 겹치지 않는 주어진 검증기다. 주어진 목록이 비어도 정의의 검사는 남는다.
   - 정의의 id를 쓰면서 검사가 다른 주어진 검증기는 빠지고 알린다(`verifiers_dropped`). 같은 검사(키 순서만 다른 것 포함)는 세지 않는다.
   - 정의가 없는 task 파일은 자기 검증기를 그대로 쓴다.
-- 합치기에서 빠진 것(`workflowPolicyNarrowings`, `workflowVerifierNarrowings`: 종류와 수만)은 실행할 task의 `policyNarrowings`에 싣는다. 엔진이 `run_started`에 기록한다.
+- 합치기에서 빠진 것(`workflowPolicyNarrowings`, `workflowVerifierNarrowings`: 종류와 수만)은 실행할 task의 `policyNarrowings`에 싣는다. 엔진이 `run_started`에 기록하고, 적용 실행이면 `apply_started`에 같은 꼴의 선택 필드로 기록한다(R-36 L-2, 빠진 것이 없으면 생략).
 - doctor의 `commands` 점검은 합친 정책을 보고, 빠진 것을 notes(`doctor.workflow_policy.*`)로 적는다.
 
 ### 18.2 task 형식 (DR-17)
@@ -1280,7 +1280,7 @@ codaryn apply <task 형식> --run <runId> --digest <앞 12자 이상의 16진수
     - 이때만 계획 보기의 인벤토리 상한 줄을 위해 작업 공간 목록을 한 번 만든다. 그 목록은 적용의 취소 신호를 받고, 취소되면 아무것도 옮기지 않고 `plan_not_approved`로 끝난다. `--digest`나 앱 계층의 적용은 엔진의 목록(동작 앞뒤 두 번)만 만든다(검토 R-18 L1).
   - 어느 쪽도 아니면 `plan_not_approved`(종료 2)다.
 - 적용
-  - 잠금을 잡고 적용 실행을 새로 만든다. 첫 기록은 `apply_started`다.
+  - 잠금을 잡고 적용 실행을 새로 만든다. 첫 기록은 `apply_started`다. 적용할 task의 정의가 주어진 정책·검증기에서 뺀 것이 있으면 `run_started`와 같은 선택 `policyNarrowings`(종류와 수만)를 싣고, 없으면 그 필드를 두지 않는다(R-36 L-2, 18.1). 사람용 적용 시작 줄은 그때 끝에 기존 글 `progress.workflow_policy.*`를 ` · `로 붙인다.
   - 지금 task의 정책·검증기·가릴 값으로 적용한다(DR-5).
   - 폐기한 파일은 `.codaryn/discarded/<적용 runId>/`에 동작 번호 이름으로 남는다(DR-9).
   - stdout에는 `ApplyResult` 한 줄이 나오고, 같은 내용이 적용 실행의 `result.json`이 된다.

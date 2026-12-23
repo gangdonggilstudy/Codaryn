@@ -57,6 +57,7 @@ import type {
 } from "../contracts/index.js";
 import { prepareEvidence } from "./feedback.js";
 import { preflightPlan } from "./preflight.js";
+import { recordableNarrowings } from "./pure.js";
 import { RunState } from "./state.js";
 
 const PLAN_STALE_NOTICE = "the plan cannot be applied to the workspace as it is now; nothing was moved";
@@ -348,6 +349,9 @@ export const applyPlan: ApplyPlan = async (deps) => {
   };
 
   const run = async (): Promise<End> => {
+    // R-36 L-2 (DR-41, DR-43 (a)): what the task type's rules left out, as run_started records it
+    // (kinds and counts only); the record is as before when nothing was left out.
+    const policyNarrowings = recordableNarrowings(deps.policyNarrowings);
     await journal.append({
       type: "apply_started",
       schemaVersion: 1,
@@ -358,6 +362,7 @@ export const applyPlan: ApplyPlan = async (deps) => {
       actions: plan.actions.length,
       maxDurationMs,
       unsafeMoveConsent: consented ? consent.channel : null,
+      ...(policyNarrowings.length === 0 ? {} : { policyNarrowings }),
     });
     state.transition("running");
     // U-1 (R-33 R33-L3): the caller refused a marked plan run; a mark written since then is found

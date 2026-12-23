@@ -282,6 +282,10 @@ export const createHumanOutput: CreateHumanOutput = (catalog: MessageCatalog): H
           if (isOneOf(consent, APPROVAL_CHANNELS)) {
             line += ` · ${catalog.format("progress.unsafe_move_consent", { approval: catalog.format(`approval.${consent}`) })}`;
           }
+          // R-36 L-2 (DR-41, DR-43 (b)): what the task type's rules left out, with the same texts
+          // as a run's start line; nothing more when the record has none.
+          const narrowings = narrowingTexts(event.policyNarrowings);
+          if (narrowings.length > 0) line = [line, ...narrowings].join(" · ");
           break;
         }
         case "plan_checked": {

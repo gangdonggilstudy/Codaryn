@@ -148,12 +148,19 @@ test("V-10 name search: search_files by name through a swapped folder gives no o
   fs.mkdirSync(path.join(root, "names", "sub"), { recursive: true });
   fs.writeFileSync(path.join(root, "names", "sub", "inside-name.txt"), "x");
   const sub = path.join(root, "names", "sub");
+  // The swap's result, kept and asserted after the search: a hook that throws or gives up would otherwise go unseen.
+  let linked: boolean | null = null;
+  let linkError: unknown = null;
   const layer: FileLayer = {
     ...nodeFileLayer,
     readdir: async (target) => {
       if (target === sub) {
         fs.renameSync(sub, `${sub}-real`);
-        junction(outside, sub);
+        try {
+          linked = junction(outside, sub);
+        } catch (error) {
+          linkError = error;
+        }
       }
       return nodeFileLayer.readdir(target);
     },
@@ -161,6 +168,8 @@ test("V-10 name search: search_files by name through a swapped folder gives no o
   const workspace = await createWorkspaceWithFileLayer({ root }, layer);
   const tools = createToolRunner({ workspace, privacy: createFakePrivacy() });
   const found = await tools.execute({ id: "c1", name: "search_files", args: { path: "names", nameContains: "name" } }, never);
+  if (linkError !== null) throw linkError;
+  assert.equal(linked, true, "the folder was swapped for a junction while it was read");
   assert.equal(JSON.stringify(found).includes("outside-name"), false, JSON.stringify(found));
 });
 
@@ -192,7 +201,10 @@ test("V-10 inspect_files resolved-to-use: a subfolder swapped while it is read g
   const workspace = await createWorkspace({ root });
   const sub = path.join(root, "insp2", "sub");
   // The plan file operations' lstat runs per entry after the folders were read: the swap goes in there,
-  // and back after (an aba between the walk and the end check), on every try.
+  // and back after (an aba between the walk and the end check), on every try. Each swap's result is kept
+  // and asserted after the call: a hook that throws or gives up would otherwise go unseen.
+  let swaps = 0;
+  let swapError: unknown = null;
   const tools = createToolRunner({
     workspace,
     privacy: createFakePrivacy(),
@@ -200,11 +212,18 @@ test("V-10 inspect_files resolved-to-use: a subfolder swapped while it is read g
       lstat: async (target) => {
         if (target === sub) {
           fs.renameSync(sub, `${sub}-real`);
-          junction(outside, sub);
+          let made = false;
+          try {
+            made = junction(outside, sub);
+          } catch (error) {
+            swapError ??= error;
+          }
+          if (made) swaps += 1;
+          else swapError ??= new Error("the hook could not swap the folder for a junction");
           try {
             return await fs.promises.lstat(target, { bigint: true });
           } finally {
-            fs.rmSync(sub);
+            if (made) fs.rmSync(sub);
             fs.renameSync(`${sub}-real`, sub);
           }
         }
@@ -214,6 +233,8 @@ test("V-10 inspect_files resolved-to-use: a subfolder swapped while it is read g
   });
   assert.ok(tools.executeWorkflowTool !== undefined);
   const outcome = await tools.executeWorkflowTool(inspectCall("insp2"), never);
+  if (swapError !== null) throw swapError;
+  assert.ok(swaps > 0, "the folder was swapped for a junction while it was read");
   assert.equal(outcome.ok === false && outcome.code, "io_error", JSON.stringify(outcome));
   assert.equal(JSON.stringify(outcome).includes("outside-name"), false);
   // Untouched, inspect_files lists as before.

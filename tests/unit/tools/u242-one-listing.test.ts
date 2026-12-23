@@ -336,6 +336,7 @@ describe("U-242: the same errors", () => {
       const ws = await createWorkspace({ root: swapRoot });
       const snapshot = await compilePathSet(["private"], { match: "prefix", onUnusable: "covers" }).snapshot(ws);
       let swapped = false;
+      let swapError: unknown = null;
       const swap = (relative: string): void => {
         if (swapped || relative !== "vis/sub") return;
         swapped = true;
@@ -343,8 +344,12 @@ describe("U-242: the same errors", () => {
         try {
           fs.symlinkSync(path.join(swapRoot, "elsewhere"), path.join(swapRoot, "vis", "sub"), "junction");
         } catch (error) {
-          // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
-          if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+          // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test,
+          // thrown after the listing: thrown here, inside the listing's callback, it would become its io_error.
+          if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+            swapError = error;
+            return;
+          }
           fs.mkdirSync(path.join(swapRoot, "vis", "sub"));
         }
       };
@@ -356,6 +361,7 @@ describe("U-242: the same errors", () => {
         const leaveOut = leaveOutUnreadable(ws, snapshot);
         outcomes.push(text(await ws.list(dir, { leaveOut: (entry) => (swap(entry.relative), leaveOut(entry)) })));
       }
+      if (swapError !== null) throw swapError;
       if (!junctions) t.diagnostic("no junctions here: the folder is replaced by a new folder instead");
     }
     assert.equal(outcomes[0], outcomes[1]);

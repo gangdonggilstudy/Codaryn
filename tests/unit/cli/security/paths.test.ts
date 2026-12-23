@@ -171,8 +171,11 @@ describe("T-14 an alternate data stream of the workspace root is inside (policy 
       assert.equal(await locateInWorkspace(`${root}:cfg`, root), "inside");
       try {
         fs.writeFileSync(`${root}:cfg`, "{}");
-      } catch {
-        // Some volumes refuse streams on directories; the missing-stream case above still ran.
+      } catch (error) {
+        // A volume without streams refuses the colon name as an invalid name (ENOENT although the folder is
+        // there) or says ENOTSUP; the missing-stream case above still ran. Any other error fails the test.
+        const code = (error as NodeJS.ErrnoException).code ?? "";
+        if (!(code === "ENOTSUP" || (code === "ENOENT" && fs.existsSync(root)))) throw error;
       }
       assert.equal(await locateInWorkspace(`${root}:cfg`, root), "inside");
       assert.equal(await locateInWorkspace(`${root}:cfg:$DATA`, root), "inside");

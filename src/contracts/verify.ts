@@ -4,6 +4,7 @@
  */
 
 import type { AppliedPlanAction } from "./plan.js";
+import { PRIVACY_TOKEN_PATTERN_SOURCE } from "./text.js";
 import type { MaskedText, RawText } from "./text.js";
 
 /** Runs a user-configured command without a shell. It is task configuration, not a model request. */
@@ -219,9 +220,25 @@ export interface MarkdownEvidenceItem {
   readonly detail?: string;
 }
 
+const PRIVACY_TOKEN = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
+
+/**
+ * An item's text cut at MAX_MARKDOWN_EVIDENCE_ITEM_CHARS code points (79 and "…"). verify-cut-mask
+ * (T-6): the verifier gives the items masked with the run's mask, so a cut never falls inside a privacy
+ * token; it moves before the token instead. A text without a token is cut as before.
+ */
 function cutEvidenceText(text: string): string {
   const points = Array.from(text);
-  return points.length <= MAX_MARKDOWN_EVIDENCE_ITEM_CHARS ? text : `${points.slice(0, MAX_MARKDOWN_EVIDENCE_ITEM_CHARS - 1).join("")}…`;
+  if (points.length <= MAX_MARKDOWN_EVIDENCE_ITEM_CHARS) return text;
+  let end = points.slice(0, MAX_MARKDOWN_EVIDENCE_ITEM_CHARS - 1).join("").length;
+  for (const match of text.matchAll(PRIVACY_TOKEN)) {
+    if (match.index >= end) break;
+    if (match.index + match[0].length > end) {
+      end = match.index;
+      break;
+    }
+  }
+  return `${text.slice(0, end)}…`;
 }
 
 /**

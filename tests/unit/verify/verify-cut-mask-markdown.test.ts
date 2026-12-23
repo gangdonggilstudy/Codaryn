@@ -61,7 +61,7 @@ describe("verify-cut-mask: Markdown rule items are masked before they are cut", 
       const shown = JSON.stringify([result.checked, result.evidence]);
       assert.equal(result.outcome, "fail");
       assert.equal(shown.includes(SHORT.slice(0, 8)), false, shown);
-      assert.equal(BROKEN_TOKEN.test(shown), false, shown);
+      for (const text of [...result.checked, result.evidence]) assert.equal(BROKEN_TOKEN.test(text), false, text);
       assert.ok((result.checked[0] ?? "").includes(`"${"h".repeat(70)}…"`), String(result.checked[0]));
     });
   });

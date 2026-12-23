@@ -54,6 +54,7 @@ import {
   markdownEvidenceList,
 } from "../contracts/index.js";
 import type { MarkdownEvidenceItem, MarkdownHeading, MarkdownHeadingsRule, MarkdownLinksRule, Workspace } from "../contracts/index.js";
+import type { VerifierTextMask } from "./index.js";
 import { FILE_NOT_JUDGED_NOTE } from "./unreadable.js";
 import { readMarkdown } from "./markdown-reader.js";
 import type { DocumentHeading } from "./markdown-reader.js";
@@ -203,7 +204,20 @@ export interface MarkdownCheckOptions {
    * links rule with a target there is not compared, whether the target is there or not.
    */
   readonly isUnreadable?: (relative: string) => Promise<boolean>;
+  /**
+   * verify-cut-mask (T-6): the run's mask. The listed items (the rule's headings, the document's link
+   * targets) are masked with it before markdownEvidenceList cuts them, so a registered value at the cut
+   * becomes a whole token or goes. Absent: the items are cut as they are.
+   */
+  readonly mask?: VerifierTextMask;
 }
+
+/** verify-cut-mask: what stands for an item the run's mask could not mask. */
+const ITEM_NOT_MASKED = "(a text that could not be masked)";
+
+/** verify-cut-mask: the items masked with the run's mask, before they are cut. */
+const maskedItems = (items: readonly MarkdownEvidenceItem[], mask: VerifierTextMask | undefined): MarkdownEvidenceItem[] =>
+  mask === undefined ? [...items] : items.map((item) => ({ ...item, text: mask(item.text) ?? ITEM_NOT_MASKED }));
 
 /** `markdown_headings`: the listed headings are in the document (in the listed order with "in_order"). */
 export async function checkMarkdownHeadings(rule: MarkdownHeadingsRule, workspace: Workspace, options: MarkdownCheckOptions = {}): Promise<MarkdownVerdict> {
@@ -222,7 +236,7 @@ export async function checkMarkdownHeadings(rule: MarkdownHeadingsRule, workspac
       while (from < headings.length && !matches(want, headings[from] as DocumentHeading)) from += 1;
       if (from >= headings.length) {
         // The listed headings left, from the first that could not be matched after the one before.
-        return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.headingsOutOfOrder}: ${markdownEvidenceList(listed.slice(index).map(headingItem))}` };
+        return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.headingsOutOfOrder}: ${markdownEvidenceList(maskedItems(listed.slice(index).map(headingItem), options.mask))}` };
       }
       from += 1;
     }
@@ -238,7 +252,7 @@ export async function checkMarkdownHeadings(rule: MarkdownHeadingsRule, workspac
     const levels = levelsOf.get(want.text);
     return levels === undefined || (want.level !== undefined && !levels.has(want.level));
   });
-  if (missing.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.missingHeadings}: ${markdownEvidenceList(missing.map(headingItem))}` };
+  if (missing.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.missingHeadings}: ${markdownEvidenceList(maskedItems(missing.map(headingItem), options.mask))}` };
   return { state: "held", note: MARKDOWN_EVIDENCE_LEADS.held };
 }
 
@@ -290,7 +304,7 @@ export async function checkMarkdownLinks(rule: MarkdownLinksRule, workspace: Wor
     if (look.kind === "missing" || look.kind === "outside") broken.push({ text: link.target, detail: `line ${link.line}, ${look.kind}` });
     else if (look.kind === "unsure") unsure.push({ text: link.target, detail: `line ${link.line}, ${look.code}` });
   }
-  if (broken.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.brokenLinks}: ${markdownEvidenceList(broken)}` };
-  if (unsure.length > 0) return { state: "undecided", note: `${MARKDOWN_EVIDENCE_LEADS.targetsUnchecked}: ${markdownEvidenceList(unsure)}` };
+  if (broken.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.brokenLinks}: ${markdownEvidenceList(maskedItems(broken, options.mask))}` };
+  if (unsure.length > 0) return { state: "undecided", note: `${MARKDOWN_EVIDENCE_LEADS.targetsUnchecked}: ${markdownEvidenceList(maskedItems(unsure, options.mask))}` };
   return { state: "held", note: MARKDOWN_EVIDENCE_LEADS.held };
 }

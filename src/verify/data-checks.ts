@@ -55,7 +55,15 @@
 
 import fs from "node:fs/promises";
 
-import { AGGREGATE_OPS, DEFAULT_DATA_TOLERANCE, MAX_DATA_CHECK_GROUPS, MAX_DATA_TABLE_BYTES, TABLE_FORMATS, effectiveMinGroupSize } from "../contracts/index.js";
+import {
+  AGGREGATE_OPS,
+  DEFAULT_DATA_TOLERANCE,
+  MAX_DATA_CHECK_GROUPS,
+  MAX_DATA_TABLE_BYTES,
+  PRIVACY_TOKEN_PATTERN_SOURCE,
+  TABLE_FORMATS,
+  effectiveMinGroupSize,
+} from "../contracts/index.js";
 import type {
   AggregateOp,
   DataChecksVerifierConfig,
@@ -68,6 +76,7 @@ import type {
 import type { PathSet } from "../policy/path-set.js";
 import { RunningAggregate, findColumn, parseNumber, scanTable, withinTolerance } from "../tabular/index.js";
 import type { AggregateOutcome, TableCells, TableProblem, TableScanOutcome, TableSink, Tolerance } from "../tabular/index.js";
+import type { VerifierTextMask } from "./index.js";
 import { createRawVerifierResult } from "./result.js";
 import { unreadablePathSet } from "./unreadable.js";
 
@@ -75,8 +84,30 @@ import { unreadablePathSet } from "./unreadable.js";
 export const MAX_LISTED_PROBLEMS = 20;
 /** U-202: bytes read at a time. */
 export const DATA_TABLE_CHUNK_BYTES = 64 * 1024;
-/** Longest column name shown in evidence, in characters. */
+/** Longest column name shown in evidence, in UTF-16 units of its JSON literal (76 and `..."` past it). */
 const MAX_SHOWN_NAME = 80;
+/** verify-cut-mask: what stands for a name the run's mask could not mask. */
+const NAME_NOT_MASKED = "(a name that could not be masked)";
+const PRIVACY_TOKEN = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
+
+/**
+ * verify-cut-mask (T-6): the first `limit` UTF-16 units of a masked `text`, moved back so that no
+ * privacy token and no surrogate pair is cut. Also the rule text's cut in ./index.ts.
+ */
+export function safeTextHead(text: string, limit: number): string {
+  let end = Math.min(limit, text.length);
+  for (const match of text.matchAll(PRIVACY_TOKEN)) {
+    const start = match.index;
+    if (start >= end) break;
+    if (start + match[0].length > end) {
+      end = start;
+      break;
+    }
+  }
+  const last = end > 0 ? text.charCodeAt(end - 1) : 0;
+  if (end < text.length && last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return text.slice(0, end);
+}
 
 export const DATA_CHECKS_LIMITS: readonly string[] = [
   "only the listed table shapes and aggregates are checked; the method, the interpretation and any number written in prose are not",
@@ -114,13 +145,20 @@ const notCompared = (rest = ""): Verdict => ({ state: "undecided", note: `${NOT_
 export const NOT_JUDGED_NOTE = "not compared: a verdict on a table under unreadable paths would tell the model about it";
 const notJudged = (): Verdict => ({ state: "undecided", note: NOT_JUDGED_NOTE, notCompared: true });
 
-function shownName(name: string): string {
+/**
+ * A column name as its JSON literal, cut past MAX_SHOWN_NAME. verify-cut-mask (T-6): with the run's
+ * mask the literal is masked first and cut after (safeTextHead), so a registered value at the cut
+ * becomes a whole token or goes. Without secrets the mask leaves it as it is.
+ */
+function shownName(name: string, mask?: VerifierTextMask): string {
   const literal = JSON.stringify(name);
-  return literal.length <= MAX_SHOWN_NAME ? literal : `${literal.slice(0, MAX_SHOWN_NAME - 4)}..."`;
+  const shown = mask === undefined ? literal : mask(literal);
+  if (shown === null) return NAME_NOT_MASKED;
+  return shown.length <= MAX_SHOWN_NAME ? shown : `${safeTextHead(shown, MAX_SHOWN_NAME - 4)}..."`;
 }
 
-function shownNames(names: readonly string[]): string {
-  const listed = names.slice(0, MAX_LISTED_PROBLEMS).map(shownName).join(", ");
+function shownNames(names: readonly string[], mask?: VerifierTextMask): string {
+  const listed = names.slice(0, MAX_LISTED_PROBLEMS).map((name) => shownName(name, mask)).join(", ");
   return names.length > MAX_LISTED_PROBLEMS ? `[${listed}, … ${names.length - MAX_LISTED_PROBLEMS} more]` : `[${listed}]`;
 }
 
@@ -151,6 +189,8 @@ interface Reading {
   readonly minGroupSize: number;
   /** IR-C2: the run's signal, looked at before each chunk and each table and before comparing. */
   readonly signal: AbortSignal;
+  /** verify-cut-mask: the run's mask for the names the evidence shows (shownName). */
+  readonly mask?: VerifierTextMask;
 }
 
 /** IR-C2: the run's signal stopped a rule while it read its tables; the rule ends undecided. */
@@ -435,21 +475,21 @@ function describeRows(rows: RowCountRule): string {
 }
 
 /** A label for `checked`, built from the rule (configuration text, not table content). */
-export function describeDataRule(rule: DataRule): string {
+export function describeDataRule(rule: DataRule, mask?: VerifierTextMask): string {
   if (rule.type === "table_shape") {
     const parts: string[] = [];
     if (rule.columns !== undefined) {
-      parts.push(`${rule.columnsMatch === "includes" ? "includes the columns" : "has exactly the columns"} ${shownNames(rule.columns)}`);
+      parts.push(`${rule.columnsMatch === "includes" ? "includes the columns" : "has exactly the columns"} ${shownNames(rule.columns, mask)}`);
     }
     if (rule.rows !== undefined) parts.push(`has ${describeRows(rule.rows)}`);
     return `table ${describeTable(rule.table)} ${parts.length > 0 ? parts.join(" and ") : "parses"}`;
   }
-  const grouped = rule.groupBy === undefined ? "" : ` grouped by ${shownName(rule.groupBy)}`;
-  const key = rule.targetKeyColumn === undefined ? "" : ` (key column ${shownName(rule.targetKeyColumn)})`;
+  const grouped = rule.groupBy === undefined ? "" : ` grouped by ${shownName(rule.groupBy, mask)}`;
+  const key = rule.targetKeyColumn === undefined ? "" : ` (key column ${shownName(rule.targetKeyColumn, mask)})`;
   const tolerance = toleranceOf(rule.tolerance);
   return (
-    `${rule.op} of ${shownName(rule.column)} in ${describeTable(rule.source)}${grouped} matches ` +
-    `${shownName(rule.targetColumn)} in ${describeTable(rule.target)}${key} within ` +
+    `${rule.op} of ${shownName(rule.column, mask)} in ${describeTable(rule.source)}${grouped} matches ` +
+    `${shownName(rule.targetColumn, mask)} in ${describeTable(rule.target)}${key} within ` +
     `absolute ${tolerance?.absolute ?? "?"}, relative ${tolerance?.relative ?? "?"}`
   );
 }
@@ -512,8 +552,8 @@ async function checkShape(
         ? expected.length === table.columns.length && expected.every((name, index) => table.columns[index] === name)
         : expected.every((name) => table.columns.includes(name));
     if (ok) notes.push(`columns as required`);
-    else if (match === "exact") problems.add(`columns ${shownNames(table.columns)}, expected exactly ${shownNames(expected)}`);
-    else problems.add(`missing columns ${shownNames(expected.filter((name) => !table.columns.includes(name)))}`);
+    else if (match === "exact") problems.add(`columns ${shownNames(table.columns, reading.mask)}, expected exactly ${shownNames(expected, reading.mask)}`);
+    else problems.add(`missing columns ${shownNames(expected.filter((name) => !table.columns.includes(name)), reading.mask)}`);
   }
 
   if (rule.rows !== undefined) {
@@ -565,16 +605,22 @@ async function checkShape(
  * What an aggregate problem in the source means: the model cannot fix the input. U-258: for a source
  * under unreadable paths (`unplaced`) no data row is named and `scope` is empty.
  */
-function sourceProblem(outcome: Extract<AggregateOutcome, { ok: false }>, column: string, scope: string, unplaced = false): Verdict {
+function sourceProblem(
+  outcome: Extract<AggregateOutcome, { ok: false }>,
+  column: string,
+  scope: string,
+  unplaced = false,
+  mask?: VerifierTextMask,
+): Verdict {
   switch (outcome.problem) {
     case "not_a_number":
-      if (unplaced) return undecided(`a source cell of column ${shownName(column)} is not a number`);
-      return undecided(`source data row ${outcome.dataRow} of column ${shownName(column)} is not a number${scope}`);
+      if (unplaced) return undecided(`a source cell of column ${shownName(column, mask)} is not a number`);
+      return undecided(`source data row ${outcome.dataRow} of column ${shownName(column, mask)} is not a number${scope}`);
     case "no_values":
-      return undecided(`source column ${shownName(column)} has no number to compute${scope}`);
+      return undecided(`source column ${shownName(column, mask)} has no number to compute${scope}`);
     case "out_of_range":
       // R-13 L-1: the source's numbers overflow a double while being added; the target cannot fix that.
-      return undecided(`the computation over source column ${shownName(column)} is out of range of a double${scope}`);
+      return undecided(`the computation over source column ${shownName(column, mask)} is out of range of a double${scope}`);
   }
 }
 
@@ -587,16 +633,17 @@ function compareValue(
   problems: Problems,
   label: string,
   hidden: Hidden,
+  mask?: VerifierTextMask,
 ): boolean {
   const found = cell.length === 0 ? null : parseNumber(cell);
   if (found === null) {
-    problems.add(`target data row ${targetRow} of column ${shownName(targetColumn)} is ${cell.length === 0 ? "empty" : "not a number"}${label}`);
+    problems.add(`target data row ${targetRow} of column ${shownName(targetColumn, mask)} is ${cell.length === 0 ? "empty" : "not a number"}${label}`);
     return false;
   }
   if (withinTolerance(recomputed, found, tolerance)) return true;
   // U-223 (R-6): neither number for a source under unreadable paths, only where it did not match. A
   // target under them is not compared at all (U-258), so it does not come here.
-  const where = `target data row ${targetRow} of column ${shownName(targetColumn)} does not match${label}`;
+  const where = `target data row ${targetRow} of column ${shownName(targetColumn, mask)} does not match${label}`;
   if (hidden.source) problems.add(where);
   else problems.add(`target data row ${targetRow}${label}: recomputed ${recomputed}, found ${found}`);
   return false;
@@ -643,9 +690,9 @@ async function checkAggregate(
   if (hidden.source && (op === "min" || op === "max")) return finish(notCompared());
 
   const sourceColumn = findColumn(source, rule.column);
-  if (!sourceColumn.ok) return finish(undecided(`source column ${shownName(rule.column)} is ${sourceColumn.problem}`));
+  if (!sourceColumn.ok) return finish(undecided(`source column ${shownName(rule.column, reading.mask)} is ${sourceColumn.problem}`));
   const targetColumn = findColumn(target, rule.targetColumn);
-  if (!targetColumn.ok) return finish(notHeld(`target column ${shownName(rule.targetColumn)} is ${targetColumn.problem}`));
+  if (!targetColumn.ok) return finish(notHeld(`target column ${shownName(rule.targetColumn, reading.mask)} is ${targetColumn.problem}`));
   const problems = new Problems();
 
   const k = reading.minGroupSize;
@@ -654,10 +701,10 @@ async function checkAggregate(
     if (hidden.source && source.rows < k) return finish(notCompared());
     const outcome = sourceTally.total.result();
     if (hidden.source && (outcome.ok ? outcome.values < k : outcome.problem === "no_values")) return finish(notCompared());
-    if (!outcome.ok) return finish(sourceProblem(outcome, rule.column, "", hidden.source));
+    if (!outcome.ok) return finish(sourceProblem(outcome, rule.column, "", hidden.source, reading.mask));
     if (target.rows !== 1) return finish(notHeld(`target has ${target.rows} data rows; expected exactly 1`));
     const cell = targetTally.firstCell;
-    if (compareValue(outcome.value, cell, 1, rule.targetColumn, tolerance, problems, "", hidden)) {
+    if (compareValue(outcome.value, cell, 1, rule.targetColumn, tolerance, problems, "", hidden, reading.mask)) {
       // The recomputed number agrees with the target's own: written for neither hidden table.
       return finish(held(hidden.source ? "target data row 1 agrees" : `recomputed ${outcome.value} from ${outcome.values} cells; target data row 1 agrees`));
     }
@@ -667,9 +714,9 @@ async function checkAggregate(
   const groupBy = rule.groupBy as string;
   const keyName = rule.targetKeyColumn as string;
   const keyColumn = findColumn(source, groupBy);
-  if (!keyColumn.ok) return finish(undecided(`source column ${shownName(groupBy)} is ${keyColumn.problem}`));
+  if (!keyColumn.ok) return finish(undecided(`source column ${shownName(groupBy, reading.mask)} is ${keyColumn.problem}`));
   const targetKey = findColumn(target, keyName);
-  if (!targetKey.ok) return finish(notHeld(`target column ${shownName(keyName)} is ${targetKey.problem}`));
+  if (!targetKey.ok) return finish(notHeld(`target column ${shownName(keyName, reading.mask)} is ${targetKey.problem}`));
 
   // U-258 (F-1): for a source under unreadable paths only the groups of at least k rows are compared,
   // as query_table shows only those; the others are left out before anything is computed of them.
@@ -690,7 +737,7 @@ async function checkAggregate(
     }
     if (!outcome.ok) {
       // U-258 (F-2): no source data row, no group label for a source under unreadable paths.
-      return finish(sourceProblem(outcome, rule.column, hidden.source ? "" : ` (group first seen at source data row ${group.firstDataRow})`, hidden.source));
+      return finish(sourceProblem(outcome, rule.column, hidden.source ? "" : ` (group first seen at source data row ${group.firstDataRow})`, hidden.source, reading.mask));
     }
     computed.set(key, { value: outcome.value, firstDataRow: group.firstDataRow });
   }
@@ -713,7 +760,7 @@ async function checkAggregate(
       continue;
     }
     const targetRow = rows[0] as number;
-    if (compareValue(value, entry.cell, targetRow, rule.targetColumn, tolerance, problems, label, hidden)) agreed += 1;
+    if (compareValue(value, entry.cell, targetRow, rule.targetColumn, tolerance, problems, label, hidden, reading.mask)) agreed += 1;
   }
   if (missing > 0) problems.add(`no target row for ${missing} of the source's groups of at least ${k} rows`);
   if (hidden.source) {
@@ -750,9 +797,9 @@ async function checkRule(rule: DataRule, workspace: Workspace, reading: Reading)
   return undecided("the rule is not valid: unknown type");
 }
 
-function safeLabel(rule: DataRule): string {
+function safeLabel(rule: DataRule, mask?: VerifierTextMask): string {
   try {
-    return describeDataRule(rule);
+    return describeDataRule(rule, mask);
   } catch {
     return "a data rule that is not valid";
   }
@@ -775,6 +822,8 @@ export interface DataChecksOptions {
    * Absent: DEFAULT_MIN_GROUP_SIZE.
    */
   readonly minGroupSize?: number;
+  /** verify-cut-mask (T-6): the run's mask; the names the evidence shows are masked before they are cut. */
+  readonly mask?: VerifierTextMask;
 }
 
 export async function runDataChecksVerifier(
@@ -789,6 +838,7 @@ export async function runDataChecksVerifier(
     unreadable: unreadableSet(options.unreadablePaths),
     minGroupSize: effectiveMinGroupSize(options.minGroupSize, []),
     signal,
+    ...(options.mask === undefined ? {} : { mask: options.mask }),
   };
   const rules = Array.isArray(config.rules) ? config.rules : [];
   if (rules.length === 0) {
@@ -808,7 +858,7 @@ export async function runDataChecksVerifier(
   let notComparedRules = 0;
   let groupLimitRules = 0;
   for (const rule of rules) {
-    const label = safeLabel(rule);
+    const label = safeLabel(rule, reading.mask);
     checked.push(label);
     let verdict: Verdict;
     if (signal.aborted) {

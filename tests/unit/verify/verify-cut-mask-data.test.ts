@@ -70,7 +70,7 @@ describe("verify-cut-mask: data_checks names are masked before they are cut", ()
       const result = await run(workspace, [{ type: "table_shape", table: csv("t.csv"), columns: ["id", name] }], gatewayMask([SHORT]));
       const shown = JSON.stringify([result.checked, result.evidence]);
       assert.equal(shown.includes(SHORT.slice(0, 8)), false, shown);
-      assert.equal(BROKEN_TOKEN.test(shown), false, shown);
+      for (const text of [...result.checked, result.evidence]) assert.equal(BROKEN_TOKEN.test(text), false, text);
     });
   });
 

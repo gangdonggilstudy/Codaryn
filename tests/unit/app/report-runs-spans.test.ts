@@ -151,12 +151,27 @@ describe("report-runs-fix: a token holding a current key, a key's public head, a
     for (const word of ["task-", "risk-", "disk-", KEY_HEAD, "sk-"]) {
       assert.equal(shownRecordText(`a ${word}${token} b`, [SKKEY]), `a ${word}${token} b`, word);
     }
-    // Past the head, the measures of before: one character is too few, three of two kinds are the key's.
-    // (`…api03-Ab` is a key shape of its own, hidden by hideKeys with no current key; not this rule.)
+    // Past the head, one character is too few. (`…api03-Ab` is a key shape of its own, hidden by hideKeys
+    // with no current key; not this rule.)
     assert.equal(shownRecordText(`a ${KEY_HEAD}A${token} b`, [SKKEY]), `a ${KEY_HEAD}A${token} b`);
-    assert.equal(shownRecordText(`a ${KEY_HEAD}Ab1${token} b`, [SKKEY]), "a [key] b");
-    // The head before the token and three of the key's last characters after it: those after count.
-    assert.equal(shownRecordText(`a ${KEY_HEAD}${token}0Kl b`, [SKKEY]).includes("0Kl"), false);
+  });
+
+  // report-head-shared (re-check L-a): `sk-ant-` and eight characters are a key shape already, so an `sk-ant-`
+  // key cannot show rule (1) on its own. A plain `sk-` key with fewer than 32 characters after `sk-` makes no
+  // key shape, and a key shape across the token (rule (2)) is shown with no current key, so each test needs
+  // its own rule.
+  test("rule (1) past a plain sk- head: three of two kinds right before or after a token are the key's", () => {
+    const plain = ["sk", "-", "Ab1", "Cd2", "Ef3", "Gh4", "Ij5"].join("");
+    assert.equal(shownRecordText(`a sk-Ab1${token} b`, [plain]), "a [key] b");
+    assert.equal(shownRecordText(`a sk-A${token} b`, [plain]), `a sk-A${token} b`);
+    // The head before the token is not taken; the key's last three characters after it are.
+    assert.equal(shownRecordText(`a sk-${token}Ij5 b`, [plain]), "a sk-[key] b");
+    assert.equal(shownRecordText(`a sk-${token}j5 b`, [plain]), `a sk-${token}j5 b`);
+  });
+
+  test("rule (2): a key shape found with the token taken out that reaches across it is one [key]", () => {
+    assert.equal(shownRecordText(`a ${KEY_HEAD}${token}0Kl b`, null), "a [key] b");
+    assert.equal(shownRecordText(`a ${KEY_HEAD}${token} 0Kl b`, null), `a ${KEY_HEAD}${token} 0Kl b`);
   });
 
   test("a key shape that only touches a token: one [key] with the token; apart, each its own mark", () => {

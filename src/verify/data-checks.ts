@@ -75,6 +75,7 @@ import type {
 } from "../contracts/index.js";
 import type { PathSet } from "../policy/path-set.js";
 import { RunningAggregate, findColumn, parseNumber, scanTable, withinTolerance } from "../tabular/index.js";
+import { rememberedSecretCell } from "../tabular/aggregate.js";
 import type { AggregateOutcome, TableCells, TableProblem, TableScanOutcome, TableSink, Tolerance } from "../tabular/index.js";
 import type { VerifierTextMask } from "./index.js";
 import { createRawVerifierResult } from "./result.js";
@@ -155,23 +156,64 @@ const notJudged = (): Verdict => ({ state: "undecided", note: NOT_JUDGED_NOTE, n
  * not hold; the run's gate keeps the tokens it issued. Without secrets the mask leaves it as it is.
  */
 function shownName(name: string, mask?: VerifierTextMask): string {
+  const literal = maskedLiteral(name, mask);
+  return literal === null ? NAME_NOT_MASKED : cutLiteral(literal);
+}
+
+/** A column name as its JSON literal, masked as shownName masks it, not cut; null when it cannot be masked. */
+function maskedLiteral(name: string, mask?: VerifierTextMask): string | null {
   const masked = mask === undefined ? name : mask(name);
-  if (masked === null) return NAME_NOT_MASKED;
-  const shown = mask === undefined ? JSON.stringify(masked) : mask(JSON.stringify(masked));
-  if (shown === null) return NAME_NOT_MASKED;
+  if (masked === null) return null;
+  return mask === undefined ? JSON.stringify(masked) : mask(JSON.stringify(masked));
+}
+
+/** A masked literal cut past MAX_SHOWN_NAME, never inside a privacy token or a surrogate pair. */
+function cutLiteral(shown: string): string {
   return shown.length <= MAX_SHOWN_NAME ? shown : `${safeTextHead(shown, MAX_SHOWN_NAME - 4)}..."`;
 }
 
 /**
- * note-numbers-mask (D3): the run's mask as a question for a table cell: true when it changes the
- * cell (a registered value in it) or cannot mask it. Absent without a mask (no secrets).
+ * query-table-mask (mask-order sweep D3): the indexes of the literals a registered value crosses. A
+ * key-like value is also found with its letters and digits only, so two neighbouring names can hold
+ * it between them, and the run's mask finds it only in the names joined by ", " (as they are shown).
+ * When the first is cut, the engine's later mask of the evidence no longer finds the rest. Masking the
+ * joined literals again tells (the gate keeps its tokens, so only a crossing value changes the text);
+ * then each smallest run of neighbours whose joined text changes is marked.
  */
-function secretCellOf(mask?: VerifierTextMask): ((cell: string) => boolean) | undefined {
-  return mask === undefined ? undefined : (cell) => mask(cell) !== cell;
+function crossedLiterals(literals: readonly (string | null)[], mask: VerifierTextMask): ReadonlySet<number> {
+  const crossed = new Set<number>();
+  const joined = (from: number, to: number): string => literals.slice(from, to + 1).map((literal) => literal ?? NAME_NOT_MASKED).join(", ");
+  const changes = (text: string): boolean => mask(text) !== text;
+  if (literals.length < 2 || !changes(joined(0, literals.length - 1))) return crossed;
+  for (let from = 0; from < literals.length - 1; from += 1) {
+    for (let to = from + 1; to < literals.length; to += 1) {
+      if (!changes(joined(from, to))) continue;
+      for (let index = from; index <= to; index += 1) crossed.add(index);
+      break;
+    }
+  }
+  return crossed;
 }
 
+/**
+ * note-numbers-mask (D3): the run's mask as a question for a table cell: true when it changes the
+ * cell (a registered value in it) or cannot mask it. query-table-mask (review L4): each text's answer
+ * is remembered for the rule (rememberedSecretCell); a real run always gives a mask. Absent without
+ * a mask (tests and callers outside a run).
+ */
+function secretCellOf(mask?: VerifierTextMask): ((cell: string) => boolean) | undefined {
+  return mask === undefined ? undefined : rememberedSecretCell((cell) => mask(cell) !== cell);
+}
+
+/**
+ * Names as JSON literals in brackets, at most MAX_LISTED_PROBLEMS. query-table-mask (sweep D3): a name
+ * a registered value crosses with its neighbour (crossedLiterals) is the fixed text for a name that
+ * could not be masked, as is one the mask fails on; the others are cut one by one as before.
+ */
 function shownNames(names: readonly string[], mask?: VerifierTextMask): string {
-  const listed = names.slice(0, MAX_LISTED_PROBLEMS).map((name) => shownName(name, mask)).join(", ");
+  const literals = names.slice(0, MAX_LISTED_PROBLEMS).map((name) => maskedLiteral(name, mask));
+  const crossed = mask === undefined ? new Set<number>() : crossedLiterals(literals, mask);
+  const listed = literals.map((literal, index) => (literal === null || crossed.has(index) ? NAME_NOT_MASKED : cutLiteral(literal))).join(", ");
   return names.length > MAX_LISTED_PROBLEMS ? `[${listed}, … ${names.length - MAX_LISTED_PROBLEMS} more]` : `[${listed}]`;
 }
 

@@ -8,14 +8,16 @@
  * What is left to the tool: the arguments (path, format, describe, each groupBy name once, 1 to
  * MAX_QUERY_OPERATIONS operations, `after`), the size limit and the file, which operations a table
  * under unreadablePaths allows (`op_not_allowed`), the k that hides small groups (`shownGroups`,
- * `shownShape`), pages of MAX_QUERY_RESULT_GROUPS and `after_not_found`, and masking.
+ * `shownShape`), pages of MAX_QUERY_RESULT_GROUPS and `after_not_found`, and masking (the tool gives
+ * the run's mask here only as `secretCell`, to tell a value made from a registered cell).
  *
  * Rules here, open to the tool's contract (U-197) where it says nothing yet:
  * - A row whose cell in any groupBy column is empty is left out of the groups and counted in
  *   `withoutKey`, as data_checks leaves such rows out. Only rows in a group are aggregated, so a
  *   cell of a left-out row is never checked as a number.
  * - An operation with no value (sum, min, max or mean over no number, or a sum or mean beyond a
- *   double's range) gives null. count is always a number.
+ *   double's range) gives null. count is always a number. With `secretCell`, so does a value made
+ *   from a cell holding a registered value (RunningAggregate.fromSecret).
  * - Without groupBy the whole table is one group with no keys, even with no data row.
  * - Which problem wins: the table (not UTF-8, does not parse), then the columns (groupBy in order,
  *   then the operations' in order; a name the header holds twice is duplicate_column), then the

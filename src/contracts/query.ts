@@ -72,7 +72,10 @@
  *   count is not given to the model. Only rows in a group are aggregated, so a cell of a row left out
  *   is never checked as a number.
  * - An operation with no value (sum, min, max or mean over no number, or a sum or mean beyond a
- *   double's range) is null. count is always a number.
+ *   double's range) is null. count is always a number. So is a value made from a cell holding a
+ *   registered value (for sum and mean any such cell taken, for min and max a cell holding the
+ *   extreme): its digits would pass the mask (note-numbers-mask, query-table-mask: the tool runner
+ *   gives the tool the run's mask).
  * - Without groupBy the whole table is one group with no keys, even with no data row (then it holds
  *   0 rows and, under unreadablePaths, is hidden as any group of fewer than k rows).
  * - `duplicate_column` only for a column the query names (groupBy or an operation's column) that the
@@ -195,7 +198,11 @@ export interface QueryColumnShape {
 export interface QueryGroup {
   readonly keys: readonly string[];
   readonly rows: number;
-  /** In the order of `operations`; null where the operation has no value (a mean of no number). Not rounded (Q-9). */
+  /**
+   * In the order of `operations`; null where the operation has no value (a mean of no number), where
+   * fewer than k cells went into it (`fewCells`), or where it is made from a cell holding a registered
+   * value (no `fewCells` then). Not rounded (Q-9).
+   */
   readonly values: readonly (number | null)[];
   /**
    * V-19: the indexes (in `operations`) of the values left null because fewer than k cells went into

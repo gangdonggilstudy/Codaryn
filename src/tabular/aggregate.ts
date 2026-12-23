@@ -49,6 +49,44 @@ export type AggregateOutcome =
  */
 export type SecretCell = (cell: string) => boolean;
 
+/** query-table-mask: most cell texts `rememberedSecretCell` keeps; past it, it starts over. */
+export const MAX_REMEMBERED_CELLS = 4096;
+
+/**
+ * query-table-mask (review L4): `secretCell` with answers kept while one table is read. A real run
+ * always gives a mask (an API run registers its key), so every number cell of a sum or mean is asked
+ * about, once per operation, and the mask costs about as much per character as reading does.
+ * - The last text's answer: the operations of a row over one column ask about the same cell in turn.
+ * - Each text's answer, for a repeated text (an amount met again), at most `limit` texts. When that
+ *   many were asked and fewer were found again than asked, the table's texts are mostly different and
+ *   keeping them costs more than it saves: from then on only the last text is kept. Otherwise the
+ *   memory starts over. A table of all-different texts asks as often as before.
+ */
+export function rememberedSecretCell(secretCell: SecretCell, limit = MAX_REMEMBERED_CELLS): SecretCell {
+  let known: Map<string, boolean> | null = new Map<string, boolean>();
+  let found = 0;
+  let lastCell: string | null = null;
+  let lastAnswer = false;
+  return (cell) => {
+    if (cell === lastCell) return lastAnswer;
+    let answer = known?.get(cell);
+    if (answer !== undefined) {
+      found += 1;
+    } else {
+      answer = secretCell(cell);
+      if (known !== null && known.size >= limit) {
+        if (found < known.size) known = null;
+        else known.clear();
+        found = 0;
+      }
+      known?.set(cell, answer);
+    }
+    lastCell = cell;
+    lastAnswer = answer;
+    return answer;
+  };
+}
+
 /**
  * U-202 (bundle A, A-2): one aggregate taken a cell at a time, so a table read in pieces needs no
  * column in memory. The same arithmetic in the same order as over a whole column: Neumaier's
@@ -72,8 +110,9 @@ export class RunningAggregate {
    * unreadablePaths): a non-empty cell that is not a number makes the result `not_a_number` at its
    * data row. U-277 (Codex V-28 M1, V-28b), query_table on a table under unreadablePaths: "skip":
    * such a cell is left out as an empty one is, and nothing tells it was there but `taken()`.
-   * note-numbers-mask: `secretCell`, the run's mask as a question; absent (no registered value), no
-   * cell is asked about and `fromSecret` stays false.
+   * note-numbers-mask: `secretCell`, the run's mask as a question (the callers give it remembered,
+   * rememberedSecretCell). Absent (no mask given: tests and callers outside a run), no cell is asked
+   * about and `fromSecret` stays false; a real run always gives one.
    */
   constructor(
     readonly op: AggregateOp,

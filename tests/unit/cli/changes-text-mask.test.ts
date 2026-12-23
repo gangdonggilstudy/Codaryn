@@ -136,6 +136,11 @@ describe("changes (text): the region is the file's, with or without a key in it"
     const { text } = await changesOf(fileView({ after: `a\nx ${split(KEY_SHAPE, "\r\n")} end\nb\n` }));
     assert.deepEqual(text.split("\n").slice(2), ["@@ -2,0 +2,2 @@", "+ x [key]", "+ [key] end", ""]);
   });
+
+  test("a key split by a zero-width space and a line break in a changed region: no piece", async () => {
+    const { text } = await changesOf(fileView({ after: `a\nx ${split(KEY_SHAPE, "​\n")} end\nb\n` }));
+    assert.deepEqual({ pieces: pieces(text, SECRET), lines: text.split("\n").slice(2, 3) }, { pieces: 0, lines: ["@@ -2,0 +2,2 @@"] });
+  });
 });
 
 describe("changes and init (text): the current key is hidden before key shapes (models review L1)", () => {
@@ -156,6 +161,11 @@ describe("changes and init (text): the current key is hidden before key shapes (
 
   test("a current key with a `.` in a listed name of the init table: no piece", async () => {
     const table = await initModelTable(`Name ${DOTKEY}`, "model-a", DOTKEY);
+    assert.deepEqual({ pieces: pieces(table, DOTKEY), hidden: table.includes("[key]") }, { pieces: 0, hidden: true });
+  });
+
+  test("a current key with a `.` in a listed id of the init table: no piece", async () => {
+    const table = await initModelTable("Name", `id-${DOTKEY}`, DOTKEY);
     assert.deepEqual({ pieces: pieces(table, DOTKEY), hidden: table.includes("[key]") }, { pieces: 0, hidden: true });
   });
 });

@@ -168,9 +168,10 @@ async function pickModel(
   const models: readonly ModelInfo[] = listed.models;
   if (models.length === 0) return null;
   const key = resolved.settings.apiKey;
-  // N-23(h): key shapes are hidden across control characters before those are replaced (finalLine),
-  // then the key in use. One read of `id` per row.
-  const table = models.map((info, index) => `  ${index + 1}  ${hideKeys(finalLine(info.id), key)}  ${hideKeys(finalLine(info.displayName), key)}`);
+  // The key in use is hidden first, together with key shapes (hideKeys; models review L1: a key shape
+  // must not take part of it), then the last step of every human line (finalLine, N-23(h)). One read
+  // of `id` per row.
+  const table = models.map((info, index) => `  ${index + 1}  ${finalLine(hideKeys(info.id, key))}  ${finalLine(hideKeys(info.displayName, key))}`);
   const answer = (await ask(`${table.join("\n")}\n${messages.format("init.model_pick")} `))?.trim() ?? "";
   if (answer.length === 0) return null;
   const byNumber = /^[0-9]{1,4}$/.test(answer) ? models[Number(answer) - 1] : undefined;

@@ -3,7 +3,8 @@
  * arguments that can be copied, and the width of text in a terminal.
  */
 
-import { KEY_MASK_SHAPE_SOURCE } from "./security/index.js";
+import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "./security/index.js";
+import type { KnownKeys } from "./security/index.js";
 import { REPLACEMENT, cleanText, hideKeys, safeToken } from "./text-safety.js";
 
 /** Longest path shown in a human line, in characters (as progress.ts). */
@@ -27,6 +28,34 @@ function isUnsafe(char: string): boolean {
   return char !== REPLACEMENT && cleanText(char) === REPLACEMENT;
 }
 
+/** A Unicode format character (zero-width space and joiners, soft hyphen, BOM), as `hideKeys` skips for key shapes. */
+const FORMAT_CHAR = /^\p{Cf}$/u;
+
+/**
+ * `text` with the characters `skip` names left out (`joined`; the unsafe ones by default), and for
+ * each code unit of it the index in `text` of its character (`origin`).
+ */
+function visibleView(text: string, skip: (char: string) => boolean = isUnsafe): { readonly joined: string; readonly origin: readonly number[] } {
+  const visible: string[] = [];
+  const origin: number[] = [];
+  let index = 0;
+  for (const char of text) {
+    if (!skip(char)) {
+      visible.push(char);
+      for (let unit = 0; unit < char.length; unit += 1) origin.push(index);
+    }
+    index += char.length;
+  }
+  return { joined: visible.join(""), origin };
+}
+
+/** The span in `text` of `length` code units of its visible view from `at`, the characters left out inside it included. */
+function spanOf(origin: readonly number[], at: number, length: number): [number, number] {
+  const start = origin[at] as number;
+  const last = origin[at + length - 1] as number;
+  return [start, last + 1];
+}
+
 /**
  * N-23(h): key-shaped text hidden before control characters are replaced. The key pattern is
  * looked for in the text with the unsafe characters left out, so a control character inside a key
@@ -34,29 +63,59 @@ function isUnsafe(char: string): boolean {
  * "[key]". `hideKeys` runs afterwards as before.
  */
 export function hideKeysAcrossControls(text: string): string {
-  const visible: string[] = [];
-  /** For each code unit of `visible.join("")`, the index in `text` of its character. */
-  const origin: number[] = [];
-  let index = 0;
-  for (const char of text) {
-    if (!isUnsafe(char)) {
-      visible.push(char);
-      for (let unit = 0; unit < char.length; unit += 1) origin.push(index);
-    }
-    index += char.length;
-  }
-  const joined = visible.join("");
+  const { joined, origin } = visibleView(text);
   const spans: [number, number][] = [];
-  for (const match of joined.matchAll(KEY_SHAPE)) {
-    const start = origin[match.index] as number;
-    const last = origin[match.index + match[0].length - 1] as number;
-    spans.push([start, last + 1]);
-  }
+  for (const match of joined.matchAll(KEY_SHAPE)) spans.push(spanOf(origin, match.index, match[0].length));
   if (spans.length === 0) return text;
   let out = "";
   let at = 0;
   for (const [start, end] of spans) {
     out += text.slice(at, start) + HIDDEN_KEY;
+    at = end;
+  }
+  return out + text.slice(at);
+}
+
+/** A hidden span whose lines stay: each piece between its line feeds (CR LF kept as one) becomes "[key]". */
+function hiddenKeepingLines(span: string): string {
+  return span
+    .split(/(\r?\n)/)
+    .map((piece, index) => (index % 2 === 1 || piece.length === 0 ? piece : HIDDEN_KEY))
+    .join("");
+}
+
+/**
+ * changes-lines-mask: hideKeysAcrossControls for a text of several lines whose lines must stay (the
+ * shown region of `codaryn changes`). Key shapes and each current key value (`currentKey`, as
+ * `hideKeys` takes it) are looked for in the text with the unsafe characters, line feeds included,
+ * and the format characters left out (as `hideKeys` looks for key shapes), so a key split by a line
+ * break is found. Both are looked for in the same text and hidden together, so a key shape cannot
+ * take part of a current key and leave the rest (a `.` in it). Each hidden span keeps its line
+ * feeds, and each piece between them becomes "[key]": the text keeps its lines. A text with neither
+ * is given back as it is.
+ */
+export function hideKeysKeepingLines(text: string, currentKey: KnownKeys = null): string {
+  const skip = (char: string): boolean => isUnsafe(char) || FORMAT_CHAR.test(char);
+  const { joined, origin } = visibleView(text, skip);
+  const spans: [number, number][] = [];
+  for (const key of keyValuesOf(currentKey)) {
+    const value = [...key].filter((char) => !skip(char)).join("");
+    if (value.length === 0) continue;
+    for (let at = joined.indexOf(value); at !== -1; at = joined.indexOf(value, at + value.length)) spans.push(spanOf(origin, at, value.length));
+  }
+  for (const match of joined.matchAll(KEY_SHAPE)) spans.push(spanOf(origin, match.index, match[0].length));
+  if (spans.length === 0) return text;
+  // Overlapping or touching spans (a key shape inside a current key) become one.
+  const merged: [number, number][] = [];
+  for (const [start, end] of spans.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const last = merged.at(-1);
+    if (last !== undefined && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  let out = "";
+  let at = 0;
+  for (const [start, end] of merged) {
+    out += text.slice(at, start) + hiddenKeepingLines(text.slice(start, end));
     at = end;
   }
   return out + text.slice(at);

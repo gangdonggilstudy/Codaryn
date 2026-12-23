@@ -1,7 +1,7 @@
 /**
  * Model list and choice for the GUI's wizard and settings (standalone-gui 5.2, Y-1 to Y-4).
  *
- * The work is the CLI's `models` command (`runModels`), which app.ts calls as `main.ts` does: the
+ * The work is `runModelsIn` (models-command.ts), which settings-commands.ts calls as `runModels` does: the
  * same config file rules (`--config`, CODARYN_CONFIG, the N-1 default location), the same key
  * rules (ANTHROPIC_API_KEY or the variables file, never a file), the same atomic config write for
  * the choice. The app layer never asks at a terminal.
@@ -9,7 +9,7 @@
  * - Listing makes a real API request. Call it only when a person asked for the list; never at
  *   start-up or before a run (Y-2).
  * - The request names its provider (DR-22, SP-6): one of the API providers, passed as
- *   `--provider`, so the CLI uses that provider's key, address and lister, and `selectModel` writes
+ *   `--provider`, so runModelsIn uses that provider's key, address and lister, and `selectModel` writes
  *   that provider's model, whatever provider the config file names. Another name is refused here,
  *   before anything is read.
  */

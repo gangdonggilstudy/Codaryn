@@ -2,11 +2,11 @@
  * N-7 in the app layer (DR-14): the run list and which run a reference (`latest`) names.
  *
  * Which runs are listed, which are damaged and which one `latest` names are decided by the store
- * (`listRuns`, `latestRun`) and the CLI's `resolveRunReference` (N-18, N-23, N-26, and U-22's
+ * (`listRuns`, `latestRun`) and input/run-ref.ts's `resolveRunReference` (N-18, N-23, N-26, and U-22's
  * DR-48 (b): `latest` is the newest run, so one still going is `run_in_progress` even after a
  * finished one), never here, so their rules reach the app layer as they change, the same as the
- * CLI's `report`, `revert` and `plan`. The revert itself is the CLI's revert command
- * (app.ts), with the options main.ts gives it.
+ * CLI's `report`, `revert` and `plan`. The revert itself is report-commands.ts's `revert`, on the
+ * rules of revert-command.ts (startRevert, revertOnce, createRevertCommand with its own options).
  */
 
 import { LATEST_RUN_ALIAS, RUNS_DEFAULT_LIMIT, RUNS_EXIT_CODES, RUNS_MAX_LIMIT } from "../contracts/index.js";
@@ -37,7 +37,7 @@ export async function workspaceRootOf(workspace: string, cwd: string): Promise<R
 }
 
 /**
- * A run id as given, or the id `latest` names, by the CLI's one rule (resolveRunReference: N-7,
+ * A run id as given, or the id `latest` names, by input/run-ref.ts's one rule (resolveRunReference: N-7,
  * N-18, N-23, and DR-48 (b) `run_in_progress` while the newest run is going). A given id is used as
  * it is (the callers judge the run, as before).
  */
@@ -45,7 +45,7 @@ export async function runIdOf(workspaceRoot: string, run: string): Promise<Resol
   if (run !== LATEST_RUN_ALIAS && (!RUN_ID_PATTERN.test(run) || run.includes(".."))) {
     return { ok: false, error: appError("invalid_arguments", RUN_ID_MESSAGE) };
   }
-  // The CLI's shared deps (U-22, R-51 M-2): the store's functions, no inspect (a given id is used as it is).
+  // The shared deps (STORE_RUN_REFERENCE_DEPS, U-22, R-51 M-2): the store's functions, no inspect (a given id is used as it is).
   const resolved = await resolveRunReference(workspaceRoot, run, STORE_RUN_REFERENCE_DEPS);
   if (!resolved.ok) return { ok: false, error: appError(resolved.code, resolved.message) };
   return { ok: true, value: resolved.runId };

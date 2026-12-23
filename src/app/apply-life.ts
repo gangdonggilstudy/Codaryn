@@ -1,10 +1,10 @@
 /**
  * U-313 (the CLI migration's C-7b; plan 6.1, 6.2, 6.4; PM D-2): an apply's life, the app layer's.
- * The CLI's `codaryn apply` and CodarynApp.applyPlan are to call this one function; until na-core's
- * switch neither does, and this file is the CLI's src/cli/plan-commands.ts `runApply` and
- * `applyChangesPlan` (main ab5093d2) moved letter for letter, with what the CLI drew in the middle of
+ * The CLI's `codaryn apply` (runApply and applyChangesPlan, src/cli/plan-commands.ts) and
+ * CodarynApp.applyPlan (src/app/apply-commands.ts) both call this one function. It began as those two
+ * CLI functions (main ab5093d2) moved letter for letter, with what the CLI drew in the middle of
  * it (the questions, the progress lines, the end summaries) given to the contract's hooks instead
- * (ApplyLifeHooks, src/contracts/app.ts, U-309):
+ * (ApplyLifeHooks, src/contracts/app-plans.ts, U-309):
  * - before: the plan's mode and kind (run_not_plan, plan_kind_differs), the plan view's checks, a plan
  *   already applied, the records-changed mark (looked at outside the lock; the engine looks again
  *   under it), an adapter's rules (DR-1, DR-21: no consent argument, its consent for this digest only);

@@ -7,7 +7,7 @@
  *   nothing.
  * - Apply: the same checks again, the file must still be what the proposal saw (`baseDigest`), a
  *   widening change needs `confirmWidening` (the GUI's main process asks the person first), and the
- *   file is replaced atomically with the CLI's writer (`writeConfigAtomic`, as `models --use`),
+ *   file is replaced atomically with `writeConfigAtomic` (config-write.ts, as for `models --use`),
  *   which refuses again if the file changed in between.
  *
  * Widening (UX 7, M-9): a command allowed that was not, any command allowed with extra arguments, a

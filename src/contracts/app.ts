@@ -212,8 +212,8 @@ export type StartOutcome =
 
 /**
  * U-229 (R-106 L-1, after U-220): a revert's outcome. `lockLeft: true` when the revert finished but
- * its workspace lock could not be released (the CLI's RevertCliOutcome.lockLeft); the output is the
- * revert's own, as when the lock was released. Absent: released.
+ * its workspace lock could not be released (src/app/revert-command.ts RevertCommandOutcome.lockLeft,
+ * as the CLI's RevertCliOutcome); the output is the revert's own, as when released. Absent: released.
  */
 export type RevertCallOutcome = { readonly ok: true; readonly output: RevertOutput; readonly lockLeft?: true } | { readonly ok: false; readonly error: AppError };
 

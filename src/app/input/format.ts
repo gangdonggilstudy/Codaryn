@@ -58,12 +58,13 @@ function spanOf(origin: readonly number[], at: number, length: number): [number,
 
 /**
  * N-23(h): key-shaped text hidden before control characters are replaced. The key pattern is
- * looked for in the text with the unsafe characters left out, so a control character inside a key
- * cannot split it into two harmless-looking parts; the whole span, controls included, becomes
- * "[key]". `hideKeys` runs afterwards as before.
+ * looked for in the text with the unsafe characters and the format characters left out (as `hideKeys`
+ * looks for key shapes; human-lines-key, changes-mask-review L1), so a control character or a
+ * zero-width space inside a key cannot split it into two harmless-looking parts; the whole span, those
+ * characters included, becomes "[key]". `hideKeys` runs afterwards as before.
  */
 export function hideKeysAcrossControls(text: string): string {
-  const { joined, origin } = visibleView(text);
+  const { joined, origin } = visibleView(text, (char) => isUnsafe(char) || FORMAT_CHAR.test(char));
   const spans: [number, number][] = [];
   for (const match of joined.matchAll(KEY_SHAPE)) spans.push(spanOf(origin, match.index, match[0].length));
   if (spans.length === 0) return text;

@@ -91,7 +91,8 @@ function progress(env: Record<string, string>, p: string, secrets: readonly stri
 
 describe("U-337 D7: run's progress lines hide the current key before the path is cut, cleaned or shape-hidden", () => {
   test("a 16-character key that the 200-character cut would split", () => {
-    const p = deepPath(K16);
+    // Folders after the key keep the line over 200 characters once the key is "[key]", so it is still cut.
+    const p = `${deepPath(K16).slice(0, -3)}/${"tail/".repeat(4)}x.md`;
     assert.equal(p.indexOf(K16), 192);
     const text = progress({ OPENAI_API_KEY: K16 }, p);
     assert.ok(text.includes("..."), text);

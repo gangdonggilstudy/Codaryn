@@ -34,7 +34,7 @@ import type {
   VerifierResult,
 } from "../contracts/index.js";
 import { knownKeyValues } from "../app/input/settings.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
@@ -240,7 +240,12 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
         return null;
       }
     };
-    const render = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
+    // human-lines-key (D7): the key values set now hidden in the record's strings before a line is
+    // drawn from them, so a path cut at 200 characters, a control character replaced by `?` or a key
+    // shape hidden first cannot leave a piece of one (write hides them again on the whole line).
+    const lineKeys = knownKeyValues(io.env);
+    const draw = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
+    const render = (event: JournalEvent) => draw(hideKeysInStrings(event, lineKeys));
     let announced = defaultDisplay === null;
     const drawing: RunObserver =
       write === undefined
@@ -296,7 +301,10 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
         if (shown !== undefined) {
           let summary = "";
           try {
-            summary = shown.output.runSummary(result, summaryContext(args, notes));
+            // human-lines-key (D7): from the result with the key values set now hidden in each string
+            // first, before the summary cuts a path or quotes the agent's text.
+            const lineKeys = knownKeyValues(io.env);
+            summary = shown.output.runSummary(hideKeysInStrings(result, lineKeys), hideKeysInStrings(summaryContext(args, notes), lineKeys));
           } catch {
             summary = "";
           }

@@ -52,7 +52,7 @@ import type { CliEnvironment } from "./run.js";
 import { runRuns } from "./runs.js";
 import { locateInWorkspace, relateRealPaths } from "../app/input/security/index.js";
 import { envValue, knownKeyValues } from "../app/input/settings.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
 import { askLine as readLine } from "./terminal.js";
 // N-D 4.4: the explained error with the lock hint (kept apart from the command imports above).
 import { explainedErrorText } from "./error-text.js";
@@ -141,7 +141,28 @@ function language(configLanguage: MessageLanguage | null): MessageLanguage {
 
 function humanFor(configLanguage: MessageLanguage | null): { readonly output: HumanOutput; readonly messages: MessageCatalog } {
   const messages = createMessageCatalog(language(configLanguage));
-  return { output: createHumanOutput(messages), messages };
+  return { output: keysHiddenFirst(createHumanOutput(messages)), messages };
+}
+
+/**
+ * human-lines-key (D7): the renderer whose lines from recorded paths and texts (the run chosen as
+ * latest, revert's summary, apply's progress and summary) get the key values set now hidden in each
+ * string first, before a path is cut, a control character replaced or a key shape hidden; writeHuman
+ * hides them again on the whole line. A line without such a value is drawn as before.
+ */
+function keysHiddenFirst(output: HumanOutput): HumanOutput {
+  const hidden = <T>(value: T): T => hideKeysInStrings(value, currentKey());
+  const applyLine = output.applyProgressLine;
+  const applySummary = output.applySummary;
+  return {
+    ...output,
+    latestChosen: (entry: Parameters<HumanOutput["latestChosen"]>[0]) => output.latestChosen(hidden(entry)),
+    revertSummary: (result: Parameters<HumanOutput["revertSummary"]>[0], context?: Parameters<HumanOutput["revertSummary"]>[1]) => output.revertSummary(hidden(result), context),
+    ...(applyLine === undefined ? {} : { applyProgressLine: (event: Parameters<NonNullable<HumanOutput["applyProgressLine"]>>[0]) => applyLine(hidden(event)) }),
+    ...(applySummary === undefined
+      ? {}
+      : { applySummary: (result: Parameters<NonNullable<HumanOutput["applySummary"]>>[0], context: Parameters<NonNullable<HumanOutput["applySummary"]>>[1]) => applySummary(hidden(result), hidden(context)) }),
+  };
 }
 
 /**

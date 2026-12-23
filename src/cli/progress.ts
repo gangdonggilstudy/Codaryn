@@ -162,10 +162,34 @@ type ProgressRender = (event: JournalEvent) => string | readonly string[] | null
  * record, and since C-6a also the CLI run's, which draws each record as stored
  * (RunObserver.onStoredRecord) and masks with the run's gateway as RunHandle.mask does.
  */
+/**
+ * human-lines-key (changes-mask-review L2): every string of `value` through the run's gate, before a
+ * line cuts a path (shownPath), replaces a control character or hides a key shape in it; null when one
+ * cannot be masked. A recorded string is masked already, so this matters for a raw record only.
+ */
+export function maskedStrings<T>(value: T, mask: (text: string) => MaskedText | null): T | null {
+  let failed = false;
+  const walk = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      const masked = mask(item);
+      if (masked === null) failed = true;
+      return masked ?? item;
+    }
+    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item === "object" && item !== null) return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, walk(child)]));
+    return item;
+  };
+  const out = walk(value) as T;
+  return failed ? null : out;
+}
+
 export function writeProgressLines(event: JournalEvent, mask: (text: string) => MaskedText | null, write: (line: string) => void, render: ProgressRender): void {
+  // The record's strings through the gate first (maskedStrings); the line is masked again below.
+  const shown = maskedStrings(event, mask);
+  if (shown === null) return;
   let lines: readonly string[];
   try {
-    const drawn = render(event);
+    const drawn = render(shown);
     lines = drawn === null ? [] : typeof drawn === "string" ? [drawn] : drawn;
   } catch {
     lines = [];

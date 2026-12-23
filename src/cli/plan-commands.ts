@@ -14,7 +14,7 @@
  */
 
 import { MIN_PLAN_DIGEST_PREFIX, PLAN_ACTION_KINDS, toRunId, toShownWorkspace, workflowSettingsOf } from "../contracts/index.js";
-import type { HumanOutput, JournalRecord, MaskedPlanAction, MessageCatalog, PlanOutput, PrivacyGateway, ReviewOutput, RunId, ShownWorkspace } from "../contracts/index.js";
+import type { ApplyResult, HumanOutput, JournalRecord, MaskedPlanAction, MaskedText, MessageCatalog, PlanOutput, PrivacyGateway, ReviewOutput, RunId, ShownWorkspace } from "../contracts/index.js";
 import type { ApplyApprovalView, ApplyFacts, ApplyLifeHooks } from "../contracts/app.js";
 import { isRunTimestamp, latestRun } from "../store/index.js";
 import { applyLife } from "../app/apply-life.js";
@@ -30,7 +30,7 @@ import type { CliEnvironment } from "./run.js";
 import { argumentsError, cliError, withHint } from "../app/prepare.js";
 import { knownKeyValues } from "../app/input/settings.js";
 import type { KnownKeys } from "../app/input/security/index.js";
-import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { cleanText, hideKeys } from "../app/input/text-safety.js";
 import { LOAD_MESSAGES, loadAny, runArgsOf, prepareFor, recordReview, showPlan } from "../app/plan-view.js";
 import type { PlanViewEnvironment, Prepared } from "../app/plan-view.js";
 
@@ -213,9 +213,9 @@ export async function runPlan(io: PlanCommandEnvironment): Promise<CommandOutcom
   // U-306 (C-7a): the plan view's rules are the app layer's (showPlan); the JSON line and the text are the CLI's.
   const shown = await showPlan(io, parsed.args.form, parsed.args.runId);
   if (!shown.ok) return shown.outcome;
-  // R-103 M-1 (PM, current-key-gaps): the JSON line with the key values set now hidden in every
-  // string (the actions' paths too), as the text hides them; a line without one is as before.
-  if (parsed.args.json) return { output: hideKeysInStrings(shown.output, knownKeyValues(io.env)), exitCode: shown.output.exitCode };
+  // R-103 M-1: the summary is hidden by the app's view already; the paths are data for machines and
+  // stay as they are (R-49, DR-48; PM, current-key-paths).
+  if (parsed.args.json) return { output: shown.output, exitCode: shown.output.exitCode };
   const currentKey = knownKeyValues(io.env);
   // U-195 (DR-69 B-4): a run plan (kind "changes") has its own view (U-191); a plan of mode apply, as before.
   if (shown.kind === "changes") return { text: renderChangesPlan(shown.output, currentKey, io.messages), exitCode: shown.output.exitCode };
@@ -379,9 +379,14 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
   }, args, value, hooks);
   if (questionFailed) throw questionError;
   if (end.kind === "error") return end.outcome;
-  // R-103 M-1 (PM, current-key-gaps): the ApplyResult line with the key values set now hidden in every
-  // string (the applied actions' paths, the notices), as the text hides them; one without is as before.
-  if (end.kind === "applied") return { output: hideKeysInStrings(end.result, knownKeyValues(io.env)), exitCode: end.result.exitCode };
+  // R-103 M-1 (PM, current-key-gaps, current-key-paths): the ApplyResult line's notices (text) with the
+  // key values set now hidden, as the text hides them; the applied paths stay as they are (R-49,
+  // DR-48). A line without such a value is as before.
+  if (end.kind === "applied") {
+    const keys = knownKeyValues(io.env);
+    const output: ApplyResult = { ...end.result, notices: end.result.notices.map((notice) => hideKeys(notice, keys) as MaskedText) };
+    return { output, exitCode: end.result.exitCode };
+  }
   // carried means approval succeeded, even if runLife refused before runReady (e.g. a lock).
   // The old CLI wrote this notice before trying the run; failed approval must not write it.
   announceRun();
@@ -447,8 +452,11 @@ export async function runReview(io: PlanCommandEnvironment): Promise<CommandOutc
   const recorded = await recordReview(io, { form: args.form, run: args.runId, verdict: args.verdict, note: args.note, revertLine: !args.json });
   if (!recorded.ok) return recorded.outcome;
   // R-103 M-1 (PM, current-key-gaps): the checklist as recorded may hold a value a key variable has
-  // only now; the JSON line hides the key values set now in every string, as the text does.
-  if (args.json) return { output: hideKeysInStrings(recorded.output, currentKey), exitCode: recorded.output.exitCode };
+  // only now; the JSON line hides the key values set now in it, as the text does.
+  if (args.json) {
+    const output: ReviewOutput = { ...recorded.output, checklist: recorded.output.checklist.map((item) => hideKeys(item, currentKey) as MaskedText) };
+    return { output, exitCode: recorded.output.exitCode };
+  }
   return { text: renderReview(recorded.output, currentKey, io.messages, recorded.revert), exitCode: recorded.output.exitCode };
 }
 

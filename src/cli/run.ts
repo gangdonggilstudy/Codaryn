@@ -23,6 +23,7 @@
 
 import { toShownWorkspace } from "../contracts/index.js";
 import type {
+  EngineResult,
   JournalEvent,
   MaskedText,
   MessageLanguage,
@@ -32,7 +33,7 @@ import type {
   RunSummaryContext,
 } from "../contracts/index.js";
 import { knownKeyValues } from "../app/input/settings.js";
-import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { cleanText, hideKeys } from "../app/input/text-safety.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
@@ -289,9 +290,16 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
       // As before, when a line after the engine could not be drawn (the life has released the lock).
       return error("internal_error", "the run stopped because of an internal error");
     }
-    // R-103 M-1 (PM, current-key-gaps): the JSON line with the key values set now hidden in every
-    // string, as report --json reads the same run (hideKeysInStrings); the stored result.json is not changed.
-    return { output: hideKeysInStrings(result, knownKeyValues(io.env)), exitCode: result.exitCode };
+    // R-103 M-1 (PM, current-key-gaps, current-key-paths): the JSON line's text fields (the agent's
+    // last message, the plan's summary) with the key values set now hidden, as report shows them; the
+    // paths stay as they are (R-49, DR-48) and the stored result.json is not changed.
+    const keys = knownKeyValues(io.env);
+    const output: EngineResult = {
+      ...result,
+      ...(result.finalMessage === undefined ? {} : { finalMessage: { ...result.finalMessage, text: hideKeys(result.finalMessage.text, keys) as MaskedText } }),
+      ...(result.planSummary === undefined ? {} : { planSummary: hideKeys(result.planSummary, keys) as MaskedText }),
+    };
+    return { output, exitCode: result.exitCode };
   };
   return { ready, observer, finish };
 }

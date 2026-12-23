@@ -85,6 +85,18 @@ function strippedOf(text: string, skip: (cp: number, char: string) => boolean): 
  * left it. A shorter piece stays: it tells little of the key, and ordinary text would match it more often.
  */
 const MIN_KEY_PIECE = 3;
+/**
+ * output-key-pieces: a piece shorter than this must mix two kinds of characters (lower case, upper
+ * case, digits, others) to be hidden. Ordinary text cut before a mark often ends in a short word
+ * ("the", "test") or number that a key may also begin or end with; a random key's piece seldom is one
+ * kind only. Measured on this repository's own lines (output-key-pieces-codex1-01).
+ */
+const SHORT_KEY_PIECE = 6;
+
+function mixesKinds(piece: string): boolean {
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length;
+  return piece.length >= SHORT_KEY_PIECE || kinds >= 2;
+}
 
 /**
  * output-key-pieces: the marks a cut leaves in a text. A current key the engine does not know (not
@@ -153,7 +165,7 @@ function keyPieceSpans(text: string, keys: readonly string[], cut: KeyCutMarks):
     for (const form of shaped === null ? [key] : [key, shaped]) {
       for (const end of ends) {
         for (let length = Math.min(form.length - 1, end); length >= MIN_KEY_PIECE; length -= 1) {
-          if (text.startsWith(form.slice(0, length), end - length)) {
+          if (text.startsWith(form.slice(0, length), end - length) && mixesKinds(form.slice(0, length))) {
             spans.push([end - length, end]);
             break;
           }
@@ -161,7 +173,7 @@ function keyPieceSpans(text: string, keys: readonly string[], cut: KeyCutMarks):
       }
       for (const start of starts) {
         for (let length = Math.min(form.length - 1, text.length - start); length >= MIN_KEY_PIECE; length -= 1) {
-          if (text.startsWith(form.slice(form.length - length), start)) {
+          if (text.startsWith(form.slice(form.length - length), start) && mixesKinds(form.slice(form.length - length))) {
             spans.push([start, start + length]);
             break;
           }

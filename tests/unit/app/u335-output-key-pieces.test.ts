@@ -108,6 +108,13 @@ describe("hideKeys: pieces of a current key next to a cut marker", () => {
     const text = `see ${K18.slice(0, 2)}… and more`;
     assert.equal(hideKeys(text, [K18]), text);
   });
+
+  test("a short piece of one kind of character stays: ordinary text ends in such words and numbers", () => {
+    const wordy = ["the", "Jx4N", "g6Vs", "9Cd", "123"].join("");
+    for (const text of ["cut after the…", "items: the…", `${"x".repeat(20)}\n[... 9 bytes omitted ...]\n123 rows`]) assert.equal(hideKeys(text, [wordy]), text);
+    // the same key's pieces that mix kinds are still hidden
+    assert.equal(hideKeys("cut after theJx…", [wordy]), "cut after [key]…");
+  });
 });
 
 describe("hideKeys: what the key-shape step left of a current key", () => {

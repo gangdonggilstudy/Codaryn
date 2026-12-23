@@ -103,12 +103,18 @@ describe("D5 through the runner: a command stopped while its line is unfinished"
     const script = `process.stdout.write(${JSON.stringify(line)}, () => require("fs").writeFileSync("written.txt", "1")); setTimeout(() => {}, 120000);`;
     const stop = new AbortController();
     const running = runner.run({ executable: "node", args: ["-e", script], cwdAbsolute: root, timeoutMs: 120_000 }, stop.signal);
-    for (let waited = 0; !(await stat(path.join(root, "written.txt")).then(() => true, () => false)); waited += 50) {
-      assert.ok(waited < 60_000, "the child did not write its line");
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    try {
+      for (let waited = 0; !(await stat(path.join(root, "written.txt")).then(() => true, () => false)); waited += 50) {
+        assert.ok(waited < 60_000, "the child did not write its line");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    } finally {
+      // small-leftovers: the child is stopped and waited for however the wait ends, so a child that never
+      // writes its file does not stay until the runner's own 120 s limit after the test has failed.
+      stop.abort();
+      await running.catch(() => undefined);
     }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    stop.abort();
     const ran = await running;
     assert.ok(!("spawnFailed" in ran), JSON.stringify(ran).slice(0, 200));
     assert.equal(ran.stdout.length, PAD, `kept ${ran.stdout.length}`);

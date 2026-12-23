@@ -382,7 +382,8 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
   // R-103 M-1, M-2 (PM, current-key-gaps, current-key-paths, current-key-text): the ApplyResult line's
   // texts (the verifiers' texts, the notices) with the key values set now hidden, as the text hides
   // them; the applied and state paths stay as they are (R-49, DR-48). A line without such a value is
-  // as before. A carried run plan's line is the run display's (createRunDisplay's finish).
+  // as before; a field a stand-in engine leaves out stays out. A carried run plan's line is the run
+  // display's (createRunDisplay's finish).
   if (end.kind === "applied") {
     const keys = knownKeyValues(io.env);
     const output: ApplyResult = {

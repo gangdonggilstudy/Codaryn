@@ -25,7 +25,8 @@ import { parseModelsArgs } from "./args.js";
 import type { CommandOutcome } from "./guard.js";
 import { argumentsError } from "../app/prepare.js";
 import { displayWidth, padEnd, padStart } from "./human/index.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { hideKeys } from "../app/input/text-safety.js";
+import { finalLine } from "../app/input/format.js";
 import { LF } from "../app/config-write.js";
 import { runModelsIn, scrub } from "../app/models-command.js";
 import { modelsJsonText } from "../app/settings-commands.js";
@@ -120,8 +121,8 @@ const wordsOf = (messages: MessageCatalog | undefined): ModelsWords => (messages
 function table(models: readonly ModelsListEntry[], currentId: string | null, words: ModelsWords = ENGLISH_WORDS): string[] {
   const rows = models.map((model) => [
     `${model.id === currentId ? "*" : " "} ${model.number}`,
-    cleanText(model.id),
-    cleanText(model.displayName),
+    finalLine(model.id),
+    finalLine(model.displayName),
     tokens(model.maxInputTokens),
     tokens(model.maxOutputTokens),
   ]);
@@ -149,6 +150,9 @@ const ANTHROPIC_PLACES: ModelsTextPlaces = { modelEnv: CODARYN_MODEL_ENV, field:
  * The text of models. U-156: the lines come from `messages` (models.*) in the person's language; the
  * renderer puts in the values and marks (`: `, `* `, the model ids and names). Without a catalog, the
  * English, which the English catalog gives character for character.
+ * models-text-mask (N-23(h)): each id and name passes `finalLine`, so a key shape split by a control
+ * character is hidden before the control characters become "?" (the caller's whole-text masking can
+ * no longer see it as one key afterwards). A value without a key is shown as cleanText showed it.
  */
 export function renderModels(output: ModelsOutput, withTable: boolean, places: ModelsTextPlaces = ANTHROPIC_PLACES, messages?: MessageCatalog): string {
   const words = wordsOf(messages);
@@ -164,11 +168,11 @@ export function renderModels(output: ModelsOutput, withTable: boolean, places: M
   if (current === null) {
     lines.push(words.noCurrent(places.modelEnv));
   } else {
-    lines.push(`* ${words.currentFrom(current.source)}: ${cleanText(current.id)}${current.listed ? "" : ` ${words.notListed()}`}`);
+    lines.push(`* ${words.currentFrom(current.source)}: ${finalLine(current.id)}${current.listed ? "" : ` ${words.notListed()}`}`);
   }
   const selected = output.selected;
   if (selected !== null) {
-    lines.push(`${words.writtenLabel()}: ${cleanText(selected.id)} ${words.writtenPlace(places.field, selected.created)}`);
+    lines.push(`${words.writtenLabel()}: ${finalLine(selected.id)} ${words.writtenPlace(places.field, selected.created)}`);
     if (selected.overriddenBy !== null) lines.push(words.overridden(selected.overriddenBy, places.field));
   }
   return `${lines.join(LF)}${LF}`;

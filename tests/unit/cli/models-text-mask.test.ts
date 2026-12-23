@@ -29,15 +29,15 @@ function pieces(text: string, value: string): number {
   return found;
 }
 
-/** `codaryn models` (text) with a stand-in lister that lists one model named `displayName`. */
-async function modelsText(env: Record<string, string>, displayName = "model-a"): Promise<string> {
+/** `codaryn models` (text) with a stand-in lister that lists one model, `id` named `displayName`. */
+async function modelsText(env: Record<string, string>, displayName = "model-a", id = "model-a"): Promise<string> {
   const outcome = await runModels({
     argv: ["models"],
     env,
     cwd: "D:/synthetic-models-text",
     readFile: async () => "",
     loadEnvFile: () => {},
-    listModels: async () => ({ ok: true, models: [{ id: "model-a", displayName, createdAt: null, maxInputTokens: null, maxOutputTokens: null }] }),
+    listModels: async () => ({ ok: true, models: [{ id, displayName, createdAt: null, maxInputTokens: null, maxOutputTokens: null }] }),
   });
   assert.ok("text" in outcome, JSON.stringify(outcome));
   return outcome.text;
@@ -52,6 +52,11 @@ describe("models (text): a key shape split by a control character is hidden", ()
 
     test(`in a listed name, split by ${name}: no piece, [key] in its place`, async () => {
       const text = await modelsText({ ANTHROPIC_API_KEY: CURRENT }, `Name ${split(KEY_SHAPE, separator)}`);
+      assert.deepEqual({ pieces: pieces(text, KEY_SHAPE), hidden: text.includes("[key]") }, { pieces: 0, hidden: true });
+    });
+
+    test(`in a listed id, split by ${name}: no piece, [key] in its place`, async () => {
+      const text = await modelsText({ ANTHROPIC_API_KEY: CURRENT }, "Name", `id-${split(KEY_SHAPE, separator)}`);
       assert.deepEqual({ pieces: pieces(text, KEY_SHAPE), hidden: text.includes("[key]") }, { pieces: 0, hidden: true });
     });
 

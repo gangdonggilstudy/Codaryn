@@ -234,7 +234,9 @@ test("G-C propose_plan: a link is not a plan source", async (t) => {
   try {
     try {
       await fs.symlink(path.join(fx.root, "real.txt"), path.join(fx.root, "link.txt"), "file");
-    } catch {
+    } catch (error) {
+      // Only an OS or user that cannot make a file link skips (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       t.skip("file links cannot be created here (needs a privilege on Windows)");
       return;
     }
@@ -290,6 +292,83 @@ test("G-C propose_plan: sources over MAX_PLAN_SOURCE_BYTES in total are too_larg
       "too_large",
     );
     assert.equal(saved.length, 0);
+  } finally {
+    await fx.cleanup();
+  }
+});
+
+/**
+ * U-288 (13절), skip-hardening (b): the source size limit at its exact edge, with lstat sizes faked
+ * (no real 4 GiB file): a total of exactly MAX_PLAN_SOURCE_BYTES is not too_large, one byte more is
+ * too_large at the action or file that crosses it, for propose_plan (workflow-tools.ts checkPlan) and
+ * propose_changes (checkChanges). Only the size is faked: the plan at the edge is hashed from the real
+ * files and stored once.
+ */
+function sizedOps(sizes: Readonly<Record<string, bigint>>): Partial<PlanFileOps> {
+  return {
+    async lstat(target) {
+      const stat = await fs.lstat(target, { bigint: true });
+      const size = sizes[path.basename(target)];
+      if (stat.isFile() && size !== undefined) Object.defineProperty(stat, "size", { value: size });
+      return stat;
+    },
+  };
+}
+
+/** A recorder for propose_changes plans: it keeps how many files each stored plan has. */
+function changesRecorder() {
+  const saved: number[] = [];
+  const planRecorder: PlanRecorder = {
+    async savePlan() {
+      throw new Error("propose_changes stores a changes plan only");
+    },
+    async saveChangesPlan(plan) {
+      saved.push(plan.files.length);
+      return sha(JSON.stringify(plan));
+    },
+  };
+  return { planRecorder, saved };
+}
+
+async function proposeChanges(
+  fx: Fixture,
+  files: readonly { path: string; change: "modify" | "create" }[],
+  fileOps: Partial<PlanFileOps>,
+  planRecorder: PlanRecorder,
+): Promise<RawWorkflowToolOutcome> {
+  const runner = createToolRunner({ workspace: fx.workspace, privacy: createFakePrivacy(), fileOps, planRecorder });
+  assert.ok(runner.executeWorkflowTool !== undefined);
+  return runner.executeWorkflowTool({ id: "c1", name: "propose_changes", args: { summary: "edit files", files } }, never);
+}
+
+test("U-288 propose_plan: a total of exactly MAX_PLAN_SOURCE_BYTES is accepted, one byte more is too_large", async () => {
+  const fx = await fixture({ "a.txt": "alpha", "b.txt": "bravo" });
+  try {
+    const half = BigInt(MAX_PLAN_SOURCE_BYTES) / 2n;
+    const actions: PlanActionArgs[] = [{ kind: "discard", path: "a.txt" }, { kind: "discard", path: "b.txt" }];
+    const { planRecorder, saved } = recorder();
+    const atLimit = await propose(fx, actions, { planRecorder, fileOps: sizedOps({ "a.txt": half, "b.txt": half }) });
+    assert.equal(atLimit.ok, true, JSON.stringify(atLimit));
+    assert.deepEqual(saved.map((plan) => plan.length), [2]);
+    assertRejected(await propose(fx, actions, { planRecorder, fileOps: sizedOps({ "a.txt": half, "b.txt": half + 1n }) }), 1, "too_large");
+    assert.equal(saved.length, 1, "the plan over the limit is not stored");
+  } finally {
+    await fx.cleanup();
+  }
+});
+
+test("U-288 propose_changes: a total of exactly MAX_PLAN_SOURCE_BYTES is accepted, one byte more is too_large", async () => {
+  const fx = await fixture({ "a.txt": "alpha", "b.txt": "bravo" });
+  try {
+    const half = BigInt(MAX_PLAN_SOURCE_BYTES) / 2n;
+    const files = [{ path: "a.txt", change: "modify" as const }, { path: "b.txt", change: "modify" as const }];
+    const { planRecorder, saved } = changesRecorder();
+    const atLimit = await proposeChanges(fx, files, sizedOps({ "a.txt": half, "b.txt": half }), planRecorder);
+    assert.equal(atLimit.ok, true, JSON.stringify(atLimit));
+    assert.deepEqual(saved, [2]);
+    const over = await proposeChanges(fx, files, sizedOps({ "a.txt": half, "b.txt": half + 1n }), planRecorder);
+    assert.deepEqual([over.ok, over.ok ? null : over.code, over.ok ? null : over.message], [false, "invalid_plan", "plan rejected: file 1: too_large"]);
+    assert.deepEqual(saved, [2], "the plan over the limit is not stored");
   } finally {
     await fx.cleanup();
   }

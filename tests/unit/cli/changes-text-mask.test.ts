@@ -5,10 +5,13 @@
  * - changes: the path and each line of the region had their control characters replaced ("?")
  *   before the whole text was masked, so a key shape split by a TAB, CR or ESC was no longer one key.
  *   Now the path and each line end with finalLine (key shapes hidden across control characters
- *   first). Each line is finished on its own: the region keeps the file's lines and places, and a
- *   key shape split by a line break in a file's text (two lines) is not covered here. Hiding across
- *   line breaks in the whole text first also swallowed the lines after a key that hold only key
- *   characters, so a change on them showed as no difference; that choice is the PM's.
+ *   first). changes-lines-mask (PM choice (c)): the region is found on the file's own lines, and the
+ *   lines shown come from the file's text with key shapes hidden across line breaks too, each line
+ *   kept (format.ts hideKeysKeepingLines), so lines, places and "no difference" are the file's. A
+ *   line after a key that starts with key characters keeps its place and its change; those leading
+ *   characters show as [key] (they cannot be told from the rest of a key split by the line break).
+ * - order (models review L1): the current key is hidden before key shapes, so a current key holding a
+ *   character no key shape takes (`.`) is not cut into a hidden key shape and a visible rest.
  * - init: a listed id or name had its control characters replaced before the key was hidden.
  * - progress (the English lines, when no renderer is given): they had no key-shape step at all, only
  *   the run's gateway (registered values); a path was cleaned and cut before it was masked. Now a
@@ -38,6 +41,8 @@ const OPENAI_SECRET = made(48, 11, 5);
 /** A made value of the OpenAI project key shape, put together the same way. */
 const OPENAI_SHAPE = ["sk", "proj", OPENAI_SECRET].join("-");
 const CURRENT = ["synthetic", "changes", "text", made(10, 7, 2)].join("-");
+/** A made current key of the Anthropic shape with a `.` inside: a key shape takes only the part before it. */
+const DOTKEY = `${["sk", "ant", made(12, 5, 3)].join("-")}.${made(12, 3, 7)}`;
 /** Control characters that stay inside one line of a file's text. */
 const IN_LINE: readonly (readonly [string, string])[] = [["TAB", "\t"], ["CR", "\r"], ["ESC", "\u001b"]];
 const SEPARATORS: readonly (readonly [string, string])[] = [...IN_LINE, ["LF", "\n"], ["CRLF", "\r\n"]];
@@ -66,11 +71,11 @@ function fileView(over: Partial<Omit<ChangedFileView, "path" | "before" | "after
   };
 }
 
-/** `codaryn changes` as text and as JSON, for one changed file, with a stand-in app. */
-async function changesOf(file: ChangedFileView): Promise<{ readonly text: string; readonly json: string }> {
+/** `codaryn changes` as text and as JSON, for one changed file, with a stand-in app and `key` as the current key. */
+async function changesOf(file: ChangedFileView, key = CURRENT): Promise<{ readonly text: string; readonly json: string }> {
   const output: ChangesOutput = { schemaVersion: 1, kind: "changes", runId: "run-1", exitCode: 0, masking: "current_secrets", files: [file] };
   const app = { changes: async () => ({ ok: true as const, output }) };
-  const env = { ANTHROPIC_API_KEY: CURRENT };
+  const env = { ANTHROPIC_API_KEY: key };
   const text = await runChanges({ argv: ["changes", "--workspace", "w", "--run", "run-1"], env, app });
   const json = await runChanges({ argv: ["changes", "--workspace", "w", "--run", "run-1", "--json"], env, app });
   assert.ok("text" in text && "text" in json, JSON.stringify({ text, json }));
@@ -78,7 +83,7 @@ async function changesOf(file: ChangedFileView): Promise<{ readonly text: string
 }
 
 describe("changes (text): a key shape split by a control character is hidden, as in --json", () => {
-  for (const [name, separator] of IN_LINE) {
+  for (const [name, separator] of SEPARATORS) {
     test(`in a changed line, split by ${name}: no piece, [key] in its place; --json has none either`, async () => {
       const { text, json } = await changesOf(fileView({ after: `a\nline ${split(KEY_SHAPE, separator)} end\nb\n` }));
       assert.deepEqual({ text: pieces(text, SECRET), hidden: text.includes("[key]"), json: pieces(json, SECRET) }, { text: 0, hidden: true, json: 0 });
@@ -109,7 +114,49 @@ describe("changes (text): a key shape split by a control character is hidden, as
 
   test("a key at a line's end keeps the next line and its change: lines and places are the file's", async () => {
     const { text } = await changesOf(fileView({ before: `KEY=${KEY_SHAPE}\nNEXT=0\n`, after: `KEY=${KEY_SHAPE}\nNEXT=1\n` }));
-    assert.deepEqual(text.split("\n").slice(2), ["@@ -2,1 +2,1 @@", "- NEXT=0", "+ NEXT=1", ""]);
+    // NEXT starts with key characters, so it cannot be told from the rest of a key split by the line break.
+    assert.deepEqual(text.split("\n").slice(2), ["@@ -2,1 +2,1 @@", "- [key]=0", "+ [key]=1", ""]);
+  });
+});
+
+describe("changes (text): the region is the file's, with or without a key in it", () => {
+  test("a key changed in place is a changed line, shown hidden on both sides", async () => {
+    const other = ["sk", "ant", "api03", made(48, 7, 3)].join("-");
+    const { text } = await changesOf(fileView({ before: `a\nx = ${KEY_SHAPE}\n`, after: `a\nx = ${other}\n` }));
+    assert.deepEqual(text.split("\n").slice(2), ["@@ -2,1 +2,1 @@", "- x = [key]", "+ x = [key]", ""]);
+  });
+
+  test("after a key split by a line break, a later change keeps the file's line numbers", async () => {
+    const lines = (last: string): string => `a\nx ${split(KEY_SHAPE, "\n")} end\nplain\n${last}\n`;
+    const { text } = await changesOf(fileView({ before: lines("c"), after: lines("C") }));
+    assert.deepEqual(text.split("\n").slice(2), ["@@ -5,1 +5,1 @@", "- c", "+ C", ""]);
+  });
+
+  test("a key split by a line break in a changed region: one [key] per line, the lines kept", async () => {
+    const { text } = await changesOf(fileView({ after: `a\nx ${split(KEY_SHAPE, "\r\n")} end\nb\n` }));
+    assert.deepEqual(text.split("\n").slice(2), ["@@ -2,0 +2,2 @@", "+ x [key]", "+ [key] end", ""]);
+  });
+});
+
+describe("changes and init (text): the current key is hidden before key shapes (models review L1)", () => {
+  test("a current key with a `.` in a path: no piece", async () => {
+    const { text } = await changesOf(fileView({ path: `dir/${DOTKEY}.md` }), DOTKEY);
+    assert.deepEqual({ pieces: pieces(text, DOTKEY), hidden: text.includes("[key]") }, { pieces: 0, hidden: true });
+  });
+
+  test("a current key with a `.` in a changed line: no piece", async () => {
+    const { text } = await changesOf(fileView({ after: `a\ntoken ${DOTKEY} end\nb\n` }), DOTKEY);
+    assert.deepEqual({ pieces: pieces(text, DOTKEY), hidden: text.includes("[key]") }, { pieces: 0, hidden: true });
+  });
+
+  test("a current key with a `.`, split by a line break in a changed region: no piece", async () => {
+    const { text } = await changesOf(fileView({ after: `a\ntoken ${split(DOTKEY, "\n")} end\nb\n` }), DOTKEY);
+    assert.deepEqual({ pieces: pieces(text, DOTKEY), hidden: text.includes("[key]") }, { pieces: 0, hidden: true });
+  });
+
+  test("a current key with a `.` in a listed name of the init table: no piece", async () => {
+    const table = await initModelTable(`Name ${DOTKEY}`, "model-a", DOTKEY);
+    assert.deepEqual({ pieces: pieces(table, DOTKEY), hidden: table.includes("[key]") }, { pieces: 0, hidden: true });
   });
 });
 
@@ -140,14 +187,15 @@ describe("changes (text): an output without keys is written as before", () => {
 
 /**
  * The model question of `codaryn init` in a terminal (create, provider 1, model 1, language), with a
- * stand-in lister that lists one model, `id` named `displayName`; nothing is written to disk.
+ * stand-in lister that lists one model, `id` named `displayName`, and `key` as the key; nothing is
+ * written to disk.
  */
-async function initModelTable(displayName: string, id = "model-a"): Promise<string> {
+async function initModelTable(displayName: string, id = "model-a", key = CURRENT): Promise<string> {
   const answers = ["y", "1", "1", "en"];
   const asked: string[] = [];
   const io: InitEnvironment = {
     argv: ["init", "--config", "D:/synthetic-changes-text/config.json"],
-    env: { ANTHROPIC_API_KEY: CURRENT },
+    env: { ANTHROPIC_API_KEY: key },
     cwd: "D:/synthetic-changes-text",
     platform: "win32",
     defaultConfig: null,

@@ -189,13 +189,17 @@ export const TOKEN_SHAPE_CELLS = 8;
  * nothing). A token away from key shapes, and a text without tokens, give what they gave before.
  */
 function hideKeyShapes(text: string): string {
-  // For each unit of the view: where its character (or token) starts and ends in `text`.
+  // For each unit of the view: where its character (or token) starts and ends in `text`. The view is
+  // gathered as pieces (one code point, or a token's cells) and joined once (shape-view-array: a
+  // string grown and read back at every token took square time).
   const starts: number[] = [];
   const ends: number[] = [];
   const tokenAt = new Set<number>();
-  let view = "";
+  const pieces: string[] = [];
+  let length = 0;
   const add = (shown: string, start: number, end: number): void => {
-    view += shown;
+    pieces.push(shown);
+    length += shown.length;
     for (let unit = 0; unit < shown.length; unit += 1) {
       starts.push(start);
       ends.push(end);
@@ -214,12 +218,14 @@ function hideKeyShapes(text: string): string {
     // Every shape starts with `sk-`. The word `sk` right before a token must not start one with the
     // token as its hyphen: its `k` is `K` in the view, still a key character for a shape before it
     // (shape-token-lows Low-1: one pass, where looking again from each place took square time).
-    if (view.endsWith("sk")) view = `${view.slice(0, -1)}K`;
-    for (let cell = 0; cell < TOKEN_SHAPE_CELLS; cell += 1) tokenAt.add(view.length + cell);
+    const last = pieces.length - 1;
+    if (pieces[last] === "k" && pieces[last - 1] === "s") pieces[last] = "K";
+    for (let cell = 0; cell < TOKEN_SHAPE_CELLS; cell += 1) tokenAt.add(length + cell);
     done = token.index + token[0].length;
     add(TOKEN_CELL.repeat(TOKEN_SHAPE_CELLS), token.index, done);
   }
   addText(done, text.length);
+  const view = pieces.join("");
   const spans: [number, number][] = [];
   for (const match of view.matchAll(new RegExp(KEY_MASK_SHAPES, "g"))) {
     // A token just before the shape is taken in here.

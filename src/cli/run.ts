@@ -40,7 +40,7 @@ import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
 import { parseArgs } from "./args.js";
 import type { Assemble } from "../app/assembly.js";
-import { PROGRESS_PREFIX, englishProgressLines, writeProgressLines } from "./progress.js";
+import { PROGRESS_PREFIX, englishProgressLines, keysHiddenStrings, maskedStrings, onDrawnPart, writeProgressLines } from "./progress.js";
 import { journalWithEvents } from "../app/events.js";
 import { MODEL_NOT_FOUND_HINT, defaultConfigNotice, runLife } from "../app/run-life.js";
 import type { ApprovedRunPlan, RunLifeEnd, RunLifeEnvironment } from "../app/run-life.js";
@@ -240,7 +240,13 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
         return null;
       }
     };
-    const render = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
+    // human-lines-key (D7): the key values set now hidden in the record's strings before a line is
+    // drawn from them, so a path cut at 200 characters, a control character replaced by `?` or a key
+    // shape hidden first cannot leave a piece of one (write hides them again on the whole line).
+    const lineKeys = knownKeyValues(io.env);
+    const draw = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
+    // human-lines-fix (review L-5): on the part of the record a line can be drawn from (onDrawnPart).
+    const render = (event: JournalEvent) => draw(onDrawnPart(event, (part) => keysHiddenStrings(part, lineKeys)) ?? event);
     let announced = defaultDisplay === null;
     const drawing: RunObserver =
       write === undefined
@@ -271,7 +277,7 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
         questions = undefined;
       }
     }
-    confirm = args.quiet || io.ask === undefined ? undefined : terminalConfirm(io.ask, questions ?? createMessageCatalog("en"));
+    confirm = args.quiet || io.ask === undefined ? undefined : terminalConfirm(io.ask, questions ?? createMessageCatalog("en"), knownKeyValues(io.env));
     notes.couldAsk = confirm !== undefined;
     stored = drawing.onStoredRecord;
   };
@@ -296,7 +302,26 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
         if (shown !== undefined) {
           let summary = "";
           try {
-            summary = shown.output.runSummary(result, summaryContext(args, notes));
+            // human-lines-key (D7), human-lines-fix (review L-4): from the result and the context with
+            // each string through the run's gate and the key values set now hidden first, before the
+            // summary cuts a path or quotes the agent's text. A string the gate cannot mask leaves the
+            // summary out, as a progress line is left out.
+            const lineKeys = knownKeyValues(io.env);
+            const gate = (text: string): MaskedText | null => {
+              const masked = gateway.mask(text);
+              return masked.ok ? masked.text : null;
+            };
+            const maskedResult = maskedStrings(result, gate);
+            const maskedContext = maskedStrings(summaryContext(args, notes), gate);
+            if (maskedResult !== null && maskedContext !== null) {
+              const shownResult = keysHiddenStrings(maskedResult, lineKeys);
+              // human-lines-judged (review L1): the changed files counted by their paths as recorded, given
+              // only when hiding made two of them look the same (otherwise the context is as before).
+              const paths = (value: EngineResult): number => new Set((Array.isArray(value.changes) ? value.changes : []).map((change) => String(change.path))).size;
+              const recorded = paths(result);
+              const context = { ...keysHiddenStrings(maskedContext, lineKeys), ...(paths(shownResult) < recorded ? { changedFiles: recorded } : {}) };
+              summary = shown.output.runSummary(shownResult, context);
+            }
           } catch {
             summary = "";
           }

@@ -15,7 +15,7 @@
 import { ALL_TOOL_NAMES } from "../contracts/index.js";
 import type { Journal, JournalEvent, MaskedText, PrivacyGateway } from "../contracts/index.js";
 import { createFailedCalls } from "./failed-calls.js";
-import { safeToken } from "../app/input/text-safety.js";
+import { hideKeys, safeToken } from "../app/input/text-safety.js";
 // N-23(h): a path is shown as the renderer shows it (format.ts shownPath): key shapes hidden across
 // control characters, control characters replaced, and only then cut at MAX_SHOWN_PATH characters, so
 // a cut cannot leave the start of a key shape too short to be found.
@@ -162,10 +162,112 @@ type ProgressRender = (event: JournalEvent) => string | readonly string[] | null
  * record, and since C-6a also the CLI run's, which draws each record as stored
  * (RunObserver.onStoredRecord) and masks with the run's gateway as RunHandle.mask does.
  */
+/**
+ * human-lines-judged (review M1): the fields a renderer judges by a closed list or a pattern, which stay
+ * as recorded. The gate or the key hiding would turn a registered value equal to such a word (`pass`,
+ * `verified`, `not_writable`) into a token, and the renderer would then leave the line out, count it
+ * wrong or show "?". Each is judged so (src/cli/human/output.ts, output-summary.ts, output-history.ts and
+ * the English lines below): the record's `type` (switch); `provider`, `permission`, `code`, `errorCode`,
+ * `kind`, `phase`, `by`, `planRecordsUncheckedCause` (isOneOf or token); `tool` (ALL_TOOL_NAMES);
+ * `outcome`, `status`, `reason` (=== and validStatusReason); `decision` (=== "allow_once"); `runId`,
+ * `planRunId` (toRunId); `digest` (DIGEST); `policySource`, `workspaceForm` (===). A line drawn from
+ * them is masked again (the last gate, finalLine), as before.
+ */
+export const JUDGED_FIELDS: ReadonlySet<string> = new Set([
+  "type", "provider", "tool", "permission", "code", "errorCode", "kind", "phase", "outcome", "status", "reason",
+  "decision", "by", "runId", "planRunId", "digest", "policySource", "workspaceForm", "planRecordsUncheckedCause",
+]);
+
+/** `value` with `change` on every string but a JUDGED_FIELDS one (kept as it is, nested values too); null when `change` gives null. */
+function changedStrings<T>(value: T, change: (text: string) => string | null): T | null {
+  let failed = false;
+  const walk = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      const changed = change(item);
+      if (changed === null) failed = true;
+      return changed ?? item;
+    }
+    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item === "object" && item !== null) return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, JUDGED_FIELDS.has(name) ? child : walk(child)]));
+    return item;
+  };
+  const out = walk(value) as T;
+  return failed ? null : out;
+}
+
+/**
+ * human-lines-key (changes-mask-review L2): every free-text string of `value` (every one but a
+ * JUDGED_FIELDS one) through the run's gate, before a line cuts a path (shownPath), replaces a control
+ * character or hides a key shape in it; null when one cannot be masked. A recorded string is masked
+ * already, so this matters for a raw record only.
+ */
+export function maskedStrings<T>(value: T, mask: (text: string) => MaskedText | null): T | null {
+  return changedStrings(value, mask);
+}
+
+/** human-lines-judged: every free-text string of `value` (as maskedStrings) with the key values set now hidden. */
+export function keysHiddenStrings<T>(value: T, keys: readonly string[]): T {
+  return changedStrings(value, (text) => hideKeys(text, keys)) as T;
+}
+
+/**
+ * human-lines-fix (review L-5): the part of a record a progress line can be drawn from, so the gate and
+ * the key hiding do not walk text no line shows: a model request's system text and messages, a model
+ * response's text and calls (neither renderer draws a line for it), and a tool result's content unless
+ * it is a successful run_command or query_table result, whose line reads its payload. Every other field
+ * is kept, so the lines are as before.
+ */
+export function drawnPart(event: JournalEvent): JournalEvent {
+  switch (event.type) {
+    case "model_request":
+      return { ...event, system: null, newMessages: [] };
+    case "model_response":
+      return { ...event, text: "" as MaskedText, toolCalls: [] };
+    case "tool_result": {
+      const result = event.result as { readonly ok?: unknown; readonly tool?: unknown; readonly content?: unknown };
+      const readsContent = result.ok === true && (result.tool === "run_command" || result.tool === "query_table");
+      return readsContent || typeof result.content !== "string" ? event : ({ ...event, result: { ...event.result, content: "" } } as JournalEvent);
+    }
+    default:
+      return event;
+  }
+}
+
+/**
+ * human-lines-fix (review L-5): `change` (the gate, the key hiding) on the drawn part of `event` only,
+ * and the fields drawnPart left out put back as they were, so a renderer still gets the record whole
+ * (as stored when nothing changed). Those fields are never drawn. Null when `change` gives null.
+ * NOTE (human-lines-judged, review of human-lines-fix): the fields put back are NOT masked or key-hidden
+ * first. If a renderer starts to read one (a model request's messages, a model response's text, a tool
+ * result's content beyond run_command and query_table), take it out of drawnPart's list, or that field's
+ * line loses this step and only the last gate on the finished line is left.
+ */
+export function onDrawnPart(event: JournalEvent, change: (part: JournalEvent) => JournalEvent | null): JournalEvent | null {
+  const part = change(drawnPart(event));
+  if (part === null) return null;
+  switch (event.type) {
+    case "model_request":
+      return { ...part, system: event.system, newMessages: event.newMessages } as JournalEvent;
+    case "model_response":
+      return { ...part, text: event.text, toolCalls: event.toolCalls } as JournalEvent;
+    case "tool_result": {
+      const original = event.result as { readonly content?: unknown };
+      const changed = part as { readonly result: object };
+      return drawnPart(event) === event ? part : ({ ...part, result: { ...changed.result, content: original.content } } as JournalEvent);
+    }
+    default:
+      return part;
+  }
+}
+
 export function writeProgressLines(event: JournalEvent, mask: (text: string) => MaskedText | null, write: (line: string) => void, render: ProgressRender): void {
+  // The drawn part of the record (onDrawnPart) through the gate first (maskedStrings); the line is
+  // masked again below.
+  const shown = onDrawnPart(event, (part) => maskedStrings(part, mask));
+  if (shown === null) return;
   let lines: readonly string[];
   try {
-    const drawn = render(event);
+    const drawn = render(shown);
     lines = drawn === null ? [] : typeof drawn === "string" ? [drawn] : drawn;
   } catch {
     lines = [];

@@ -670,6 +670,12 @@ export type DoctorText = {
  *   progress line. `report --json` does not carry the count (PM Q-3).
  */
 export interface RunSummaryContext {
+  /**
+   * human-lines-judged (review L1): how many different paths the result's changes have as recorded,
+   * counted before the key values set now are hidden in them (two paths that differ only in a key then
+   * look the same). The summary's file count and its "more" line use it; absent, the paths shown are counted.
+   */
+  readonly changedFiles?: number;
   readonly workspaceForm: "current" | "given" | "task";
   readonly configDefault: DefaultConfigDisplay | null;
   readonly profileApplied: boolean;

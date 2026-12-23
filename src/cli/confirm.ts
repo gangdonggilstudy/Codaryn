@@ -12,7 +12,7 @@
  */
 
 import type { ConfirmAnswer, ConfirmPermission, ConfirmRequest, MessageCatalog } from "../contracts/index.js";
-import { cleanText } from "../app/input/text-safety.js";
+import { cleanText, hideKeys } from "../app/input/text-safety.js";
 
 /** apply's yes answers (plan-commands), compared trimmed and in lower case. */
 const YES = new Set(["y", "yes", "예", "네"]);
@@ -20,10 +20,15 @@ const YES = new Set(["y", "yes", "예", "네"]);
 /** A terminal's one-line question (main gives it only when standard input and stderr are terminals). */
 export type AskLine = (question: string, signal: AbortSignal) => Promise<string | null>;
 
-/** The question line for a command permission, ending in one space for the answer. */
-export function confirmQuestion(request: ConfirmRequest, messages: MessageCatalog): string {
+/**
+ * The question line for a command permission, ending in one space for the answer. human-lines-judged
+ * (review L2): with `keys` (the key values set now), they are hidden in the executable first, before its
+ * control characters are replaced, so a key split by one is still found; without, as before.
+ */
+export function confirmQuestion(request: ConfirmRequest, messages: MessageCatalog, keys: readonly string[] = []): string {
   const count = Number.isSafeInteger(request.argumentCount) && request.argumentCount >= 0 ? request.argumentCount : 0;
-  return `${messages.format("confirm.question.command", { count })}: ${cleanText(request.subject)} ${messages.format("prompt.yes_no_default_no")} `;
+  const subject = keys.length === 0 ? request.subject : hideKeys(request.subject, keys);
+  return `${messages.format("confirm.question.command", { count })}: ${cleanText(subject)} ${messages.format("prompt.yes_no_default_no")} `;
 }
 
 /** What a line read means: allow this call once, deny it, or no answer (no line). */
@@ -36,12 +41,12 @@ export function confirmAnswerOf(line: string | null): ConfirmAnswer {
  * EngineDeps.confirm over a terminal. Only a command permission has a question text; any other is
  * not asked (no answer, so denied by default).
  */
-export function terminalConfirm(ask: AskLine, messages: MessageCatalog): ConfirmPermission {
+export function terminalConfirm(ask: AskLine, messages: MessageCatalog, keys: readonly string[] = []): ConfirmPermission {
   return async (request, signal) => {
     if (request.permission !== "command") return { decision: "dismissed" };
     let line: string | null;
     try {
-      line = await ask(confirmQuestion(request, messages), signal);
+      line = await ask(confirmQuestion(request, messages, keys), signal);
     } catch {
       line = null;
     }

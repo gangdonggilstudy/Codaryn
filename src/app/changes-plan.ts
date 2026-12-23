@@ -1,8 +1,8 @@
 /**
  * U-196 (DR-69 B-3, B-4): a `run` plan (plan.json `kind: "changes"`, the store's loadAnyPlan) through
- * the app layer, for the GUI's plan screen and its check before the approval. PM (a), AC-D16: the
- * CLI's `plan` and `apply` choose by the plan's kind in na-core's U-195; once its `plan` shows a run
- * plan, the app's plan() takes it from there and this view goes. Until then:
+ * the app layer, for the GUI's check before the approval (checkApply). PM (a), AC-D16: the app's plan()
+ * shows a run plan through the shared showPlan (plan-view.ts's changesView, as the CLI's `plan`) since
+ * app-plan-showplan; the view below stays for that check only:
  * - The view: nc-human's changesPlanOutput (U-191) on the loaded plan, with the secrets these settings
  *   register now (DR-28: a planned path that masks otherwise now is plan_secrets_differ, nothing
  *   shown), and the plan run's records-changed mark.

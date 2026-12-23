@@ -12,7 +12,7 @@
  * renderer does: a failed call, and a command that exited with a code other than 0 or timed out.
  */
 
-import { ALL_TOOL_NAMES } from "../contracts/index.js";
+import { ALL_TOOL_NAMES, PRIVATE_REVIEW_ITEM } from "../contracts/index.js";
 import type { Journal, JournalEvent, MaskedText, PrivacyGateway } from "../contracts/index.js";
 import { createFailedCalls } from "./failed-calls.js";
 import { hideKeys, safeToken } from "../app/input/text-safety.js";
@@ -163,26 +163,39 @@ type ProgressRender = (event: JournalEvent) => string | readonly string[] | null
  * (RunObserver.onStoredRecord) and masks with the run's gateway as RunHandle.mask does.
  */
 /**
- * human-lines-judged (review M1): the fields a renderer judges by a closed list or a pattern, which stay
- * as recorded. The gate or the key hiding would turn a registered value equal to such a word (`pass`,
- * `verified`, `not_writable`) into a token, and the renderer would then leave the line out, count it
- * wrong or show "?". Each is judged so (src/cli/human/output.ts, output-summary.ts, output-history.ts and
- * the English lines below): the record's `type` (switch); `provider`, `permission`, `code`, `errorCode`,
- * `kind`, `phase`, `by`, `planRecordsUncheckedCause` (isOneOf or token); `tool` (ALL_TOOL_NAMES);
- * `outcome`, `status`, `reason` (=== and validStatusReason); `decision` (=== "allow_once"); `runId`,
- * `planRunId` (toRunId); `digest` (DIGEST); `policySource`, `workspaceForm` (===). A line drawn from
- * them is masked again (the last gate, finalLine), as before.
+ * human-lines-judged (review M1), cli-lows-fix (review L1), judged-fields: the fields a renderer judges by a
+ * closed list or a pattern, which stay as recorded, for a run's lines and summary (this file, run.ts) and an
+ * apply's (plan-commands.ts) alike. The gate or the key hiding would turn a registered value equal to such a
+ * word (`pass`, `verified`, `not_writable`) into a token, and the renderer would then leave the line out,
+ * count it wrong or show "?". Each is judged so, and shows nothing else of itself (src/cli/human/output.ts
+ * progressLine, applyProgressLine and applySummary, output-summary.ts, output-history.ts, and the English
+ * lines below):
+ * - the record's `type` (switch);
+ * - `provider`, `permission`, `code`, `errorCode`, `kind`, `phase`, `by`, `planRecordsUncheckedCause`
+ *   (isOneOf, or token/safeToken when not in the list); `tool` (ALL_TOOL_NAMES);
+ * - `outcome`, `status`, `reason` (=== and validStatusReason); `decision` (=== "allow_once");
+ * - `approval`, `unsafeMoveConsent` (APPROVAL_CHANNELS), `problem` (PLAN_ITEM_PROBLEMS), `noticeKinds`
+ *   (APPLY_NOTICE_KINDS) — an apply's, read by applyProgressLine and applySummary only;
+ * - `runId`, `planRunId` (toRunId); `digest` (DIGEST); `policySource`, `workspaceForm` (===).
+ * A line drawn from them is masked again (the last gate, finalLine), as before.
  */
 export const JUDGED_FIELDS: ReadonlySet<string> = new Set([
   "type", "provider", "tool", "permission", "code", "errorCode", "kind", "phase", "outcome", "status", "reason",
-  "decision", "by", "runId", "planRunId", "digest", "policySource", "workspaceForm", "planRecordsUncheckedCause",
+  "decision", "by", "approval", "unsafeMoveConsent", "problem", "noticeKinds", "runId", "planRunId", "digest",
+  "policySource", "workspaceForm", "planRecordsUncheckedCause",
 ]);
 
-/** `value` with `change` on every string but a JUDGED_FIELDS one (kept as it is, nested values too); null when `change` gives null. */
-function changedStrings<T>(value: T, change: (text: string) => string | null): T | null {
+/**
+ * `value` with `change` on every string but a JUDGED_FIELDS one (kept as it is, nested values too); null when
+ * `change` gives null. judged-fields (review L1): a string that is the checklist's built-in item
+ * (PRIVATE_REVIEW_ITEM, a fixed sentence and no secret) is kept as well, so the renderer still knows it
+ * (builtinReviewItemText) when a registered value is one of its words. plan-commands.ts's apply lines use it too.
+ */
+export function changedStrings<T>(value: T, change: (text: string) => string | null): T | null {
   let failed = false;
   const walk = (item: unknown): unknown => {
     if (typeof item === "string") {
+      if (item === PRIVATE_REVIEW_ITEM) return item;
       const changed = change(item);
       if (changed === null) failed = true;
       return changed ?? item;

@@ -77,6 +77,8 @@ const INTEGRITY_NOTICE = "protected material changed or could not be checked dur
 const VERIFIER_NOT_RUN_EVIDENCE = "the verifier could not be run";
 const VERIFIER_NOT_RUN_CHECKED = "nothing: the verifier did not complete";
 const UNMASKABLE_EVIDENCE = "the verifier's result could not be masked, so it is not shown";
+/** verifier-mask-fix: the id of that fallback result when the verifier's own id could not be masked. */
+const UNMASKABLE_VERIFIER_ID = "unmaskable-verifier-id";
 const CONSENT_REQUIRED_NOTICE =
   "some moves could replace a file that appears meanwhile, because this drive has no hard links; nothing was moved. A person can consent for one apply to move them anyway";
 const CONSENT_OTHER_PLAN_NOTICE = "the consent to unsafe moves was given for another plan and was not used";
@@ -112,6 +114,7 @@ export const APPLY_FIXED_TEXTS: readonly string[] = [
   VERIFIER_NOT_RUN_EVIDENCE,
   VERIFIER_NOT_RUN_CHECKED,
   UNMASKABLE_EVIDENCE,
+  UNMASKABLE_VERIFIER_ID,
   CONSENT_REQUIRED_NOTICE,
   CONSENT_OTHER_PLAN_NOTICE,
   UNSAFE_DONE_NOTICE,
@@ -255,14 +258,16 @@ export const applyPlan: ApplyPlan = async (deps) => {
 
   /** Masks a verifier's raw result for the record and the result; unmaskable becomes inconclusive. */
   const recordVerifier = async (raw: RawVerifierResult): Promise<VerifierOutcome> => {
+    // verifier-mask-fix: the id is a person's text (task, config, task type), masked like the rest.
+    const id = mask(raw.id);
     const evidence = mask(raw.evidence);
     const checked = raw.checked.map(mask);
     const limits = raw.limits.map(mask);
     let result: VerifierResult;
-    if (evidence === null || checked.includes(null) || limits.includes(null)) {
+    if (id === null || evidence === null || checked.includes(null) || limits.includes(null)) {
       const fallback = [mask(UNMASKABLE_EVIDENCE), mask(VERIFIER_NOT_RUN_CHECKED)];
       result = {
-        id: raw.id,
+        id: id ?? mask(UNMASKABLE_VERIFIER_ID) ?? "",
         kind: raw.kind,
         outcome: "inconclusive",
         evidence: (fallback[0] ?? "") as MaskedText,
@@ -272,7 +277,7 @@ export const applyPlan: ApplyPlan = async (deps) => {
     } else {
       const prepared = prepareEvidence(evidence, raw.evidenceTruncated === true);
       result = {
-        id: raw.id,
+        id,
         kind: raw.kind,
         outcome: raw.outcome,
         evidence: prepared.text as MaskedText,

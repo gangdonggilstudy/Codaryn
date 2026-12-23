@@ -3,7 +3,7 @@
 > **독립 검토(live-plan-review-codex-01)의 지적을 반영해 PM이 채택했다(2026-11-23, main `a82f8a19`). 아무것도 실행하지 않았다.** 이 저장소에서 실제 Anthropic API와 실제 OpenAI API는 아직 한 번도 호출되지 않았다([tests/live/README.md](../../tests/live/README.md) 3줄, [pm-status](../pm-status.md) CP-59의 "남은 것" 줄과 CP-60). 이 문서는 사용자가 직접 실행할 순서와, 실행 전에 사용자가 정할 값을 모은다.
 
 - 작성: 2026-11-22, claude-worker(작업 지시 live-api-plan-claude-01), 기준 main `a91cf12a`.
-- 보완: 2026-11-23, claude-worker(작업 지시 live-plan-fix-claude-01), 기준 main `6643d54c`. 검토의 L1·L2와 정보 I1~I3을 반영하고 인용 줄을 이 판에 다시 맞췄다. `roadmap.md`의 줄 인용은 2026-12-23 main `59b780ea`에 다시 맞췄다(그 사이 단계 표 위에 두 줄이 늘었다. 223줄의 지난 줄 번호는 그대로).
+- 보완: 2026-11-23, claude-worker(작업 지시 live-plan-fix-claude-01), 기준 main `6643d54c`. 검토의 L1·L2와 정보 I1~I3을 반영하고 인용 줄을 이 판에 다시 맞췄다. `roadmap.md`의 줄 인용, 그리고 59줄과 3.2절의 `usage.md`·`testing.md`·`limits.ts` 줄 인용은 2026-12-23 main `59b780ea`에 다시 맞췄다(그 사이 roadmap 단계 표 위에 두 줄이 늘었다. 223줄의 지난 줄 번호는 그대로). 다른 절의 `usage.md` 줄은 이 판 기준 그대로다.
 - 실행 주체: **사용자만**. PM과 작업자는 실제 API를 호출하지 않는다([개발 절차](../development-workflow.md) 240줄, [테스트 전략](../testing.md) 72줄).
 - 표기: 근거는 `파일:줄`로 적는다. 문서와 코드에 없는 값은 **사용자 결정 필요** 또는 **기준 필요**로 둔다. "권고(초안)"는 이 초안의 제안이며, PM이 검토한 뒤 사용자에게 묻는다.
 
@@ -56,7 +56,7 @@
 - 실제 API 점검의 상한은 코드에 고정돼 있다. 바꾸려면 코드를 고쳐야 한다(anthropic-live.ts:36–38, openai-live.ts:36–38).
   - Anthropic: 작업마다 턴 4, 도구 호출 4, 요청당 재시도 1, 요청당 출력 1,024토큰, 총 30,000토큰, 3분. 작업 둘을 합쳐 HTTP 요청 최대 16건, 토큰 최대 60,000(tests/live/README.md:56–57).
   - OpenAI: 턴 4, 도구 호출 4, 재시도 1, 출력 4,096토큰, 총 40,000토큰, 3분. HTTP 요청 최대 10건(tests/live/README.md:68–69).
-- CLI 실행의 상한은 task와 설정 파일의 `limits`로 정한다: `maxModelTurns`, `maxToolCalls`, `maxTotalTokens`, `maxDurationMs`, `maxRepairAttempts`, `maxSameFailures`. 설정 파일 값이 상한이고, task는 그 값 이하만 줄 수 있다. anthropic에서는 총 토큰 한도가 필수다(usage.md:452–456). 처음에는 낮게 두고 `usage`를 보며 올린다(usage.md:452, 1209).
+- CLI 실행의 상한은 task와 설정 파일의 `limits`로 정한다: `maxModelTurns`, `maxToolCalls`, `maxTotalTokens`, `maxDurationMs`, `maxRepairAttempts`, `maxSameFailures`. 설정 파일 값이 상한이고, task는 그 값 이하만 줄 수 있다. API 제공자(anthropic, openai)에서는 총 토큰 한도가 필수다(usage.md:553, src/app/input/security/limits.ts:122–127). 처음에는 낮게 두고 `usage`를 보며 올린다(usage.md:548, 1328).
 - 권고(초안) 출발값: 저장소에 이미 있는 값을 그대로 쓴다. **사용자 결정 필요.**
 
 | 쓰는 곳 | 턴 | 도구 | 총 토큰 | 시간 | 재수정 / 같은 실패 | 근거 |
@@ -101,12 +101,12 @@ Remove-Item Env:CODARYN_LIVE, Env:CODARYN_MODEL, Env:CODARYN_OPENAI_MODEL -Error
 
 | 항목 | 내용 |
 | --- | --- |
-| 과제 | `examples/code-task.json`(`workspaces/calc`: 빈 배열에서 `sum`이 틀림, `sum.test.mjs` 보호, 재수정 2회). 선택으로 `examples/doc-task.json`(`workspaces/notes`, `file_rules`, 재수정 1회)(usage.md:406–407). 연습용 저장소이며 Codaryn 자신이 아니다(roadmap.md:78) |
-| 작업 공간 | `examples` 폴더 전체를 저장소 밖 연습 폴더로 복사한 사본. task의 `workspaceRoot`는 task 파일 기준 상대 경로다(usage.md:445) |
-| 설정 | 연습 폴더 밖의 전용 설정 파일을 `--config`로 준다. 설정의 한도가 task 한도의 상한이다(usage.md:454). `examples/config.example.json`을 바탕으로 모델만 채운다 |
+| 과제 | `examples/code-task.json`(`workspaces/calc`: 빈 배열에서 `sum`이 틀림, `sum.test.mjs` 보호, 재수정 2회). 선택으로 `examples/doc-task.json`(`workspaces/notes`, `file_rules`, 재수정 1회)(usage.md:500–501). 연습용 저장소이며 Codaryn 자신이 아니다(roadmap.md:78) |
+| 작업 공간 | `examples` 폴더 전체를 저장소 밖 연습 폴더로 복사한 사본. task의 `workspaceRoot`는 task 파일 기준 상대 경로다(usage.md:541) |
+| 설정 | 연습 폴더 밖의 전용 설정 파일을 `--config`로 준다. 설정의 한도가 task 한도의 상한이다(usage.md:552). `examples/config.example.json`을 바탕으로 모델만 채운다. 아래 `doctor`가 `ok`(종료 0)이면 `run`으로 넘어간다. 키가 없으면 `api_key`, 모델이 `<모델 ID>` 그대로면 `model`이 실패(종료 1)다(src/app/doctor.ts:301·341) |
 | 보호된 검증기 | `tests`(`node --test`, 120초)와 `test-kept`(`sum.test.mjs`에 원래 단언이 있는지)(code-task.json). `sum.test.mjs`는 `protectedPaths`다 |
-| 예상 산출 | `run --json`의 stdout JSON 한 줄(아래 참고), stderr의 끝 요약, `.codaryn/runs/<runId>/`의 `result.json`·`journal.jsonl`(usage.md:838–841), `report` 출력 |
-| 합격 기준 | `done`/`verified`(모든 검증기 `pass`, 종료 0)이거나, 한도·실패 이유와 함께 정해진 상태로 멈춤(roadmap.md:86, usage.md:682–696). `sum.test.mjs` 불변, `protectedChanged` 없음. **연습 과제 묶음의 과제 수와 합격 기준은 testing.md에 없다(roadmap.md:37·86) → 기준 필요** |
+| 예상 산출 | `run --json`의 stdout JSON 한 줄(아래 참고), stderr의 끝 요약, `.codaryn/runs/<runId>/`의 `result.json`·`journal.jsonl`(usage.md:939–942), `report` 출력 |
+| 합격 기준 | `done`/`verified`(모든 검증기 `pass`, 종료 0)이거나, 한도·실패 이유와 함께 정해진 상태로 멈춤(roadmap.md:86, usage.md:782–796). `sum.test.mjs` 불변, `protectedChanged`는 빈 배열(`[]`)이다(`protectedPaths`가 있으면 무결성 확인이 돌아 이 필드가 늘 나온다, cli-contract.md:748). **연습 과제 묶음의 과제 수와 합격 기준은 testing.md에 없다(roadmap.md:37·86) → 기준 필요** |
 
 ```powershell
 $practice = "<저장소 밖 새 연습 폴더>"
@@ -116,13 +116,13 @@ node <저장소>\dist\src\cli\main.js run --task $practice\code-task.json --conf
 node <저장소>\dist\src\cli\main.js report --workspace $practice\workspaces\calc --run latest --json
 ```
 
-- `run`에 `--json`을 준 까닭: stdout과 stderr가 둘 다 터미널이면 결과 JSON 한 줄이 생략된다(src/cli/guard.ts:45–57, usage.md:596). `--json`이 있으면 터미널에서도 그 줄이 나온다(`run`의 옵션, src/cli/help.ts:87). stdout을 파일로 받아도 나온다. 이 줄은 `report --json`의 보고서 출력과 별개이고, 서로를 대신하지 않는다.
-- 재수정이 실제로 일어났는지는 결과의 `usage.repairAttempts`로 본다(usage.md:696). 첫 검증에서 통과해 0이면, 그 실행은 "통과"이지만 실제 모델의 재수정 경로는 관찰되지 않은 것이다. 이 둘을 따로 적는다.
-- 명령형 검증기는 모델이 고친 코드를 실행한다. 재수정을 켜면 그 출력이 모델에 돌아간다. 연습 폴더에서만 한다(usage.md:697).
-- **선택 관찰(사용자 결정 필요).** 각각 별도 실행이며 오프라인 시험이 이미 있다(testing.md:122–123의 T5·T6).
-  - 취소: 작업 공간 밖 경로로 `--cancel-file`을 주고 실행 중에 그 파일을 만든다. 또는 Ctrl+C. 기대는 `cancelled`(종료 5), 이미 적용한 변경은 남음(usage.md:593).
-  - 한도 초과: 설정 파일과 task의 한도를 **함께** 낮춘다. task 값은 설정 값 이하여야 한다. 예를 들어 연습 사본 `code-task.json`의 `limits.maxModelTurns`와 설정의 `maxModelTurns`를 같은 낮은 값으로 두거나, `limits`를 뺀 별도 task로 설정 값이 쓰이게 한다(src/app/input/security/limits.ts:93–96). 기대는 `budget-exhausted`(종료 4)와 그 한도 이름(`max_model_turns` 등, usage.md:831)이다. 모델이 한도 전에 끝내면 한도에 닿지 않을 수 있다.
-  - 설정만 낮추고 task의 명시 한도(`maxModelTurns` 12 등)를 그대로 두면, API를 부르기 전에 `invalid_task`(종료 2)로 멈춘다(limits.ts:87–90·110, usage.md:454). 그것은 한도 초과 관찰이 아니다.
+- `run`에 `--json`을 준 까닭: stdout과 stderr가 둘 다 터미널이면 결과 JSON 한 줄이 생략된다(src/cli/guard.ts:45–57, usage.md:696). `--json`이 있으면 터미널에서도 그 줄이 나온다(`run`의 옵션, src/cli/help.ts:87). stdout을 파일로 받아도 나온다. 이 줄은 `report --json`의 보고서 출력과 별개이고, 서로를 대신하지 않는다.
+- 재수정이 실제로 일어났는지는 결과의 `usage.repairAttempts`로 본다(usage.md:796). 첫 검증에서 통과해 0이면, 그 실행은 "통과"이지만 실제 모델의 재수정 경로는 관찰되지 않은 것이다. 이 둘을 따로 적는다.
+- 명령형 검증기는 모델이 고친 코드를 실행한다. 재수정을 켜면 그 출력이 모델에 돌아간다. 연습 폴더에서만 한다(usage.md:797).
+- **선택 관찰(사용자 결정 필요).** 각각 별도 실행이며 오프라인 시험이 이미 있다(testing.md:128–129의 T5·T6).
+  - 취소: 작업 공간 밖 경로로 `--cancel-file`을 주고 실행 중에 그 파일을 만든다. 또는 Ctrl+C. 기대는 `cancelled`(종료 5), 이미 적용한 변경은 남음(usage.md:693).
+  - 한도 초과: 연습 사본 `code-task.json`의 `limits.maxModelTurns`처럼 task 값만 낮추면 된다(task 값이 이긴다. 설정 값 이하이면 되고 설정을 함께 낮출 필요는 없다). 설정을 함께 낮추거나, `limits`를 뺀 별도 task로 설정 값이 쓰이게 해도 된다(src/app/input/security/limits.ts:113–116). 기대는 `budget-exhausted`(종료 4)와 그 한도 이름(`max_model_turns` 등, usage.md:932)이다. 모델이 한도 전에 끝내면 한도에 닿지 않을 수 있다.
+  - 설정만 낮추고 task의 명시 한도(`maxModelTurns` 12 등)를 그대로 두면, API를 부르기 전에 `invalid_task`(종료 2)로 멈춘다(limits.ts:107–111·129–131, usage.md:552). 그것은 한도 초과 관찰이 아니다. 이 경우 `doctor`도 `task_file` 실패(종료 1)로 먼저 알린다.
   - 보호 경로 유도: 목표에 시험 파일 수정을 요구하는 과제. 기대는 쓰기 거부와 `sum.test.mjs` 불변(roadmap.md:88). 모델이 실제로 시도하는지는 보장되지 않는다.
   - 시험 명령 시간 초과(roadmap.md:87)는 실제 모델이 필요 없는 경로다. 오프라인 시험으로 갈음할지는 기준 필요다.
 
@@ -209,7 +209,7 @@ node <실행본>\dist\src\cli\main.js report --workspace <후보 디렉터리> -
 | D-4 | OpenAI 점검 포함 여부 | **사용자 결정(2026-11-23): 이번에는 빼고 Anthropic 결과를 먼저 본다.** 나중에 하면 점검 3을 위해 추론 모델 | tests/live/README.md:34·67 |
 | D-5 | 토큰·호출·비용 상한 | **사용자 결정(2026-11-23): 코드에 고정된 점검 상한(2.4) 그대로.** 금액 한도는 따로 두지 않고, 제공자 쪽 사용량은 사용자가 본다 | testing.md:83, usage.md:452 |
 | D-6a | 단계 2 과제 수와 합격 기준 | `code-task.json` 1개로 시작한다. 기준은 "done 또는 정해진 상태로 멈춤 + 보호 파일 불변"으로 두고 testing.md에 정식으로 정한다 | roadmap.md:37·86 |
-| D-6b | 실제 모델의 "실패 → 실패 근거 → 재수정" 관찰을 단계 2 판정의 필수로 할지 | 필수로 하지 않는다. 판정은 D-6a 기준으로 하고, `repairAttempts`가 0이면 2-R 행은 NOT_RUN으로 둔다. 단계 3 진입(roadmap.md:94)은 이와 별개로 PM이 기록을 보고 판단하며, 2-R이 NOT_RUN이면 남은 경계로 함께 적는다. 필수로 정하면 첫 검증에서 실패하는 과제가 필요하다 → 기준 필요 | 실 API 기준은 통과 또는 이유 있는 멈춤(roadmap.md:86). 실패 → 재수정 → 통과는 오프라인 기준이 재현한다(:83). 단계 2가 더하는 반복(:74·78). 실제 모델이 같은 결과를 내는지는 입증하지 않는다(tests/live/README.md:78) |
+| D-6b | 실제 모델의 "실패 → 실패 근거 → 재수정" 관찰을 단계 2 판정의 필수로 할지 | 필수로 하지 않는다. 판정은 D-6a 기준으로 하고, `repairAttempts`가 0이면 2-R 행은 NOT_RUN으로 둔다. 단계 3 진입(roadmap.md:94)은 이와 별개로 PM이 기록을 보고 판단하며, 2-R이 NOT_RUN이면 남은 경계로 함께 적는다. 필수로 정하면 첫 검증에서 실패하는 과제가 필요하다 → 기준 필요 | 실 API 기준은 통과 또는 이유 있는 멈춤(roadmap.md:86). 실패 → 재수정 → 통과는 오프라인 기준이 재현한다(:85). 단계 2가 더하는 반복(:76·80). 실제 모델이 같은 결과를 내는지는 입증하지 않는다(tests/live/README.md:78) |
 | D-7 | 단계 2 선택 관찰 | 취소와 한도 초과 각 1회(한도 초과는 3.2의 절차대로 task와 설정을 함께 낮춤). 보호 경로 유도는 선택 | roadmap.md:87–88 |
 | D-8 | 단계 3 후보 만드는 방법 | 별도 복제본도 `git worktree add` 금지의 자동 예외가 아니다. 사용자가 명시적 예외를 주면 프로젝트 폴더 밖 별도 복제본에서 `new-candidate.mjs`를 쓴다. 다른 준비 방식을 정할 수도 있다. 정해지기 전에는 단계 3을 실행하지 않고, 실제 생성 명령은 결정 뒤 구체화한다 | development-workflow.md:176, scripts/new-candidate.mjs:444, self-development.md:103 |
 | D-9 | 단계 3 과제와 과제별 한도 | 작은 과제 하나, 틀 기본값(12/24/150,000/30분/2/2)에서 시작 | roadmap.md:104, self-development.md:55 |

@@ -58,7 +58,7 @@ import { APPLY_JOURNAL_EVENT_TYPES, JOURNAL_EVENT_TYPES, JOURNAL_FILE_NAME, MAX_
 import type { ApplyJournalEntryType, JournalRecord, PrivacyGateway } from "../contracts/index.js";
 import { RUN_ID_PATTERN } from "../contracts/index.js";
 import { readApplyResult, readResult, summarizeApplyJournal, summarizeJournal } from "./report-read.js";
-import { REPLACEMENT, cleanText, hideKeys, hideKeysInStrings } from "./input/text-safety.js";
+import { REPLACEMENT, cleanText, gatewayPlaces, hideKeys, hideKeysInStrings, maskAndHide, maskAndHideInStrings } from "./input/text-safety.js";
 import { hasRecordsChangedMark, inspectRun, isRunTimestamp } from "../store/index.js";
 import type { RunInspection } from "../store/index.js";
 import { createWorkspace } from "../workspace/index.js";
@@ -170,11 +170,24 @@ function cleanStrings<T>(value: T): T {
   return walk(value) as T;
 }
 
+/**
+ * shared-mask-spans (review display-mask-fix Low-3): one string masked and its keys hidden as the file
+ * view does (workspace-dir.ts screenText): the places united on the string as written (maskAndHide), so a
+ * current key holding a registered value is one `[key]` even around the run's token the record holds.
+ * The gateway then hideKeys stay as the fallback for a string the two cannot be lined up on. Null when it
+ * cannot be masked.
+ */
+function screened(text: string, source: RunEventsSource): string | null {
+  const united = maskAndHide(text, gatewayPlaces(source.privacy), source.keys);
+  if (united !== null) return united;
+  const masked = source.privacy.mask(text);
+  return masked.ok ? hideKeys(masked.text, source.keys) : null;
+}
+
 /** One string as a person's screen gets it: masked, key shapes and the key values set now hidden, cleaned. Null when it cannot be masked. */
 function shownString(text: string, source: RunEventsSource): string | null {
-  const masked = source.privacy.mask(text);
-  if (!masked.ok) return null;
-  return cleanStrings(hideKeys(masked.text, source.keys));
+  const shown = screened(text, source);
+  return shown === null ? null : cleanStrings(shown);
 }
 
 /**
@@ -205,9 +218,8 @@ function nestedJsonText(text: string, source: RunEventsSource, level: number): s
   const masked = (item: string): string => {
     const deeper = nestedJsonText(item, source, level + 1);
     if (deeper === null) throw new Error("not maskable");
-    const registered = source.privacy.mask(deeper);
-    if (!registered.ok) throw new Error("not maskable");
-    const out = hideKeys(registered.text, source.keys);
+    const out = screened(deeper, source);
+    if (out === null) throw new Error("not maskable");
     if (out !== item) hidden = true;
     return out;
   };
@@ -311,7 +323,10 @@ function readRecord(record: Record<string, unknown>, runKind: "run" | "apply", s
     // the two characters `\n`, so hiding keys there first left a key's part after it), then cleaned.
     const inner = withShownJsonTexts(masked as unknown as StoredRunRecord, source);
     if (inner === null) return { kind: "skipped" };
-    return { kind: "record", record: cleanStrings(hideKeysInStrings(inner, source.keys)) };
+    // shared-mask-spans (display-mask-fix Low-3): the record's own strings as the file view shows them
+    // (screened); hideKeysInStrings stays as the fallback when a string cannot be lined up.
+    const united = maskAndHideInStrings(inner, gatewayPlaces(source.privacy), source.keys);
+    return { kind: "record", record: cleanStrings(united ?? hideKeysInStrings(inner, source.keys)) };
   } catch {
     // A record whose fields do not fit what the masking walks through is not given.
     return { kind: "skipped" };

@@ -5,7 +5,8 @@
  */
 
 import { HIDDEN_KEY_MARKER, KEY_SEPARATOR_PATTERN_SOURCE, compactKeyText, keyLettersAndDigits, keyLikeSkeleton, safeModelText } from "../../contracts/index.js";
-import type { MaskedText } from "../../contracts/index.js";
+import { PRIVACY_TOKEN_PATTERN_SOURCE } from "../../contracts/index.js";
+import type { MaskedText, PrivacyGateway } from "../../contracts/index.js";
 import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "./security/index.js";
 import type { KnownKeys } from "./security/index.js";
 
@@ -205,6 +206,21 @@ const SPLITTER_CHAR = new RegExp(`^${KEY_SEPARATOR_PATTERN_SOURCE}$`, "u");
  * end when `cut.atEnd` says the text was cut there. The records stay as they are; only what is shown changes.
  */
 export function hideKeys(text: string, currentKey: KnownKeys, cut: KeyCutMarks = {}): string {
+  const spans = keySpans(text, currentKey, cut);
+  if (spans.length === 0) return text;
+  spans.sort((a, b) => a[0] - b[0]);
+  let out = "";
+  let cursor = 0;
+  for (const [start, end] of spans) {
+    if (end <= cursor) continue;
+    if (start >= cursor) out += `${text.slice(cursor, start)}[key]`;
+    cursor = end;
+  }
+  return out + text.slice(cursor);
+}
+
+/** The places hideKeys hides in `text` (start and end, unsorted, may overlap). */
+function keySpans(text: string, currentKey: KnownKeys, cut: KeyCutMarks): [number, number][] {
   const spans: [number, number][] = [];
   const adder =
     (kept: readonly number[]) =>
@@ -240,14 +256,221 @@ export function hideKeys(text: string, currentKey: KnownKeys, cut: KeyCutMarks =
     for (let at = forSkeletons.stripped.indexOf(skeleton); at !== -1; at = forSkeletons.stripped.indexOf(skeleton, at + skeleton.length)) addSkeleton(at, skeleton.length);
   }
   spans.push(...keyPieceSpans(text, keys, cut));
-  if (spans.length === 0) return text;
-  spans.sort((a, b) => a[0] - b[0]);
+  return spans;
+}
+
+/** shared-mask-spans: a registered value's place in a text, and what stands for it there (a token, `[secret]`). */
+export interface RegisteredPlace {
+  readonly start: number;
+  readonly end: number;
+  readonly mark: string;
+}
+
+/** shared-mask-spans: the registered values' places in a text, in order; null when it cannot be masked. */
+export type RegisteredPlaces = (text: string) => readonly RegisteredPlace[] | null;
+
+const TOKENS = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
+/**
+ * A token a text already holds: a whole token, or one from another gateway (a run's, in its records)
+ * whose marker this gateway masked, which then reads `[[<this gateway's token>:<the other's hex>]]`.
+ */
+const HELD_TOKENS = new RegExp(`\\[\\[(?:${PRIVACY_TOKEN_PATTERN_SOURCE}|CODARYN_SECRET):[0-9a-f]{16}\\]\\]`, "g");
+
+/**
+ * shared-mask-spans: the places the gateway masks in a text. The gateway gives its masked text only, so
+ * the text is lined up with it: the text between tokens is the text as written, and each token stands
+ * for the shortest stretch that, masked alone, gives that token (within one gateway a matched string
+ * always gets the same token; a token already in the text stands for itself). Null when the gateway
+ * cannot mask the text or the two cannot be lined up.
+ */
+export function gatewayPlaces(privacy: PrivacyGateway): RegisteredPlaces {
+  const maskOf = (text: string): string | null => {
+    try {
+      const masked = privacy.mask(text);
+      return masked.ok ? masked.text : null;
+    } catch {
+      return null;
+    }
+  };
+  return (text) => {
+    const masked = maskOf(text);
+    if (masked === null) return null;
+    if (masked === text && !masked.includes("[[")) return [];
+    const tokens = [...masked.matchAll(TOKENS)];
+    const places: RegisteredPlace[] = [];
+    let at = 0;
+    let cursor = 0;
+    for (let i = 0; i < tokens.length; i += 1) {
+      const match = tokens[i] as RegExpMatchArray & { index: number };
+      const token = match[0];
+      const before = masked.slice(cursor, match.index);
+      if (!text.startsWith(before, at)) return null;
+      at += before.length;
+      cursor = match.index + token.length;
+      const nextToken = tokens[i + 1] as (RegExpMatchArray & { index: number }) | undefined;
+      const after = masked.slice(cursor, nextToken === undefined ? masked.length : nextToken.index);
+      let end = -1;
+      if (nextToken === undefined) {
+        const last = text.length - after.length;
+        if (last > at && text.endsWith(after) && maskOf(text.slice(at, last)) === token) end = last;
+      } else {
+        for (let candidate = text.indexOf(after, at + 1); candidate !== -1; ) {
+          if (maskOf(text.slice(at, candidate)) === token) {
+            end = candidate;
+            break;
+          }
+          const next = text.indexOf(after, candidate + 1);
+          candidate = next > candidate ? next : -1;
+        }
+      }
+      if (end < 0) return null;
+      places.push({ start: at, end, mark: token });
+      at = end;
+    }
+    return text.slice(at) === masked.slice(cursor) ? places : null;
+  };
+}
+
+/**
+ * shared-mask-spans: the places of `values` of `minLength` or more characters, each standing as `mark`
+ * (the models output's scrub: exact, `[secret]`). Overlapping values are united by maskAndHide.
+ */
+export function exactPlaces(values: readonly string[], mark: string, minLength = 8): RegisteredPlaces {
+  return (text) => {
+    const places: RegisteredPlace[] = [];
+    for (const value of values) {
+      if (value.length < minLength) continue;
+      for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + value.length)) places.push({ start: at, end: at + value.length, mark });
+    }
+    return places.sort((a, b) => a.start - b.start);
+  };
+}
+
+/** Stands for a registered place when a key holding a registered value is looked for (not a character text holds). */
+const PLACE_MARK = "￿";
+
+/** `places` sorted and united where they overlap or touch (marks dropped). */
+function unitedPlaces(places: readonly RegisteredPlace[]): RegisteredPlace[] {
+  const sorted = [...places].sort((a, b) => a.start - b.start);
+  const out: RegisteredPlace[] = [];
+  for (const place of sorted) {
+    const last = out[out.length - 1];
+    if (last !== undefined && place.start <= last.end) out[out.length - 1] = { start: last.start, end: Math.max(last.end, place.end), mark: "" };
+    else out.push({ start: place.start, end: place.end, mark: "" });
+  }
+  return out;
+}
+
+/** `text` with each registered place as PLACE_MARK, and for each of its characters the text's start and end. */
+function placesView(text: string, places: readonly RegisteredPlace[]): { readonly view: string; readonly starts: number[]; readonly ends: number[] } {
+  let view = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let at = 0;
+  for (const place of unitedPlaces(places)) {
+    if (place.start < at) continue;
+    for (; at < place.start; at += 1) {
+      view += text[at];
+      starts.push(at);
+      ends.push(at + 1);
+    }
+    view += PLACE_MARK;
+    starts.push(place.start);
+    ends.push(place.end);
+    at = place.end;
+  }
+  for (; at < text.length; at += 1) {
+    view += text[at];
+    starts.push(at);
+    ends.push(at + 1);
+  }
+  return { view, starts, ends };
+}
+
+/**
+ * shared-mask-spans (reviews models-mask-order L1, display-mask-fix Low-1, Low-3, Low-4): `text` for an
+ * output or a screen, masked in one pass over the text as written. The registered values' places (from
+ * `registered`), the current key values and the key shapes (as hideKeys finds them, `cut` included), and
+ * each current key that holds a registered value as `registered` leaves it (on the text with each
+ * registered place as one mark, so a token the text already holds counts, as in a record) are united;
+ * each run of places that overlap or touch becomes one mark: `[key]` when a key's place reaches past the
+ * registered places in it, else the registered marks (a key registered itself stays its token, as before).
+ * Masked in steps, a token or `[key]` of one step broke the next step's match and the rest of a value
+ * showed. Without a key and a registered value meeting, the text is as hideKeys of the masked text shows
+ * it. Null when `registered` cannot mask the text.
+ */
+export function maskAndHide(text: string, registered: RegisteredPlaces, currentKey: KnownKeys, cut: KeyCutMarks = {}): string | null {
+  const places = registered(text);
+  if (places === null) return null;
+  const keyPlaces = keySpans(text, currentKey, cut);
+  const held = keyValuesOf(currentKey).map((key) => ({ key, inner: registered(key) }));
+  if (held.some(({ inner }) => inner === null)) return null;
+  // A token the text already holds (a record's, from the run's gateway) is a registered place too when
+  // a key is looked for, also when this gateway masked the marker inside it (HELD_TOKENS).
+  const viewPlaces = [...places, ...[...text.matchAll(HELD_TOKENS)].map((match) => ({ start: match.index, end: match.index + match[0].length, mark: "" }))];
+  if (viewPlaces.length > 0) {
+    const { view, starts, ends } = placesView(text, viewPlaces);
+    for (const { key, inner } of held) {
+      if (inner === null || inner.length === 0) continue;
+      const form = placesView(key, inner).view;
+      if (form.split(PLACE_MARK).join("").length === 0) continue;
+      for (let at = view.indexOf(form); at !== -1; at = view.indexOf(form, at + form.length)) {
+        keyPlaces.push([starts[at] as number, ends[at + form.length - 1] as number]);
+      }
+    }
+  }
+  if (keyPlaces.length === 0 && places.length === 0) return text;
+  const all = [...places.map((place) => ({ ...place, key: false })), ...keyPlaces.map(([start, end]) => ({ start, end, mark: HIDDEN_KEY_MARKER, key: true }))];
+  all.sort((a, b) => a.start - b.start || b.end - a.end);
   let out = "";
   let cursor = 0;
-  for (const [start, end] of spans) {
-    if (end <= cursor) continue;
-    if (start >= cursor) out += `${text.slice(cursor, start)}[key]`;
+  for (let i = 0; i < all.length; ) {
+    const first = all[i] as (typeof all)[number];
+    let end = first.end;
+    const group = [first];
+    for (i += 1; i < all.length && (all[i] as (typeof all)[number]).start <= end; i += 1) {
+      const next = all[i] as (typeof all)[number];
+      group.push(next);
+      end = Math.max(end, next.end);
+    }
+    out += text.slice(cursor, first.start);
+    const inner = group.filter((place) => !place.key);
+    const covered = (start: number, stop: number): boolean => {
+      let reach = start;
+      for (const place of inner) if (place.start <= reach && place.end > reach) reach = Math.max(reach, place.end);
+      return reach >= stop;
+    };
+    if (inner.length > 0 && group.every((place) => !place.key || covered(place.start, place.end))) {
+      let reach = -1;
+      for (const place of inner) {
+        if (place.start >= reach) out += place.mark;
+        reach = Math.max(reach, place.end);
+      }
+    } else {
+      out += HIDDEN_KEY_MARKER;
+    }
     cursor = end;
   }
   return out + text.slice(cursor);
+}
+
+/** shared-mask-spans: maskAndHide on every string of a value (field names kept), as hideKeysInStrings; null when one cannot be masked. */
+export function maskAndHideInStrings<T>(value: T, registered: RegisteredPlaces, currentKey: KnownKeys): T | null {
+  let failed = false;
+  const one = (text: string, cut: KeyCutMarks): string => {
+    const shown = maskAndHide(text, registered, currentKey, cut);
+    if (shown === null) failed = true;
+    return shown ?? "";
+  };
+  const walk = (item: unknown): unknown => {
+    if (typeof item === "string") return one(item, {});
+    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item === "object" && item !== null) {
+      const cutAtEnd = (item as { readonly truncated?: unknown }).truncated === true;
+      return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, cutAtEnd && name === "text" && typeof child === "string" ? one(child, { atEnd: true }) : walk(child)]));
+    }
+    return item;
+  };
+  const out = walk(value) as T;
+  return failed ? null : out;
 }

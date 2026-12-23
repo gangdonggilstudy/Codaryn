@@ -14,7 +14,7 @@ import type { InitPorts } from "./init-core.js";
 import { initArguments, suggestionsFor } from "./init.js";
 import { parseDoctorArgs, parseInitArgs, parseModelsArgs } from "./input/args.js";
 import { defaultLocationRefused } from "./input/config-file.js";
-import { hideKeys, hideKeysInStrings } from "./input/text-safety.js";
+import { exactPlaces, hideKeys, maskAndHide } from "./input/text-safety.js";
 import { runModelsIn, scrub } from "./models-command.js";
 import type { ModelsCommandEnvironment } from "./models-command.js";
 import { modelsArguments } from "./models.js";
@@ -62,9 +62,14 @@ function eachString<T>(value: T, change: (text: string) => string): T {
  * value or a current key with a key-shaped part is hidden as one (`[secret]`), never cut around a
  * `[key]` (models-mask-order, review models-text-mask-review-codex3-01 L1). An output without keys
  * or registered values comes back as it was.
+ * shared-mask-spans (review models-mask-order L1, L2): the registered values (scrub's rule: exact, 8 or
+ * more characters, `[secret]`), the key values and the key shapes are found on each string as written
+ * and their places united (maskAndHide), so a key shape holding a registered value is one `[key]`, not
+ * `[key][secret]` and its tail, and two overlapping registered values are one `[secret]`.
  */
 export function maskEach(output: ModelsOutput, secrets: readonly string[], currentKey: readonly string[]): ModelsOutput {
-  return hideKeysInStrings(eachString(output, (text) => scrub(text, secrets)), currentKey);
+  const places = exactPlaces(secrets, "[secret]");
+  return eachString(output, (text) => maskAndHide(text, places, currentKey) ?? hideKeys(scrub(text, secrets), currentKey));
 }
 
 /**
@@ -77,7 +82,8 @@ export function maskEach(output: ModelsOutput, secrets: readonly string[], curre
  */
 export function modelsJsonText(output: ModelsOutput, secrets: readonly string[], currentKey: readonly string[]): string {
   const printed = jsonLine(maskEach(output, secrets, currentKey));
-  return hideKeys(scrub(printed, secrets), currentKey);
+  // shared-mask-spans: the whole-text pass with the places united too.
+  return maskAndHide(printed, exactPlaces(secrets, "[secret]"), currentKey) ?? hideKeys(scrub(printed, secrets), currentKey);
 }
 
 /** The app's models command: no question; each string is masked before the JSON (modelsJsonText). */

@@ -39,7 +39,7 @@ import type { Dirent } from "node:fs";
 import path from "node:path";
 import { PRIVACY_TOKEN_PATTERN_SOURCE, STATE_DIR_NAME } from "../contracts/index.js";
 import type { MaskedText, PathAccess, PrivacyGateway, ResolvePathOutcome, Workspace } from "../contracts/index.js";
-import { REPLACEMENT, cleanText, hideKeys } from "./input/text-safety.js";
+import { REPLACEMENT, cleanText, gatewayPlaces, hideKeys, maskAndHide } from "./input/text-safety.js";
 import { keyValuesOf } from "./input/security/index.js";
 import { compileProtectedPaths } from "../policy/index.js";
 import { createWorkspace } from "../workspace/index.js";
@@ -133,10 +133,19 @@ const WHOLE_TOKEN = new RegExp(`^${PRIVACY_TOKEN_PATTERN_SOURCE}$`);
  * lost that value to a token by then and is not found whole, so it is also looked for as the gateway
  * leaves it (the key masked alone with the same gateway gives the same token) and hidden whole, as
  * `[key]`. A key registered itself is one token then and stays one (display-mask-order's choice). Null
- * when the gateway cannot mask. A key shape that holds a registered value is no known value and is not
- * covered here: its other characters stay beside the token.
+ * when the gateway cannot mask.
+ * shared-mask-spans: the registered values, the key values and the key shapes are now found on the text
+ * as written and their places united (maskAndHide), so a key shape or a key split inside a registered
+ * value, or one that only overlaps it, is one `[key]` too. The steps above stay as the fallback for a text
+ * whose masked form cannot be lined up with it.
  */
 export function screenText(text: string, privacy: PrivacyGateway, keys: readonly string[]): string | null {
+  const united = maskAndHide(text, gatewayPlaces(privacy), keys);
+  return united !== null ? united : stagedScreenText(text, privacy, keys);
+}
+
+/** screenText in steps (display-mask-fix): the gateway, then hideKeys with each key as the gateway leaves it. */
+function stagedScreenText(text: string, privacy: PrivacyGateway, keys: readonly string[]): string | null {
   const registered = privacy.mask(text);
   if (!registered.ok) return null;
   const left: string[] = [];

@@ -24,7 +24,7 @@ import type { ApplyArgs } from "./args.js";
 import type { CommandOutcome } from "./guard.js";
 import { jsonLine } from "./guard.js";
 import { PROGRESS_PREFIX } from "./progress.js";
-import { createRunDisplay } from "./run.js";
+import { createRunDisplay, hideKeysInVerifiers } from "./run.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import type { CliEnvironment } from "./run.js";
 import { argumentsError, cliError, withHint } from "../app/prepare.js";
@@ -379,12 +379,17 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
   }, args, value, hooks);
   if (questionFailed) throw questionError;
   if (end.kind === "error") return end.outcome;
-  // R-103 M-1 (PM, current-key-gaps, current-key-paths): the ApplyResult line's notices (text) with the
-  // key values set now hidden, as the text hides them; the applied paths stay as they are (R-49,
-  // DR-48). A line without such a value is as before.
+  // R-103 M-1, M-2 (PM, current-key-gaps, current-key-paths, current-key-text): the ApplyResult line's
+  // texts (the verifiers' texts, the notices) with the key values set now hidden, as the text hides
+  // them; the applied and state paths stay as they are (R-49, DR-48). A line without such a value is
+  // as before. A carried run plan's line is the run display's (createRunDisplay's finish).
   if (end.kind === "applied") {
     const keys = knownKeyValues(io.env);
-    const output: ApplyResult = { ...end.result, notices: end.result.notices.map((notice) => hideKeys(notice, keys) as MaskedText) };
+    const output: ApplyResult = {
+      ...end.result,
+      ...(Array.isArray(end.result.verifiers) ? { verifiers: hideKeysInVerifiers(end.result.verifiers, keys) } : {}),
+      notices: end.result.notices.map((notice) => hideKeys(notice, keys) as MaskedText),
+    };
     return { output, exitCode: end.result.exitCode };
   }
   // carried means approval succeeded, even if runLife refused before runReady (e.g. a lock).

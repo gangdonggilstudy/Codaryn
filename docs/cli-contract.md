@@ -170,7 +170,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
 - 명령 밖으로 새어 나온 예외는 최상위(`src/cli/guard.ts`의 `runGuardedCommand`, `src/cli/main.ts`가 부름)에서 잡아 `internal_error`(종료 70) 한 줄로 바꾼다. 예외 문구와 스택은 경로·파일 내용·비밀 값을 담을 수 있으므로 stdout과 stderr 어디에도 출력하지 않는다(S-6).
 
 - 실행 결과 `EngineResult`: `schemaVersion`, `kind:"run"`, `runId`, `taskId`, `status`, `reason`, `exitCode`, `provider`, `verifiers`, `changes`, `usage`, `journalPath`, `notices`.
-  - DR-47(U-21, AXM-1): 선택 `finalMessage`(`{text, truncated}`): 에이전트의 마지막 답. 실행의 마지막 모델 응답이 도구 호출 없는 마지막 답(`stop: "final"`)일 때만 있다. `run`의 stdout과 `result.json`에서 자리는 `stateChanged`(있으면) 다음이고, 그 뒤에 사유에 따라 `review`·`modelError`, 승인된 계획을 수행한 실행이면 `planRunId`·`planDigest`가 올 수 있다. `report --json`의 `result`에서는 `review` 다음, `masking` 앞이다. 등록된 가릴 값은 가려지고 키 모양은 `[key]`, 줄 바꿈은 LF, 탭 말고 제어·보이지 않는 문자는 빠진다. `MAX_FINAL_MESSAGE_CHARS`(2000자)를 넘으면 잘리고 `truncated`가 true다. 계획 실행(`plan_pending`)과 답 없이 끝난 실행, DR-47 전에 쓴 결과에는 없다. 모델의 말이지 검증된 사실이 아니며, 사람용 끝 요약은 `summary.final_message` 머리말 뒤에 인용 줄로 보인다. 필드를 더하기만 한다(DR-48).
+  - DR-47(U-21, AXM-1): 선택 `finalMessage`(`{text, truncated}`): 에이전트의 마지막 답. 실행의 마지막 모델 응답이 도구 호출 없는 마지막 답(`stop: "final"`)일 때만 있다. `run`의 stdout과 `result.json`에서 자리는 `stateChanged`(있으면) 다음이고, 그 뒤에 사유에 따라 `review`·`modelError`, 승인된 계획을 수행한 실행이면 `planRunId`·`planDigest`가 올 수 있다. `report --json`의 `result`에서는 `review` 다음, `masking` 앞이다. 등록된 가릴 값은 가려지고 키 모양은 `[key]`(stdout의 JSON 줄에서는 등록되지 않은 지금 키 값도 `[key]`, 17.4. `result.json`은 그대로), 줄 바꿈은 LF, 탭 말고 제어·보이지 않는 문자는 빠진다. `MAX_FINAL_MESSAGE_CHARS`(2000자)를 넘으면 잘리고 `truncated`가 true다. 계획 실행(`plan_pending`)과 답 없이 끝난 실행, DR-47 전에 쓴 결과에는 없다. 모델의 말이지 검증된 사실이 아니며, 사람용 끝 요약은 `summary.final_message` 머리말 뒤에 인용 줄로 보인다. 필드를 더하기만 한다(DR-48).
   - U-59(AXM-15): 계획 실행이면 선택 `plan`(`{digest, actions}`)과 `planSummary`가 있다. `planSummary`는 계획을 저장한 `propose_plan` 호출의 `summary`이고, 실행의 가림을 거쳐 `finalMessage`와 같이 다듬은 글이다. 모델의 말이며 검증되지 않았고, `plan.json`과 다이제스트에 들지 않아 사람이 승인하는 대상이 아니다. 비었거나 U-59 전의 결과에는 없다(`src/contracts/engine.ts`).
     - U-152: 사람용 끝 요약은 계획 실행의 `planSummary`를 계획 보기와 같은 머리말 `plan.summary_label` 뒤에 인용 줄로 보인다(최대 20줄, `FINAL_MESSAGE_MAX_LINES`). 다른 실행이 마지막 답을 보이는 자리다. JSON은 그대로다. 실제 출력은 사용 안내 18.2절에 있다.
   - `verifiers`는 마지막 검증 회차의 결과다. 재수정 뒤 검증 전에 한도로 끝나면 직전 회차의 결과가 남는다. 회차마다의 결과는 기록의 `verifier_result`에 모두 있다.
@@ -831,7 +831,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
 - 실행 디렉터리가 링크(정션 포함)이면 따라가지 않고 `invalid_run_record`다. 기록은 모두 그 실행의 것이어야 하고(`runId`, 1부터 연속인 `seq`, 첫 기록 `run_started`), 보고서가 쓰는 필드는 형식을 확인한다. 모르는 종류의 기록은 건너뛴다. `result.json`은 확인한 필드만으로 다시 만든다.
 - 실행이 남기지 않는 기록은 `invalid_run_record`다(X-2). 검증기 근거가 `MAX_EVIDENCE_BYTES`(8192바이트)보다 길면 거부한다. 엔진은 그보다 길게 기록하지 않으므로, 실행 뒤에 바뀐 기록이다. 그리기가 실패해도 내부 오류(70)가 아니라 `invalid_run_record`로 끝난다.
   - 그리기는 인자를 펼치지 않고 반복으로 한다. 그래서 백틱 묶음이 많거나 줄이 많은 다른 기록 문자열도 스택을 넘기지 않고 출력된다.
-- 출력 글의 제어 문자(ESC, CR, 양방향 제어 문자 등)는 `?`로 바꾸고, 인라인 코드와 코드 블록은 내용 속 백틱보다 긴 울타리를 쓴다. 키 모양 문자열과 현재 `ANTHROPIC_API_KEY` 값은 `[key]`로 가린다. 기록이 실행 중 명령으로 바뀌었을 경우를 위한 방어이며, 등록된 다른 가릴 값은 report가 알지 못한다.
+- 출력 글의 제어 문자(ESC, CR, 양방향 제어 문자 등)는 `?`로 바꾸고, 인라인 코드와 코드 블록은 내용 속 백틱보다 긴 울타리를 쓴다. 키 모양 문자열과 지금 설정된 키 변수(`ANTHROPIC_API_KEY`·`OPENAI_API_KEY`)의 값(16자 이상)은 `[key]`로 가린다(`--json`은 문자열마다, N-27 (c)). 기록이 실행 중 명령으로 바뀌었을 경우를 위한 방어이며, 등록된 다른 가릴 값은 report가 알지 못한다.
 
 ### doctor의 세부 (U-6)
 
@@ -1095,6 +1095,7 @@ codaryn doctor [...기존] [--profile <이름>]
 - **오류 설명(N-15)**: `HumanOutput.error`는 `error.<code>.what`, 진단(있을 때), `error.<code>.fix`, 코드를 쓴다. 영어 `message`는 JSON에만 남고 stderr 설명에는 쓰지 않는다.
 - **실행 끝 요약(N-17, 검토 M3)**: `RunSummaryContext`는 `workspaceForm`(`current`, `given`, `task`), `configDefault`(기본 위치 표기 또는 null), `profileApplied`, `deniedToolCalls`를 넘긴다. `deniedToolCalls`는 그 실행에서 `allowed: false`인 `tool_decision` 기록 수로, `ReportJournalSummary.deniedToolCalls`와 같은 뜻이다. CLI가 기록을 따라가며 센다.
 - CLI는 렌더링된 글을 실행의 개인정보 게이트로 가리고(있을 때) 제어 문자를 바꾼 뒤 쓴다. stderr 쓰기 실패는 결과에 영향을 주지 않는다.
+- R-103 M-1·M-2(지금 키): `run`·`apply`·`plan`·`review`의 stdout JSON 줄에서 가리는 글 필드는 다음뿐이다. `run`의 `finalMessage.text`·`planSummary`·`notices`·`review.checklist`(실행 계획을 수행하는 `apply`의 줄도 같다), `run`·`apply`의 검증기 결과마다 `evidence`·`checked`·`limits`, `apply`의 `notices`, `plan`의 `summary`, `review`의 `checklist`. 이 글 필드와 사람용 글에서는 키 모양과, 가릴 값으로 등록되지 않은 지금 설정된 키 값(16자 이상, `MIN_CURRENT_KEY_LENGTH`)도 `[key]`다(`report`와 같다). 실행의 제공자 키와 20자 이상의 다른 키는 가릴 값으로 등록되어 토큰이 된다(`MIN_OTHER_PROVIDER_KEY_LENGTH`). `run`·`plan`·`apply`·`revert`의 JSON 줄의 경로(`changes`·`protectedChanged`·`stateChanged`·`actions`·`files`·`applied`·`reverted`·`skipped`)와 `result.json`은 저장된 그대로다(R-49·DR-48). `report`·`changes`·`runs`의 `--json`은 경로까지 모든 문자열을 가린다(N-27 (c)).
 - 모듈 경계: `src/i18n/index.ts`가 `selectMessageLanguage`, `createMessageCatalog`를, `src/cli/human/index.ts`가 `createHumanOutput`을 export한다. CLI는 진입 파일에서 이것들을 만들어 각 명령에 넘긴다. `init`의 글은 `src/cli/init.ts`가 카탈로그로 직접 만든다.
 
 ### 17.5 입력 진단 (N-15, 검토 M1)
@@ -1255,7 +1256,7 @@ codaryn plan <task 형식> --run <runId|latest> [--json]
   - 적용 전이고 기록 변경 표시가 없으면 마지막 줄(`plan.digest_guarantee`) 바로 앞에 적용 명령(`--digest`에 다이제스트 앞 12자)을 적는다.
 - 기록의 사본은 보여 주지 않는다. `plan.json`을 다시 가린다(DR-5).
 - **run 계획(U-195, DR-69 B-4):** `plan`은 store의 `loadAnyPlan`으로 읽고 계획의 종류로 나눈다. `kind: "changes"`이면 U-191의 보기(`changesPlanOutput`, `renderChangesPlan`)다.
-  - `--json`은 `ChangesPlanOutput`(`planKind: "changes"`, 가린 `files`, 다이제스트 안의 요약 `summary`, `appliedBy`, `recordsChanged`)이다. 이동 계획의 `PlanOutput`은 바뀌지 않는다(`planKind`가 없다).
+  - `--json`은 `ChangesPlanOutput`(`planKind: "changes"`, 가린 `files`, 다이제스트 안의 요약 `summary`, `appliedBy`, `recordsChanged`)이다. 이동 계획의 `PlanOutput`은 바뀌지 않는다(`planKind`가 없다). 요약은 이동 계획과 같이 지금의 가릴 값, 현재 키와 키 모양, 제어 문자를 거친다(R-103 M-1). 줄바꿈과 탭은 남긴다.
   - 경로의 가린 조각 비교(DR-28)와 기록 변경 표시는 이동 계획과 같다.
 - 같은 가릴 값인지 확인(DR-28, 검토 R-11 M-1)
   - `plan.json`의 각 동작은 계획 실행이 가린 표기의 보이는 조각(`shown`)을 함께 담는다. 가릴 값이나 그 해시는 담지 않는다.

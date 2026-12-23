@@ -2503,6 +2503,7 @@ node dist/src/cli/main.js run --task $pr\task.json --config $m\gui-config.json  
 - 화면: `gui/src/renderer/plan/plan-screen.ts`
 - 대화상자: `gui/src/main/app.ts`(`applyRun.message`), `gui/src/main/dialog-texts.ts`(`applyRun.*`, `apply.form`)
 - 점검: `gui/src/engine-host/plans.ts`·`plan-check.ts`
+- 앱의 보기와 점검: `src/app/plan-view.ts`(`changesView`), `src/app/apply-commands.ts`(`checkRunPlan`), `src/app/changes-plan.ts`(`changesPlanViewIn`)
 - 문구: `gui/src/renderer/i18n/en.ts`·`ko.ts`(`plan.run*`, `plancheck.deniedFiles`)
 
 **관련**: U-196, U-206, U-218, U-226, R-109, DR-69 B-3

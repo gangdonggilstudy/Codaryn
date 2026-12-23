@@ -34,9 +34,10 @@ describe("DR-41: run_started records the policy narrowings", () => {
     assert.equal(Object.hasOwn(await startedWith([]), "policyNarrowings"), false);
   });
 
-  test("only listed kinds with a positive whole count, each once, in the contract's order", async () => {
+  test("only listed kinds with a positive whole count, each once, in the contract's order, kinds and counts only", async () => {
     const given = [
-      { kind: "plan_actions_dropped", count: 1 },
+      // Review L1 (r36 filter): a field beside kind and count is not recorded (kinds and counts only).
+      { kind: "plan_actions_dropped", count: 1, names: ["x"] },
       { kind: "commands_dropped", count: 0 },
       { kind: "not_a_kind", count: 3 },
       { kind: "commands_narrowed", count: 1.5 },

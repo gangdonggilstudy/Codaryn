@@ -16,7 +16,7 @@ CLI와 독립 GUI가 엔진을 부르는 공통 계약을 설계한다. 다룰 �
   - 이 문서와 지금 앱 계층의 대조는 [설계 차이 조사](../reviews/2026-11-13-adapter-design-gap-survey.md)(main 86a9470)에 있다.
   - 이 판은 그 조사의 낡은 곳을 고쳤다(U-72).
 - 계약(`src/contracts`)은 그 뒤 여러 단위가 바꾸었다. 계약 변경은 역할 1(계약 담당)이 만든다.
-  - 앱 계층의 요청·응답 타입은 `src/contracts/app.ts`에 있다(7.2 이행 1a, U-254). `src/app/types.ts`는 다시 내보내기만 한다.
+  - 앱 계층의 요청·응답 타입은 `src/contracts/app.ts`에 있다(7.2 이행 1a, U-254). 공통 형은 `app-core.ts`, 설정은 `app-settings.ts`, 파일 보기는 `app-files.ts`, 계획 수명은 `app-plans.ts`에 있고(IR-26, 모두 형만), `app.ts`가 다시 내보낸다. `src/app/types.ts`는 다시 내보내기만 한다.
   - 남은 이행(1b~5)은 사용자 결정 DR-65로 한다. 기능 뒤에 직렬로 한다(7.2).
 - 실제 API는 호출하지 않았다. 앱 계층의 시험은 대본 모델과 가짜 값만 쓴다.
 
@@ -40,7 +40,7 @@ CLI와 독립 GUI가 엔진을 부르는 공통 계약을 설계한다. 다룰 �
 - 계약의 원칙
   1. **어댑터는 입력과 표시만 한다.** 입력 해석, 보안 검사, 조립, 실행 수명, 결과 저장은 어댑터 아래의 공통 계층(이하 "앱 계층")이 한다.
   2. **CLI의 외부 계약은 그대로다.** stdout의 출력 하나(JSON 한 줄 또는 글), 오류 코드, 종료 코드, 실행 전 검사 순서를 바꾸지 않는다.
-  3. **기록된 것만 알린다.** 진행 이벤트는 journal에 쓴 레코드다. 다만 기록이 가리지 않는 필드는 다시 가린다(5.2).
+  3. **기록된 것만 알린다.** 진행 이벤트는 journal에 쓴 레코드다. 다만 글 필드는 모두 실행의 게이트로 다시 가린다(5.2, DR-15).
   4. **권한은 사람의 설정에서만 온다.**
      - 요청 객체에 키, API 주소, 정책·한도 확대 필드가 없다(C-1, C-5, M-9).
      - 권한 질문은 사용자 설정과 프로필만 만들 수 있다. 답은 한 번의 호출만 허용한다(DR-3).
@@ -111,6 +111,8 @@ CLI와 독립 GUI가 엔진을 부르는 공통 계약을 설계한다. 다룰 �
   - 실행이 쓰는 것(`.codaryn/` 아래 잠금·기록·결과·스냅샷).
   - 사람이 확인한 설정 파일: `createSettings`, `applySettingsChange`, `selectModel`(5.11, 5.8).
   - 사람이 확인한 정리가 지우는 상태 디렉터리의 항목(5.4).
+  - 사람이 고친 작업 공간의 텍스트 파일: `writeWorkspaceText`(5.15, U-172). 작업 공간 잠금 아래에서, 읽은 다이제스트 그대로일 때만 원자적으로 쓴다.
+  - 적용 전 점검(`checkApply`, 5.14)의 하드 링크 시험 이름: 잠금 아래에서 상태 디렉터리나 원본 옆에 잠깐 만들고 지운다. 앞서 남은 시험 이름 가운데 다른 파일의 둘째 이름(링크 수 2 이상)만 지우고, 나머지는 `probesLeft`로 알린다(R-81 L1).
   - 그 밖의 파일은 쓰지 않는다.
 - 의존 방향
   - 목표: `cli` → `app` → (`engine`, `store`, `tools`, `policy`, `privacy`, `verify`, `workspace`, `model`) → `contracts`.
@@ -126,7 +128,7 @@ CLI와 독립 GUI가 엔진을 부르는 공통 계약을 설계한다. 다룰 �
 어댑터가 프로세스 사실을 넣는다. 앱 계층은 프로세스 전역(`process.env`, 신호, stdout)을 직접 만지지 않는다.
 
 ```ts
-// src/contracts/app.ts (7.2 이행 1a, U-254. src/app/types.ts가 다시 내보낸다)
+// src/contracts/app-core.ts (7.2 이행 1a U-254 뒤 IR-26. src/contracts/app.ts와 src/app/types.ts가 다시 내보낸다)
 export interface AppEnvironment {
   /** 환경 변수. 호출마다 복사한다. 이 객체는 바꾸지 않는다. */
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -144,6 +146,7 @@ export interface AppEnvironment {
   readonly platform?: NodeJS.Platform;               // 기본 process.platform
   readonly homeDir?: string | null;                  // N-1: 설정 파일의 기본 위치. 없거나 null이면 기본 위치 없음
   readonly osLocale?: string | null;                 // N-4, N-20: doctor의 언어 점검. 없으면 모름
+  readonly onSignal?: (name: "SIGINT" | "SIGTERM", handler: () => void) => () => void; // C-6a: 실행의 취소 원천을 만들 때 걸고 끝에 뗀다. 없으면(GUI 엔진 호스트) 걸지 않는다(5.1)
 }
 ```
 
@@ -202,7 +205,7 @@ export type StartOutcome = { ok: true; handle: RunHandle } | { ok: false; error:
   - 손잡이는 `configLanguage`, `defaultConfig`, `mask`를 준다. Y-4 안내를 더했으면 `modelNotFound: true`다. 조립 전의 거부에는 설정을 읽은 뒤이고 그것이 language를 둘 때 `configLanguage`가 곁에 있다.
   - 취소 원천은 조립 직전에 만든다. 그때 `AppEnvironment.onSignal`(있으면)로 SIGINT·SIGTERM을 걸고, 실행 끝에 뗀다. 실행 전 검사 중에는 걸지 않는다.
   - U-296(C-6a의 넷째 커밋)부터 CLI의 `run`도 같은 수명을 지난다. CLI는 `startRun`이 아니라 `runLife`를 제 환경(변수 파일을 넣은 `process.env`, CLI의 조립과 취소 원천, DR-4)으로 바로 부르고, `onStoredRecord`로 진행 줄을 그리고 `RunHandle.mask`처럼 가린다(R-115: 이 단계에서는 받아들일 만함). 그 전에는 c01과 `tests/unit/app/u293-run-life.test.ts`(끝 요약의 수, 손잡이, 진행 줄, 오류 줄, Y-4, 신호)가 두 수명을 맞댔다. 이제 그 시험들은 CLI의 감싸개가 수명이 주는 것을 그대로 내보낸다는 회귀 시험이다.
-  - U-300(C-6b)부터 실행 계획을 수행하는 실행(CLI의 `apply`, 앱의 `applyPlan`, U-218)도 같은 수명을 지난다. `runLife`가 승인 계획을 받는다(U-303). CLI의 `apply`는 `runPrepared` → `runThroughApp` → `runLife`로, 앱의 `applyPlan`은 CLI의 `runApply`를 거쳐 같은 길로 간다.
+  - U-300(C-6b)부터 실행 계획을 수행하는 실행(CLI의 `apply`, 앱의 `applyPlan`, U-218)도 같은 수명을 지난다. `runLife`가 승인 계획을 받는다(U-303). C-6b 때는 CLI의 `apply`가 `runPrepared` → `runThroughApp` → `runLife`로, 앱의 `applyPlan`이 CLI의 `runApply`를 거쳐 같은 길로 갔다. C-7b(U-313·U-320·U-323)부터는 CLI의 `apply`(`runApply` → `applyThroughApp`)와 앱의 `applyPlan`이 같은 `applyLife`(`src/app/apply-life.ts`)를 부르고, 실행 계획이면 `applyLife`가 `runLife`로 간다.
     - 그런 실행이 한 번, 같게 해야 하는 셋은 감싸개가 아니라 `runLife` 안에 있다(R-115 I-1). 계획의 claim은 조립의 부품으로 엔진이 한다. 기록 변경 표시는 잠금 아래에서 다시 본다(못 보면 표시로 본다). 계획 밖 쓰기의 거부는 `deniedNotPlanned`로 센다.
     - `tests/unit/app/u303-approved-life.test.ts`와 `u293-run-life.test.ts`는 두 수명을 맞대던 시험이다. 두 길이 한 코드가 된 뒤로는 기대값을 고정하는 시험이다(R-116 I-1, U-307). CLI `apply`와 앱 `applyPlan`의 맞대기는 c01의 U-302 사례가 한다.
   - `AppEnvironment.onSignal`은 `startRun`을 쓰는 어댑터를 위한 것이다. 지금 그것을 주는 어댑터는 없다. CLI는 `runLife`를 제 취소 원천으로 부르고(그 원천은 U-296부터 앱의 `createRunCancelSource`), GUI의 엔진 호스트는 프로세스 신호를 걸지 않는다.
@@ -220,10 +223,10 @@ export type StartOutcome = { ok: true; handle: RunHandle } | { ok: false; error:
   - 앱은 풀지 못한 잠금을 나중에 다시 풀어 보지 않는다. 알리기(`lockLeft`)만 한다.
     - U-211이 넣으려던 "몇 초 뒤 다시 풀기"는 뺐다(PM 결정, Codex V-17 H-1과 V-17b). store의 풀기는 "잠금을 읽어 이 프로세스와 그 id인지 확인한다"와 "파일을 지운다"가 한 걸음이 아니다. 그래서 나중의 풀기가 확인한 뒤 지우기 전에 같은 잠금을 다른 길(store를 바로 부르는 풀기, 또는 사람이나 다른 프로그램이 지움)로 지우고 다음 실행이 잡으면, 나중의 풀기가 다음 소유자의 잠금을 지울 수 있다. 앱 안의 줄 세우기로는 앱 밖의 길을 막지 못한다. 안전이 먼저라 다시 풀기를 하지 않는다.
     - 그래서 GUI 글에도 "곧 다시 풀어 봅니다" 같은 약속을 넣지 않는다.
-  - 사람용 글은 `lock.release_failed`(문구 id 초안, nc-human의 제안 글)다.
+  - 사람용 글은 `lock.release_failed`(문구 카탈로그, `src/i18n/en.ts`·`ko.ts`)다.
   - U-229(nc-human의 U-220 뒤): CLI의 조립 약속(`AssemblyOutcome.finish`)이 바뀌었다. 잠금을 풀지 못하면 `finish`는 던지지 않고 `{ lockLeft: true }`로 끝나고, 아무것도 주지 않으면 풀었다는 뜻이다. 앱의 조립도 그 표시를 준다. 앱의 답(`RunOutcome.lockLeft`)은 그대로이고, 표시는 CLI가 자기 끝 요약을 쓸 때 읽는다(시험 `tests/unit/app/u229-finish-lock-left.test.ts`).
-    - 이동 계획의 적용은 CLI의 `runApply`가 잠금을 직접 잡고 푼다. U-220 뒤로는 풀지 못해도 적용 결과가 남지만(전에는 `internal_error`), 잠금이 남았다는 것은 CLI의 끝 요약에만 있고 `runApply`의 답에는 없다. 그래서 앱은 그것을 알지 못하고 `ApplyOutcome`에 `lockLeft`가 없다. CLI가 답에 실어 주면(nc-human에 바람) 앱이 실행처럼 알린다.
-    - 되돌리기는 다르다. CLI의 답(`RevertCliOutcome.lockLeft`, U-220)에 실리므로 앱이 `revert`의 답에 `lockLeft: true`로 옮긴다(5.5, R-106 L-1).
+    - 이동 계획의 적용은 앱의 `applyLife`(U-313)가 잠금을 직접 잡고 푼다. U-220 뒤로는 풀지 못해도 적용 결과가 남지만(전에는 `internal_error`), 잠금이 남았다는 것은 `applyEnded` 고리(`ApplyRunEnd.lockLeft`)로 CLI의 끝 요약에만 간다. 앱의 `applyPlan`은 `applyEnded`를 주지 않으므로 `ApplyOutcome`에 이동 계획의 `lockLeft`가 없다. 그것을 답에 싣는 것은 GUI에 보이는 바뀜이라 이행 뒤로 미뤘고, 사용자에게 물을 것으로 남아 있다(PM, pm-status CP-27).
+    - 되돌리기는 다르다. 되돌리기 규칙의 답(`RevertCommandOutcome.lockLeft`, U-220, `src/app/revert-command.ts`)에 실리므로 앱이 `revert`의 답에 `lockLeft: true`로 옮긴다(5.5, R-106 L-1).
     - R-106 I-5: 앱의 조립이 잠금을 잡은 뒤 실패하고 그 뒤의 풀기마저 던지면, 전에는 풀기의 오류가 조립 자신의 오류를 덮었다. 이제는 조립의 오류를 그대로 던진다(U-220 뒤 CLI의 조립과 같음). 잠금은 남는다. 시험 `tests/unit/app/u229-r106-lock-left.test.ts`.
 
 ### 5.2 진행 이벤트 구독 [구현 A-1]
@@ -246,13 +249,13 @@ export interface RunObserver {
 1. **이벤트는 엔진이 기록에 넘긴 메모리의 사건으로 만든다(DR-15, R-4 H-1).** journal 파일을 다시 읽지 않는다.
    - 실행 중 허용된 명령(검증기 포함)은 상태 디렉터리의 journal 파일에 줄을 더할 수 있다. 그런 줄은 이벤트가 되지 않는다. 재현 시험이 있다(`tests/unit/app/r4-events.test.ts`).
    - 이벤트는 그 기록을 journal이 저장한 뒤(`append`가 끝난 뒤)에만 보낸다.
-2. `seq`는 앱 계층이 1부터 센다. 새 실행의 journal을 store가 매기는 번호와 같다. `at`은 같은 시계로 읽는다(store의 줄과 몇 ms 다를 수 있다). 빠진 번호는 가릴 수 없어 보내지 않은 기록이다.
+2. `seq`·`at`은 journal이 저장한 레코드의 값 그대로다(AC-D3, C-2, U-262). 새 실행의 `seq`는 1부터다. 이벤트는 저장된 같은 레코드를 5에 따라 다시 가린 것이다. 빠진 번호는 가릴 수 없어 보내지 않은 기록이다.
 3. 엔진이 끝까지 가면 마지막 레코드는 `run_finished`이고, `done`은 그 뒤에 풀린다.
    - 첫 레코드가 `run_started`라는 보장은 없다(2절).
    - 시작은 `handle.runId`로, 끝은 `done`으로 안다. `run_finished`를 끝으로 쓰지 않는다. 그 직후에는 result.json이 아직 없을 수 있다(R-1 L-3).
 4. 관찰자의 예외와 느림은 실행 결과를 바꾸지 않는다.
 5. **모든 글 필드를 실행의 게이트로 다시 가린다(DR-15).** 같은 게이트로 이미 가린 글은 그대로 남는다(멱등).
-   - 그 전에 어느 도구 목록에도 없는 이름은 `(unknown tool)`로 바꾼다(R-1 L-1). 대상은 `tool_decision`, `tool_result`, `model_response`와 `model_request` 안의 이전 호출·결과다.
+   - 그 전에 어느 도구 목록에도 없는 이름은 `(unknown tool)`로 바꾼다(R-1 L-1). 대상은 `tool_decision`, `confirmation_requested`(U-74), `tool_result`, `model_response`와 `model_request` 안의 이전 호출·결과다.
    - U-250(이행 계획 P-2, R-80 I-1): 그 목록은 실행에 줄 수 있는 모든 도구다(`ALL_TOOL_NAMES`: 내장 넷과 작업 종류 도구 `inspect_files`, `propose_plan`, `propose_changes`, `query_table`). CLI의 진행 줄이 이름을 보이는 것과 같다. 전에는 내장 넷만 남겨 작업 종류 도구가 `(unknown tool)`로 보였다. 목록에 없는 이름(대소문자나 공백이 다른 것 포함)과 가릴 값은 그대로다. 지난 실행의 이벤트 쪽(`listRunEvents`)도 같은 함수(`sanitizeRecord`)를 쓴다. 시험 `tests/unit/app/u250-event-tool-names.test.ts`.
    - 가릴 수 없는 글이 하나라도 있으면 그 이벤트는 보내지 않는다(`seq`가 비어 보인다).
    - 엔진도 목록 밖 도구 이름과 안전하지 않은 호출 id를 기록할 때 바꾼다(AC-D15, G-A 브랜치 `0824dde`). 앱 계층의 다시 가림은 그 뒤에도 남긴다(DR-13).
@@ -260,7 +263,7 @@ export interface RunObserver {
 7. 사람용 문장은 이벤트에 없다. 어댑터가 N-4 문구 카탈로그로 만든다.
 
 - 첫 판(A-1 `f1e796b`~`6aa3f44`)은 append 뒤 journal 파일에 새로 붙은 줄을 읽어 이벤트를 만들었다. 끼워 넣은 줄이 가리지 않은 채 관찰자에게 갔다(R-4 H-1, 재현됨). `1c86ec6`에서 위 1·2·5로 고쳤다.
-- AC-D3(`append`가 저장한 기록을 돌려줌)가 생기면 `seq`·`at`을 그 값으로 바꾼다. 다시 가림은 그대로 둔다.
+- AC-D3(`append`가 저장한 기록을 돌려줌)에 따라 C-2(U-262)부터 `seq`·`at`은 그 값이다(그 전의 2는 앱이 센 값이었다). 다시 가림은 그대로 둔다.
 - 이벤트 내용 전체(모델 요청·응답·도구 결과 포함)를 보낸다. 무엇을 보여 줄지는 어댑터가 고른다.
 
 ### 5.3 취소 [구현 A-1]
@@ -273,16 +276,16 @@ export interface RunObserver {
 - 끝난 뒤의 `cancel()`은 아무 일도 하지 않는다.
 - **시작 전 취소(R-1 L-2).** `startRun`이 응답하기 전(실행 전 검사 중)에는 취소 대상이 없다.
   - 모든 어댑터는 시작을 알기 전에는 취소를 받지 않는다. GUI는 취소 단추를 그때까지 끈다.
-  - 프로세스 밖 어댑터는 `started` 줄(6절)을 받은 뒤에만 취소 파일을 만든다. 취소 파일 감시는 시작할 때 한 번 즉시 확인하므로(`cancel.ts:30-33`), 미리 만들어 두면 시작하자마자 `cancelled` 실행이 생긴다.
+  - 프로세스 밖 어댑터는 `started` 줄(6절)을 받은 뒤에만 취소 파일을 만든다. 취소 파일 감시는 시작할 때 한 번 즉시 확인하므로(`src/app/cancel.ts:58-63`), 미리 만들어 두면 시작하자마자 `cancelled` 실행이 생긴다. (프로세스 밖 어댑터와 `started` 줄은 만들지 않음: DR-20. 즉시 확인은 CLI `--cancel-file`에 지금도 맞다)
   - CLI의 실행 전 Ctrl+C는 AC-D12(한계)로 남는다.
 
 ### 5.4 결과와 보고서 [구현 A-1]
 
 - 실행 결과는 `EngineResult` 그대로다(`engine.ts:151-177`). 적용 결과는 범용 작업의 `ApplyResult`다(5.6). 어댑터마다 다른 결과 형식은 만들지 않는다.
-  - U-25 (DR-52): 가리기가 됐는지는 `EngineResult.masking { registeredValues, maskedPlaces }`(개수만)으로 `done`의 결과에 그대로 실린다. 가릴 값이 하나도 없으면 이 필드가 없다. 앱 계층은 실행의 게이트웨이를 `createPrivacyGateway`로 만들어 그대로 엔진에 넘기고(`assemble.ts`), 결과를 고르지 않고 넘긴다. `report`의 `result`에도 result.json에 적힌 같은 값이 실린다(CLI의 report가 그 필드를 지닌다).
-  - U-55 (AXM-9): 모델 오류로 끝난 실행의 `EngineResult.modelError { kind, turn, retryable? }`도 `done`의 결과에 그대로 실린다. `retryable`을 알 수 없으면 빠진 채로 간다(`tests/unit/app/u55-error-facts.test.ts`). `report`의 `result`에 실리는지는 CLI의 report가 그 필드를 지니는지에 달렸다(CLI 몫).
+  - U-25 (DR-52): 가리기가 됐는지는 `EngineResult.masking { registeredValues, maskedPlaces }`(개수만)으로 `done`의 결과에 그대로 실린다. 가릴 값이 하나도 없으면 이 필드가 없다. 앱 계층은 실행의 게이트웨이를 `createPrivacyGateway`로 만들어 그대로 엔진에 넘기고(`src/app/assembly.ts`), 결과를 고르지 않고 넘긴다. `report`의 `result`에도 result.json에 적힌 같은 값이 실린다(CLI와 앱이 함께 쓰는 `readReport`(`src/app/report-read.ts`, U-311·U-316)가 그 필드를 지닌다).
+  - U-55 (AXM-9): 모델 오류로 끝난 실행의 `EngineResult.modelError { kind, turn, retryable? }`도 `done`의 결과에 그대로 실린다. `retryable`을 알 수 없으면 빠진 채로 간다(`tests/unit/app/u55-error-facts.test.ts`). `report`의 `result`에도 result.json의 같은 값이 실린다(CLI와 앱이 함께 쓰는 `readReport`, `src/app/report-read.ts`). 맞지 않으면 `invalid_run_record`다.
 - `report({ workspace, runId })` → `ReportOutput`(`commands.ts:62-71`). 작업 공간의 기록만 읽고 잠금을 잡지 않는다. 실행 중이면 `incomplete`(종료 3)다.
-- `reportMarkdown({ workspace, runId })` → `{ kind: "report_markdown", markdown, exitCode }`(GU-3 보고서 저장).
+- `reportMarkdown({ workspace, runId, language? })` → `{ kind: "report_markdown", markdown, exitCode }`(GU-3 보고서 저장). `language`는 이 Markdown 글의 언어이고, 없으면 영어다(DR-77). 구조화된 `report`의 자료는 언어로 바뀌지 않는다.
   - `codaryn report`를 `--json` 없이 부른 글 그대로다. Markdown이고 모든 API 제공자의 키 값을 가린다.
   - 메인이 사람이 고른 파일에 쓰는 데만 쓴다. 창은 구조화된 `report`를 그린다. 이 글을 HTML로 그리지 않는다.
   - `-`로 시작하는 작업 공간이나 run id는 아무것도 읽기 전에 `invalid_arguments`다(깃발로 읽히지 않게).
@@ -297,10 +300,10 @@ export interface RunObserver {
   - 글 줄은 `maxRows`(기본 `MODEL_TEXT_MAX_ROWS` = CLI의 `FINAL_MESSAGE_MAX_LINES`, 20)까지이고, 나머지는 마지막 `… (+N)` 줄 하나로 센다. 그래서 많아야 `maxRows + 1`줄이다. 보일 것이 없으면 줄이 없다.
   - 그리기만 하고 등록 값은 가리지 않는다. 받는 글은 이미 가린 것(`PlanOutput.summary`처럼)이어야 한다.
   - 시험(`tests/unit/app/u42-model-text-rows.test.ts`)이 앱 계층으로 만든 실제 계획의 요약과 긴 글·키 값에서 CLI `renderPlan`의 줄과 같음을 고정한다.
-  - GUI는 빌드의 `cli/human/format.js`를 경로로 읽는 대신 이것을 쓸 수 있다. 그 자리는 이행 C-3a 뒤로 `src/app/input/format.ts`를 다시 내보내는 옛 자리다. 그 전환은 GUI 담당의 몫이다.
-- `report`와 `revert`의 run id 자리에 `"latest"`를 쓸 수 있다(N-7). 보고서는 CLI의 `runReport`가 store의 `listRuns`로 고른다.
+  - GUI의 엔진 호스트는 빌드의 `cli/human/format.js`를 경로로 읽지 않고 이것을 쓴다(U-32, U-48). 그 자리는 이행 C-3a 뒤로 `src/app/input/format.ts`를 다시 내보내는 옛 자리다.
+- `report`와 `revert`의 run id 자리에 `"latest"`를 쓸 수 있다(N-7). 보고서는 CLI와 앱이 함께 쓰는 `readReport`(`src/app/report-read.ts`)가 `resolveRunReference`(`src/app/input/run-ref.ts`)와 store의 `listRuns`로 고른다.
 - `listRuns({ workspace, limit? })` → `RunsOutput`, `resolveRun({ workspace, run })` → `{ runId, latest, startedAt, damaged }` [구현 DR-14].
-  - 어떤 실행이 손상인지, `latest`가 어느 실행인지는 store와 CLI(`listRuns`, `latestRunId`, `resolveRunRef`)가 정한다(N-18, N-23, N-26). 앱 계층은 고르지 않는다.
+  - 어떤 실행이 손상인지, `latest`가 어느 실행인지는 store(`listRuns`, `latestRun`)와 한 규칙 `resolveRunReference`(`src/app/input/run-ref.ts`, U-22. C-7a(U-306)부터 앱 입력 층에 있고 CLI도 같은 것을 쓴다)가 정한다(N-18, N-23, N-26). 앱과 CLI의 명령은 따로 고르지 않는다.
   - `resolveRun`은 `--run latest`가 고른 실행과 시작 시각을 행동 전에 보이게 한다(N-23 b).
   - `runs --json`처럼 키 모양과 지금 키를 가린다(N-23 a).
 - 상태 디렉터리 보기와 정리(DR-39, GU-4) [구현]. store의 `summarizeState`·`planCleanup`·`applyCleanup`을 앱 계층의 검사와 함께 낸다(`src/app/cleanup.ts`).
@@ -312,20 +315,20 @@ export interface RunObserver {
     - DR-44 (a): 되돌리지 않았거나 일부만 되돌린 실행의 기록은 `includeNotReverted: true`일 때만 지운다. 아니면 `not_reverted_not_confirmed`로 남는다. 막지는 않는다. 미리보기의 `plan.totals.runs.notReverted`가 그 수다.
     - DR-44 (b)~(d): store의 경고(`partly_reverted`, 보관함이 남을 수 있을 때의 `discarded_left`, `leftover`), 남은 폴더 항목(target `leftover`, `leftoverId`), 남긴 까닭(`partly_removed`, `used_by_kept_apply`)을 그대로 넘긴다. 다 지우지 못한 것은 지웠다고 하지 않는다.
     - R-34b P-1: 기록을 확인할 수 없는(손상된) 실행은 `records_unreadable`이고, 되돌리지 않은 실행과 같이 `includeNotReverted`가 있어야 지운다.
-    - U-193(U-176 뒤): 계약 `CleanupOutcome`의 ok 쪽에 `lockLeft?: boolean`이 있다(이 단위가 초안, p4g 확인). 정리는 끝났지만 잠금을 풀지 못했으면 `true`이고 상태는 바뀌지 않는다. 앱은 store가 준 값을 그대로 넘긴다. store가 채우는 일(지금의 `.catch(() => false)` 대신)은 nc-human 몫이라, 그 전에는 나오지 않는다(시험은 todo로 둠). 사람용 글은 `lock.release_failed`.
+    - U-193(U-176 뒤): 계약 `CleanupOutcome`의 ok 쪽에 `lockLeft?: boolean`이 있다(이 단위가 초안, p4g 확인). 정리는 끝났지만 잠금을 풀지 못했으면 `true`이고 상태는 바뀌지 않는다. 앱은 store가 준 값을 그대로 넘긴다. U-201부터 store가 채운다(`src/store/cleanup.ts`). `tests/unit/app/u193-lock-left.test.ts`의 시험은 todo가 아니다(실제 잠금 핸들을 쥐는 둘만 Windows 전용). 사람용 글은 `lock.release_failed`.
     - R-34b P-2: 정리가 남긴 표지(`cleanup-leftover.json`)가 없는 `cleanup-<16 hex>` 폴더는 지울 항목이 아니다. 요약의 `unknownFolders`로 보이기만 한다.
     - U-13 (UXM-1): 폐기 보관함에 파일이 남아 있는 적용 실행의 기록은, 그 보관함을 함께 지우기로 확인하지 않는 한(`discarded: true`이고 그 보관함도 고른 경우) 지우지 않는다. 그 실행은 `kept`에 `discarded_left`로 남고, 그 계획 실행은 `used_by_kept_apply`로 남는다. 나머지는 지운다. 앱 계층은 이 결과를 그대로 넘긴다.
     - U-22 (DR-48, AXM-3): 실행한 정리의 결과는 `status`(계약의 `cleanupStatusOf`: `removed`, `nothing_removed`, `partly_failed`)를 갖고, `outcome.ok`는 CLI의 JSON처럼 `removed`일 때만 참이다. 확인한 다이제스트가 계획의 것이 아니면 `cleanup_plan_changed`, 다른 작업이 잠금을 잡고 있으면 `workspace_locked`이고, 둘 다 결과가 아니라 호출 오류다. 거꾸로, 아무것도 지우지 못한 정리(`nothing_removed`)와 일부 실패한 정리(`partly_failed`)는 호출 오류가 아니라 결과다(호출은 `ok: true`, `outcome.ok`만 거짓이며 `removed`·`kept`와 이유가 있다, R-51 M-1). 어댑터는 `status`를 읽는다.
-    - U-22 (DR-48, AXM-8): `report`·`changes`·`revert`의 `latest`는 가장 새 실행이다. 그 실행이 아직 돌고 있으면 앞에 끝난 실행이 있어도 CLI가 `run_in_progress`로 답한다(PM 결정, CLI 1de5b8a). 실행 id를 직접 주면 그 실행을 보인다. 앱 계층은 그 코드를 그대로 넘긴다. 앱의 `changes`(그리고 그것을 부르는 CLI `changes`)와 `resolveRun`도 같은 규칙이다(R-51 M-2: `runIdOf`가 CLI의 `resolveRunReference`를 쓴다).
+    - U-22 (DR-48, AXM-8): `report`·`changes`·`revert`의 `latest`는 가장 새 실행이다. 그 실행이 아직 돌고 있으면 앞에 끝난 실행이 있어도 CLI가 `run_in_progress`로 답한다(PM 결정, CLI 1de5b8a). 실행 id를 직접 주면 그 실행을 보인다. 앱 계층은 그 코드를 그대로 넘긴다. 앱의 `changes`(그리고 그것을 부르는 CLI `changes`)와 `resolveRun`도 같은 규칙이다(R-51 M-2: `runIdOf`가 `resolveRunReference`(`src/app/input/run-ref.ts`)를 쓴다).
     - 사람에게 묻는 것은 GUI 메인 프로세스다.
   - 인자는 읽기 전에 검사한다. 실행 디렉터리 이름 그대로(`isStoredRunId`), 0 이상의 정수 일수, `reverted: true`만, 모르는 필드 없음, 계약의 시각 꼴, 64자리 16진수 다이제스트, 참·거짓인 `discarded`와 `includeNotReverted`(둘 다 꼭 있어야 한다. 빼는 것은 동의가 아니다). 아니면 `invalid_arguments`다.
 
 ### 5.5 되돌리기 [구현 A-1]
 
-- `revert({ workspace, runId, dryRun?, unsafeMoveConsent? })` → `RevertOutput` [구현 DR-14, DR-25 `ec1914d`]. CLI의 `runRevert`와 `createRevertCommand`를 `main.ts`와 같은 선택(미리보기, `latest`, 한 실행 판정 N-26·N-27 (a), 잠금 안의 되돌리기 기록)으로 부른다. 앱 계층에 되돌리기 규칙의 사본은 없다.
+- `revert({ workspace, runId, dryRun?, unsafeMoveConsent? })` → `RevertOutput` [구현 DR-14, DR-25 `ec1914d`]. `src/app/revert-command.ts`의 되돌리기 규칙(`createRevertCommand`, `startRevert`, `revertOnce`, `revertOutput`, U-314·U-322)을 `main.ts`와 같은 선택(미리보기, `latest`, 한 실행 판정 N-26·N-27 (a), 잠금 안의 되돌리기 기록)으로 부른다. CLI의 `runRevert`도 같은 규칙을 부른다. 앱 계층에 되돌리기 규칙의 사본은 없다.
 - U-229(R-106 L-1, U-220 뒤): 답은 `RevertCallOutcome`이다. 되돌리기를 마쳤는데 잠금을 풀지 못했으면 `output` 옆에 `lockLeft: true`가 붙는다. 출력은 풀었을 때와 같다. 전에는(U-220 앞) 이 경우가 `internal_error`였고, U-220 뒤 U-229 앞에는 아무 말 없이 성공이었다. 잠금은 이 프로세스가 사는 동안 남는다(5.1).
 - DR-25: 하드 링크가 없는 드라이브에서 되돌릴 파일이 `unsafe_move`로 건너뛰어지면, GUI가 사람에게 따로 동의를 받는다. 동의하면 `unsafeMoveConsent: { runId }`로 다시 부른다.
-  - 앱 계층은 CLI의 `AdapterRevert`로 `adapter` 경로의 동의만 넘긴다(`revertConsentOf`).
+  - 앱 계층은 `AdapterRevert`(`src/app/revert-command.ts`, CLI는 다시 내보냄)로 `adapter` 경로의 동의만 넘긴다(`revertConsentOf`).
   - 미리보기와 함께, `latest`로, 다른 실행 id로 온 동의는 실행 전에 `invalid_arguments`다.
   - 되돌리기 기록(`revert.json`)에 경로 `adapter`가 남는다. 앱 계층의 되돌리기에는 터미널 질문이 없다.
 - 사람 확인은 두 번 호출이다: `dryRun: true` → 사람 확인 → `dryRun: false`. 미리보기는 잠금도 기록도 만들지 않는다. 두 호출 사이에 파일이 바뀌면 두 번째 호출이 해시 비교로 건너뛴다. 미리보기는 약속이 아니다.
@@ -360,22 +363,25 @@ interface ApplyObserver {
   onEvent?(event: ApplyEvent): void;                               // 이동 계획의 적용 기록
   onRunEvent?(event: RunEvent): void;                              // U-218: 실행 계획을 수행하는 실행의 이벤트
   confirm?(request: ConfirmRequest, signal: AbortSignal): Promise<ConfirmAnswer>;   // U-218: 그 실행의 권한 질문
+  onStoredRecord?(record: ApplyJournalRecord): void;               // C-7b(U-309): 이동 계획을 적용하는 실행의 기록을 저장된 그대로. CLI의 진행 줄만 쓰고 앱의 applyPlan은 넘기지 않는다
+  onStoredRunRecord?(record: JournalRecord): void;                 // C-7b: 실행 계획을 수행하는 실행의 기록을 저장된 그대로. 위와 같다
 }
 ```
 
 - 계획 보기도 task 형식을 받아, 실행과 같은 비밀(task·설정의 `secretEnv`, 키, 변수 파일 값)로 `plan.json`을 다시 가린다(DR-17, R-4 M-3). 사람 확인의 메모도 같은 비밀로 가려 저장된다(R-4 L-4, G-A `720aa5a`).
 - U-196(DR-69 B-3, B-4): `plan`은 이제 `AnyPlanOutput`을 준다. 실행 계획(`plan.json`의 `kind: "changes"`, store의 `loadAnyPlan`)은 `ChangesPlanOutput`(`planKind: "changes"`)이다. 적용 계획은 지금처럼 `PlanOutput`이다.
-  - 실행 계획 보기는 nc-human의 `changesPlanOutput`(U-191)을 쓴다(`src/app/changes-plan.ts`).
+  - 실행 계획 보기는 nc-human의 `changesPlanOutput`(U-191, `src/app/changes-plan-output.ts`)을 쓴다(`src/app/changes-plan.ts`).
     - 계획 파일마다 지금 등록한 비밀로 다시 가리고, 계획 실행 때의 보이는 조각과 다르면 `plan_secrets_differ`이며 아무것도 보이지 않는다(DR-28).
     - 요약, 다이제스트, `pending`·`applied`(`applied.json`), 기록 변경 표시를 준다.
     - R-103 M-1: 요약은 출력 객체 자체에 가린 꼴로 든다. 앱은 지금 설정된 모든 API 키 값(`knownKeyValues`, 앱의 환경 사본에서)을 `changesPlanOutput`의 `currentKey`로 넘긴다. 그래서 등록 비밀에 더해 현재 키·키 모양·제어 문자가 가려지고 앞뒤 공백이 잘린다. 적용 계획의 요약(R-49 R49-M1)과 같고, GUI와 승인 화면이 같은 글을 받는다. 시험은 `tests/unit/app/u196-r103-summary-keys.test.ts`다.
   - 계획 모드는 묻지 않는다(보기는 비밀과 작업 공간만 정한다, DR-17). `latest`도 다른 계획처럼 푼다.
   - PM (가), AC-D16: CLI의 `plan`·`apply`가 종류로 나누는 것은 na-core의 U-195다. CLI의 `plan`이 실행 계획을 보이게 되면 앱은 그것을 받아 쓰고 이 보기는 없앤다.
+    - (PM 주석 2026-12-23: 조건 채워짐 — CLI `plan`은 U-306부터 공통 `showPlan`. 앱 `plan`의 자기 보기는 키 가림 차이(R-103 M-1)로 남아 있어 뒤 단위에서 정한다.)
   - 저장 꼴에는 얇게 기댄다(Codex V-11의 고침으로 바뀔 수 있음): `kind`, 관문용 파일 경로, 그리고 읽은 계획을 통째로 `changesPlanOutput`에 넘기는 것뿐이다.
-- U-218(DR-69 B-4, U-195 뒤): `applyPlan`이 실행 계획을 수행한다. CLI의 `runApply`가 과제의 plan 설정으로 나눈다(AC-D16). 앱은 나누지 않고 두 길의 고리를 다 넘긴다.
-  - plan "run": CLI의 `applyChangesPlan`이 승인(`--digest`, 앱이면 `adapter`)을 보고, 계획을 만든 실행의 goal로 모델 실행을 돌린다(`runPrepared`, 승인된 계획). 그 goal을 읽을 수 없으면 시작하지 않는다(PM, DR-74).
+- U-218(DR-69 B-4, U-195 뒤): `applyPlan`이 실행 계획을 수행한다. 앱의 `applyLife`(`src/app/apply-life.ts`, U-313)가 과제의 plan 설정으로 나눈다. CLI의 `runApply`와 앱의 `applyPlan`이 이 함수를 부른다(U-320, U-323). 앱은 나누지 않고 두 길의 고리를 다 넘긴다.
+  - plan "run": `applyLife`의 `carryRunPlan`이 승인(`--digest`, 앱이면 `adapter`)을 보고, 계획을 만든 실행의 goal로 모델 실행을 돌린다(`runLife`, 승인된 계획). 그 goal을 읽을 수 없으면 시작하지 않는다(PM, DR-74).
   - 앱은 그 `run` 환경에 `startRun`과 같은 고리를 준다(`appRunHooks`, `startRun`과 함께 쓴다).
-    - 조립(`createAppAssemble`): 기록에서 만든 이벤트(DR-15)는 `observer.onRunEvent`로, 권한 질문(U-108)은 `observer.confirm`으로 간다. 풀지 못한 잠금은 `lockLeft`(U-193)로 알린다.
+    - 조립(`createAppAssemble`)을 `applyLife`가 감싼다(`carryingEnvironment`): 기록에서 만든 이벤트(DR-15)는 `observer.onRunEvent`로, 권한 질문(U-108)은 `observer.confirm`으로 간다. 앱은 `appRunHooks`에 관찰자를 주지 않으므로 두 번 가지 않는다(U-323). 풀지 못한 잠금은 `lockLeft`(U-193)로 알린다.
     - 승인된 계획의 부품(`approvedPlan`)을 CLI의 조립(U-195)과 같게 준다: 쓰기 목록을 받는 관문, 계획 차지(`markApplied`), 계획 파일 살피기, 계획 실행 기록에 대한 store의 두 물음. 없으면 CLI가 수행을 거부한다.
     - 시작 게이트: 핸들(수행하는 새 실행의 id)이 첫 이벤트와 엔진 시작보다 먼저다. 취소는 `handle.cancel()` 하나다.
     - 환경은 적용의 사본 그대로다. 그래서 변수 파일 값이 그 실행의 명령과 검증기에 간다(DR-4, U-71과 같음).
@@ -385,7 +391,7 @@ interface ApplyObserver {
   - 시험은 `tests/unit/app/u218-run-plan-apply.test.ts`(11건)다. 이동 계획만 다루는 기존 시험은 `done`을 이동 계획의 꼴로 좁혔다.
   - U-237(Codex V-24 M-3): 앱의 조립이 CLI의 것이 되어, 수행하는 실행도 관문·도구·검증기·무결성 대상을 `runGuards`에서 받는다. 그래서 설정 파일이나 프로필의 읽기 제외 아래 읽기는 `unreadable_path`로 거부되고, 검색은 그 아래를 빼며, 그 내용은 모델·기록·실행 이벤트 어디에도 없다. 시험 `tests/unit/app/u237-v24-carry-and-view.test.ts`.
   - 게이트를 빼는 변이는 시험이 가르지 못한다. CLI가 조립과 엔진 사이에 파일을 읽으므로(계획 실행의 기록 변경 표시 등), 게이트가 없어도 핸들이 먼저 나간다. `startRun`의 게이트도 같다.
-- G-A 타입: 계약 기준(`claude/general-tasks` b89ee16)을 받은 뒤 `src/app/general-tasks.ts`는 계약 타입의 re-export만 한다(`ec1914d`).
+- G-A 타입: 계약 기준(`claude/general-tasks` b89ee16)을 받은 뒤 `src/app/general-tasks.ts`는 계약 타입의 re-export만 한다(`ec1914d`). 지금 그 파일은 없다. 그 타입(`ApplyReason`)은 U-254에 `src/contracts/app.ts`로 옮겼고, IR-26 뒤로 `src/contracts/app-plans.ts`에 있다.
   - G-A는 N-B의 문구와 한 묶음으로 main에 들어간다(DR-12). 혼자서는 main 위에서 typecheck가 통과하지 않는다.
 
 흐름
@@ -397,7 +403,7 @@ interface ApplyObserver {
    - 해시는 GT의 다이제스트(`plan.json` 바이트의 SHA-256) 하나다(DR-1).
    - 적용 때의 정책·검증기는 그때의 사용자 설정과 task에서 읽는다(DR-5). 적용도 task(또는 간편 형식과 프로필)를 받는다(DR-12). 그래서 요청에 실행 설정(`settings`)을 담는다.
    - 적용 실행의 첫 기록은 `apply_started`다(DR-12). 어댑터는 이벤트의 첫 레코드 종류로 실행과 적용을 가르지 않는다. 자기가 부른 함수로 안다.
-4. 적용은 새 실행이다. 실행과 같은 이벤트와 취소 통로를 갖는다(DR-2): 핸들의 `cancel()`과 관찰자의 이벤트. 프로세스 밖 어댑터는 `apply`에 `--events jsonl`, `--cancel-file`을 쓴다(6절).
+4. 적용은 새 실행이다. 실행과 같은 이벤트와 취소 통로를 갖는다(DR-2): 핸들의 `cancel()`과 관찰자의 이벤트. 프로세스 밖 어댑터는 `apply`에 `--events jsonl`, `--cancel-file`을 쓴다(6절) (프로세스 밖 어댑터와 `--events jsonl`은 만들지 않음: DR-20. 지금 어댑터는 같은 프로세스의 CLI와 GUI 엔진 호스트).
    - 적용 취소의 끝 상태(`cancelled`와 그때까지 옮긴 목록, `revert` 안내)는 G-A가 정한다(R-1 L-7).
 5. 하드 링크가 없는 드라이브(DR-21). 적용 전 점검이 안전하게 옮길 수 없는 항목을 찾으면(`plan_checked.unsafeMoves`) 적용은 아무것도 옮기지 않고 `needs-input`/`consent_required`로 끝난다.
    - GUI는 그 항목과 위험(옮기는 사이에 생긴 같은 이름의 파일을 덮을 수 있음)을 보여 주고 따로 동의를 받는다.
@@ -414,7 +420,7 @@ interface ApplyObserver {
      - `plan_item_started`(R-9 I-4)는 저장되지만 이벤트로 보내지 않는다. 그 번호는 비어 있다.
 6. 실행이 `needs-input`/`awaiting_review`로 끝나면 어댑터는 확인 목록과 승인·반려를 보여 주고 `review`를 부른다(GT-D6). 판정은 `review.json`에 남고 결과의 끝 상태는 바꾸지 않는다.
 
-- `plan`·`review`(`64ecaee`): CLI의 `runPlan`·`runReview`를 task 형식과 `--json`으로 불렀다. C-7a(U-306)가 그 규칙을 `src/app/plan-view.ts`(`showPlan`, `recordReview`)로 옮긴 뒤 U-308부터 앱은 그것을 바로 부른다. 요청은 지금처럼 CLI의 해석기(`planArguments`·`reviewArguments`의 인자를 `parsePlanArgs`·`parseReviewArgs`로)가 판정하고, 오류는 CLI의 오류 출력 그대로다(`fromCliError`).
+- `plan`·`review`(`64ecaee`): CLI의 `runPlan`·`runReview`를 task 형식과 `--json`으로 불렀다. C-7a(U-306)가 그 규칙을 `src/app/plan-view.ts`(`showPlan`, `recordReview`)로 옮긴 뒤 U-308부터 앱은 그것을 바로 부른다. 요청은 CLI와 같은 해석기(`planArguments`·`reviewArguments`의 인자를 `src/app/input/args.ts`의 `parsePlanArgs`·`parseReviewArgs`로)가 판정하고, 오류는 CLI의 오류 출력 그대로다(`fromCliError`).
   - 계획은 그 task 형식이 등록하는 비밀로 다시 가려 보인다.
   - 사람 확인의 메모는 저장 전에 가린다(R-4 L-4).
   - 메모가 `--`로 시작하면 CLI 인자로 읽힐 수 없어 앱 계층이 따로 거부한다. 빈 메모는 메모 없음이다.
@@ -422,8 +428,8 @@ interface ApplyObserver {
   - 비교는 CLI·store가 한다. 앱 계층은 그 오류를 그대로 넘긴다.
   - 앱 경유 시험(`tests/unit/app/plan-review.test.ts`의 DR-28)은 CLI·store가 구현한 뒤 켜졌다. 처음 재현(`c85fd8c`)은 todo였다.
 - DR-4는 적용에서도 지켜진다.
-  - 앱 계층의 `applyPlan`은 실행의 환경 사본(변수 파일을 적재한 것)을 `env`로 CLI `runApply`에 넘긴다(`planCommandEnvironment`).
-  - `runApply`는 검증기 명령 실행기를 `io.parentEnv ?? io.env`로 만든다(`src/cli/plan-commands.ts`).
+  - 앱 계층의 `applyPlan`은 실행의 환경 사본(변수 파일을 적재한 것)을 `env`로 `applyLife`에 넘긴다(`planCommandEnvironment`).
+  - `applyLife`는 검증기 명령 실행기를 `io.parentEnv ?? io.env`로 만든다(`src/app/apply-life.ts`).
   - U-71 시험이 고정한다(`tests/unit/app/u71-apply-parent-env.test.ts`): 변수 파일의 짧은 `LANG`이 적용의 명령 검증기에 가고, 호출자의 env와 `process.env`는 바뀌지 않는다.
   - 예전의 "남은 차이(`parentEnv` 없음)"는 고쳐졌다.
 - (DR-20으로 추진하지 않음) VS Code 확장 코어는 이 세 명령의 인자를 G-A의 task 형식으로 만들어 두었다(`vscode/src/core/args.ts`). U-81(DR-66)로 지웠다.
@@ -432,7 +438,7 @@ interface ApplyObserver {
 
 두 어댑터 모두 **다시 가린 비교만** 보여 준다. 비교 내용은 앱 함수(그리고 CLI 명령, 9절)가 내준다. 어댑터는 스냅샷을 직접 읽지 않는다.
 
-- **가릴 값과 작업 공간(U-17, DR-46)**: `settings`로 실행을 시작했다면 지금 등록될 가릴 값으로 다시 가린다(DR-17). 앱은 그 값을 CLI의 1~7단계(`prepareTask`)를 읽기 명령으로(`readOnly`) 돌려 얻는다. 그래서 간편 형식(`workspace`)은 키·모델·실행 한도를 요구하지 않는다(설정 파일이 없어도 된다). 잠금, 기록, 파일을 만들지 않고 아무것도 보내지 않는다. task 파일 형식은 지금처럼 그 파일을 검사한다.
+- **가릴 값과 작업 공간(U-17, DR-46)**: `settings`로 실행을 시작했다면 지금 등록될 가릴 값으로 다시 가린다(DR-17). 앱은 그 값을 CLI와 같은 실행 전 1~7단계(`prepareTask`, `src/app/prepare.ts`)를 읽기 명령으로(`readOnly`) 돌려 얻는다. 그래서 간편 형식(`workspace`)은 키·모델·실행 한도를 요구하지 않는다(설정 파일이 없어도 된다). 잠금, 기록, 파일을 만들지 않고 아무것도 보내지 않는다. task 파일 형식은 지금처럼 그 파일을 검사한다.
 
 ```ts
 changes(request: { settings: TaskForm; runId: string }, options?: ChangesOptions): Promise<AppCallOutcome<ChangesOutput>>;  // runId: id 또는 "latest"
@@ -481,7 +487,7 @@ interface ChangedFileView {
   - 실행의 대응표는 실행이 끝나면 없다. 그래서 토큰 모양은 실행 때와 다를 수 있다.
   - 지금 등록하지 않은 값은 가려지지 않는다. 어댑터는 화면에 "현재 등록한 가릴 값 기준"이라고 쓴다.
 - **실행 판정(R-14 L-1, `0363b69`).** 먼저 store의 `inspectRun`으로 실행 목록·`report`·`revert`와 같이 판정한다. 정확히 그 이름의 항목이 없으면 `run_not_found`(N-27 (a)), 손상이면 `invalid_run_record`(N-26)이고 아무것도 보이지 않는다.
-- **비밀을 정하는 곳.** 앱 계층이 따로 정하지 않는다. CLI의 실행 전 단계 1~8을 그대로 돌리고, 조립 대신 멈춘다. 그래서 잠금·기록·파일을 만들지 않고 아무것도 보내지 않는다(시험함).
+- **비밀을 정하는 곳.** 앱 계층이 따로 정하지 않는다. CLI와 같은 실행 전 1~7단계(`prepareTask`)를 읽기 명령으로(`readOnly`) 돌리고, 8단계(모델과 조립) 전에 멈춘다. 그래서 잠금·기록·파일을 만들지 않고 아무것도 보내지 않는다(시험함).
   - 설정이 지금 풀리지 않으면 그 오류(예: `secret_env_missing`)를 돌려주고 내용은 보이지 않는다.
   - 어댑터는 그때 결과의 `changes` 목록(경로만)으로 내려간다(GUI-D6 (b)).
 - **원본.** 실행의 스냅샷이다. 경로마다 그 경로의 첫 `previousHash`와 해시가 같은 원본만 쓴다(`revertRun`과 같은 규칙). UTF-8 글만, `MAX_READ_BYTES` 이하만 보인다.
@@ -494,7 +500,7 @@ interface ChangedFileView {
 - **읽기 제외와 이 보기(U-237, Codex V-24 M-2, PM 결정).** 읽기 제외(`unreadablePaths`)는 모델로 가는 것을 막는다. 변경 보기와 파일 보기는 사람이 자기 파일을 보는 화면이라 읽기 제외 아래 파일도 그대로 보인다. 실행 뒤에 읽기 제외가 된 파일의 이전 원문(`before`)도 그렇다. 가릴 값 규칙(DR-28, DR-29)은 그대로 걸린다.
   - 그 글은 모델 요청이나 실행 기록으로 가지 않는다. 보기는 아무것도 쓰지 않는다. 그 뒤의 실행은 그 파일도, 상태 폴더에 둔 실행의 원본도 읽지 못한다(`unreadable_path`, 상태 폴더 거부). 시험 `tests/unit/app/u237-v24-carry-and-view.test.ts`.
 - 예전의 한계 R-4 L-3(anthropic task는 키·모델·출력 상한이 풀려야 함)은 U-17(DR-46)로 없어졌다.
-  - 앱 계층은 CLI의 1~7단계(`prepareTask`, 읽기 명령)만 돌린다. 8단계(모델)는 돌리지 않는다.
+  - 앱 계층은 CLI와 같은 1~7단계(`prepareTask`, 읽기 명령)만 돌린다. 8단계(모델)는 돌리지 않는다.
   - 그래서 비교에 제공자 설정이 필요 없다(`tests/unit/app/u17-read-changes.test.ts`).
 - CLI 명령 `codaryn changes (--task <f> | --workspace <d> [--profile <p>]) [--config] [--vars-file] --run <id|latest> [--json]`이 이 함수를 부른다(`src/cli/changes.ts`, DR-14).
   - `--json`은 `ChangesOutput` 한 줄이다. 글 형식은 파일마다 상태와 바뀐 구간(`-`/`+`)이다.
@@ -503,7 +509,7 @@ interface ChangedFileView {
 ### 5.8 점검과 모델 목록
 
 - `doctor({ configPath, varsFile, taskPath, workspace })` → `DoctorOutput` [구현 A-1]. 네트워크 없음.
-- `listModels({ provider, configPath, varsFile })`, `selectModel({ …, model })` → `ModelsOutput` [구현 `4f7c0a7`]. CLI의 `runModels`(`--json`, `--use`)를 `main.ts`와 같은 규칙(설정 파일 출처, 키, 원자적 쓰기)으로 부른다. 터미널 질문은 하지 않는다.
+- `listModels({ provider, configPath, varsFile })`, `selectModel({ …, model })` → `ModelsOutput` [구현 `4f7c0a7`]. CLI의 `runModels`와 같은 `runModelsIn`(`src/app/models-command.ts`, `--json`, `--use`)을 `main.ts`와 같은 규칙(설정 파일 출처, 키, 원자적 쓰기)으로 부른다. 터미널 질문은 하지 않는다.
   - 목록은 실제 API에 접속한다(Y-2). 사람이 고를 때만 부른다. 앱이 켜질 때나 실행 전에 부르지 않는다.
   - 요청에 제공자 이름을 둔다(DR-22).
     - API 제공자(`API_PROVIDER_NAMES`: `anthropic`, `openai`)만 받는다. 다른 이름은 아무것도 읽기 전에 `invalid_arguments`다.
@@ -535,7 +541,7 @@ confirm?(request: ConfirmRequest, signal: AbortSignal): Promise<ConfirmAnswer>;
 1. **질문을 만들 수 있는 것은 사용자 설정과 프로필뿐이다.**
    - `confirm: true`는 설정 파일과 프로필의 명령 규칙에만 있다(`ConfirmableCommandRule`, U-74). task 파일과 작업 종류 정의의 규칙에는 그 필드가 없어 스키마가 거부한다(M-9).
    - 정책 관문은 `confirm` 없는 규칙 하나라도 그 호출을 허용하면 묻지 않고 허용한다. `confirm` 규칙만 허용할 때 2차 판정이 표시를 준다. 설정이 거부한 것은 묻지 않고 거부한다.
-   - 아직 설정 파일은 `confirm`을 받지 않는다(U-74). 넓히기 판정은 이미 `confirm_removed`를 안다(U-107, 5.11).
+   - 설정 파일과 프로필의 명령 규칙은 `confirm: true`를 받는다(U-74, U-109). 넓히기 판정은 이미 `confirm_removed`를 안다(U-107, 5.11).
 2. **앱 계층의 중계(U-108).** `startRun`의 조립이 `EngineDeps.confirm`을 관찰자의 `confirm`에 잇는다.
    - 요청은 엔진이 만든 계약의 `ConfirmRequest` 그대로다. 실행의 `signal`도 그대로 넘긴다. 실행이 취소되거나 시간이 다하면 끊기고, 엔진은 그때 기다림을 멈춘다(엔진이 신호와 경주한다).
    - **답이 아닌 것은 모두 `dismissed`다.**
@@ -566,7 +572,7 @@ confirm?(request: ConfirmRequest, signal: AbortSignal): Promise<ConfirmAnswer>;
 | 실행 전 오류 | `startRun`·`report`·`revert`·`changes`·`doctor`가 아무것도 바꾸기 전에 멈춤 | `AppError { code: CliErrorCode; message }`. 기록 없음 | `CLI_ERROR_EXIT_CODES[code]`(`engine.ts:90-117`) |
 | 실행 결과 | 엔진이 끝까지 감 | `EngineResult`의 `status`·`reason`. 오류가 아니다 | `RUN_EXIT_CODES`(`engine.ts:78-84`) |
 | 실행 중 내부 예외 | 시작 뒤 앱 계층이나 엔진이 던짐 | `RunOutcome { ok: false, error: { code: "internal_error" } }`. 예외 문구·스택은 버린다(S-6). 잠금은 푼다(시험함) | 70 |
-| 어댑터 전송 오류 | 프로세스 밖 어댑터만: 자식 실행 실패, 출력이 계약과 다름, 자식이 결과 없이 끝남 | 어댑터 쪽 코드(예: `adapter_spawn_failed`, `adapter_protocol_error`). CLI 오류 코드 표에 넣지 않는다 | 해당 없음 |
+| 어댑터 전송 오류 | 프로세스 밖 어댑터만: 자식 실행 실패, 출력이 계약과 다름, 자식이 결과 없이 끝남 | 어댑터 쪽 코드(예: `adapter_spawn_failed`, `adapter_protocol_error`). CLI 오류 코드 표에 넣지 않는다. 예로 든 두 코드와 CLI 자식 어댑터는 만들지 않았다(DR-20). 지금은 GUI 메인과 엔진 호스트 사이 통로가 이 층이다(`adapter_host_exited`·`adapter_timeout`, `host_not_started`·`protocol_violation`·`host_exited`) | 해당 없음 |
 
 - `AppError`는 CLI의 `CliErrorOutput`에서 봉투(`schemaVersion`·`kind`·`exitCode`)만 뺀 것이다.
   - 봉투 밖의 필드는 그대로 둔다. N-A가 더하는 입력 진단(`diagnostic`, N-6)도 잃지 않는다.
@@ -610,10 +616,10 @@ applySettingsChange({ configPath, next, baseDigest, confirmWidening }) → { wri
     - `minGroupSize`의 `configured`는 설정의 값이고 없으면 null이다. `effective`는 설정만으로 실행이 받는 k다(`effectiveMinGroupSize`, 5 아래 없음). 프로필·정의·과제 파일은 이것을 올릴 수 있다. `min`·`max`는 어느 출처든 둘 수 있는 값(`MIN_GROUP_SIZE_LIMITS`, 정수)이다. 그래서 창이 계약의 수를 베껴 둘 필요가 없다.
     - 설정의 정책만 본다. 프로필·정의·과제 파일의 자기 항목과 k는 여기 없다.
     - GUI는 보호 경로처럼 고친다. 편집을 설정에 적용한 뒤 새 설정 전체로 제안을 받는다. 판정은 U-204다: 항목을 더하거나 k를 올리면 좁히기라 묻지 않고 쓴다. 항목을 빼거나 k를 내리면 넓히기라 사람이 확인해야 쓴다.
-    - 파서는 두 필드를 na-core의 U-210까지 거부한다. 그래서 두 필드를 담은 설정 파일을 읽고 쓰는 시험은 그때까지 todo다(`tests/unit/app/u215-private-data-settings.test.ts`). U-210과 합친 임시 판에서는 모두 통과했다.
+    - 파서는 두 필드를 na-core의 U-210까지 거부했다. 그래서 두 필드를 담은 설정 파일을 읽고 쓰는 시험은 그때까지 todo였다(`tests/unit/app/u215-private-data-settings.test.ts`). U-210부터 파서가 받고, 그 todo는 U-237을 거쳐 없앴다. U-210과 합친 임시 판에서는 모두 통과했다.
   - `listRuns`의 출력도 모든 API 제공자의 키 값을 가린다(CLI `runs`와 같다). 시험은 `tests/unit/app/provider-keys.test.ts`다.
 - **만들기.**
-  - CLI `init`을 `--json`, 질문 없이 부른다. 그래서 기본값만 쓴다: 모델 자리표시자, 기본 한도, 모두 거부하는 정책.
+  - CLI `init`과 같은 `initIn`(`src/app/init-command.ts`)을 `--json`, 질문 없이 부른다. 그래서 기본값만 쓴다: 모델 자리표시자, 기본 한도, 모두 거부하는 정책.
   - 이미 있으면 `config_exists`이고 덮어쓰지 않는다. 작업 공간 안이면 거부한다(S-1). 키는 받지도 쓰지도 않는다(C-1).
   - 사람이 고른 값은 이어서 `selectModel`과 설정 바꾸기로 쓴다.
 - **제안.** `init`이 물을 고정 후보만 이름으로 준다: 목록에 있는 `package.json` 스크립트, 있는 보호 경로. 파일의 다른 내용은 가져오지 않는다.
@@ -652,7 +658,7 @@ applySettingsChange({ configPath, next, baseDigest, confirmWidening }) → { wri
         - 설정의 k가 실제로 낮아지면 `min_group_size_lowered`(`policy.minGroupSize`)다. 5보다 큰 값을 지운 것(5로 돌아감)도 든다. 5 아래 값(파서가 거부함)은 5로 센다.
         - 프로필이나 정의 자기 k(`profiles.<이름>.policy.minGroupSize`, `workflows.<id>.policy.minGroupSize`)는 전과 후를 모두 설정의 **새** 값과 함께 견준다. 그래서 설정의 k가 바뀐 것은 설정 자리에서 한 번만 말한다. 설정의 값(또는 5) 이하이던 값은 아무것도 올리지 않았으므로 지워도 넓히기가 아니다.
       - 좁히기: 항목을 더함, 목록을 새로 둠, 같은 항목을 다른 순서나 표기로, k를 올림.
-      - 아직 파서는 두 필드를 받지 않는다(A-6까지). 판정이 먼저 안다. GUI는 모르는 넓히기 종류가 든 제안을 `unknown_widening`으로 거부하므로, GUI가 두 종류를 알기 전까지도 열리지 않고 닫힌다. 시험은 `tests/unit/app/u204-unreadable-k-widening.test.ts`다.
+      - 파서는 A-6(U-210)부터 두 필드를 받는다. 판정이 먼저 알았다. GUI는 모르는 넓히기 종류가 든 제안을 `unknown_widening`으로 거부하므로, GUI가 두 종류를 알기 전까지도 열리지 않고 닫혔다. U-212부터 GUI의 넓히기 확인 대화상자는 두 종류에 이름을 붙인다(`gui/src/main/dialog-texts.ts`). 시험은 `tests/unit/app/u204-unreadable-k-widening.test.ts`다.
     - API 주소 변경, 프로필·워크플로 정의 변경
     - 제공자의 주소 변경(`providers.<이름>.apiBaseUrl`, 실행이 읽는 대로)과 간편 실행의 제공자 변경(`provider_changed`). 작업 공간의 글과 그 제공자의 키가 다른 곳으로 간다(GUI F-3). 모델·출력 상한 변경은 넓히기가 아니다
       - 주소는 실행이 보내는 곳으로 비교한다(R-27 I1). 설정의 주소가 없으면 그 제공자의 기본 주소다(CLI `resolveConnection`).
@@ -672,7 +678,7 @@ applySettingsChange({ configPath, next, baseDigest, confirmWidening }) → { wri
       - 예: 설정에 명령을 더하면 `organize`는 그것을 빼므로 `{ workflow: "organize", kind: "commands_dropped", count: 1 }`이다.
       - 프로필의 정책은 여기서 보지 않는다.
   - 적용은 검사를 다시 한다. 파일이 제안 때와 같아야 한다(`baseDigest`). 넓히는 변경은 `confirmWidening: true`일 때만 쓴다. 사람에게 묻는 것은 GUI 메인 프로세스다.
-  - 쓰기는 CLI의 `writeConfigAtomic`(`models --use`와 같은 함수)이다. 바꾸는 순간에 파일이 달라졌으면 다시 거부한다.
+  - 쓰기는 `writeConfigAtomic`(`src/app/config-write.ts`, `models --use`와 같은 함수)이다. 바꾸는 순간에 파일이 달라졌으면 다시 거부한다.
   - 쓴 파일은 정해진 형식의 JSON이며, 원래 파일의 들여쓰기·순서는 남지 않는다.
 
 ### 5.12 작업 공간 목록 [구현 U-89, U-102] (standalone-gui 3.3)
@@ -745,7 +751,7 @@ listRunEvents({ settings: TaskForm, runId, offset, limit?, types? }) → RunEven
   - **제자리의 줄**(기대하는 번호)은 주든 안 주든 번호를 센다(가). 그래서 그 뒤의 레코드가 이어진다. 다음을 모두 만족하면 주고, 아니면 `skipped`로 센다(손상은 아니다).
     - `at`이 실제 시각이다(store의 `isRunTimestamp`).
     - `type`이 그 실행 종류의 것이다. 모델 실행은 `JournalEventType`, 적용은 `ApplyJournalEventType`이다(DR-12, 첫 레코드로 가름). U-111: 목록은 계약의 것(`JOURNAL_EVENT_TYPES`, `APPLY_JOURNAL_EVENT_TYPES`, U-105)을 그대로 쓴다.
-      - U-74의 실행 중 질문과 답(`confirmation_requested`, `confirmation_answered`)도 모델 실행의 종류다. 질문의 `subject`는 엔진이 이미 안전하게 만든 글이지만(U-106) 다른 글과 같이 가리고 정리한다. 질문의 `tool`도 `tool_decision`처럼 내장 도구 이름이 아니면 `(unknown tool)`이다(실행 이벤트도 같다).
+      - U-74의 실행 중 질문과 답(`confirmation_requested`, `confirmation_answered`)도 모델 실행의 종류다. 질문의 `subject`는 엔진이 이미 안전하게 만든 글이지만(U-106) 다른 글과 같이 가리고 정리한다. 질문의 `tool`도 `tool_decision`처럼 어느 도구 목록(`ALL_TOOL_NAMES`)에도 없는 이름이면 `(unknown tool)`이다(U-250, 실행 이벤트도 같다).
     - 모든 단계의 필드 이름이 낙타 꼴의 평범한 낱말이고 가리기가 바꾸지 않는다. 깊이는 64까지다. 그래서 비밀을 필드 이름에 담은 줄, 그리고 필드 이름과 같은 값을 지금 등록했을 때(`text`, `turn` 등) 그 필드가 든 레코드가 빠진다. 그 뒤는 이어진다.
     - 가릴 수 있다.
   - **기대보다 큰 번호**를 만나면 거기서 다시 맞춘다(나). 그 사이 번호는 빠짐이고 journal은 손상이다. **기대보다 작은 번호**(순서가 뒤바뀐 줄)는 빼고 손상으로 본다.
@@ -903,7 +909,7 @@ writeWorkspaceText({ settings: TaskForm, path, text, baseDigest }) → Workspace
   - I-5, L-2: 쓰기의 잠금 id는 실행 id 꼴(`createRunId`)이다. 쓰는 동안이나 잠금이 남았을 때 `doctor`와 `--run latest`는 그것을 실행 중으로 말한다. 풀지 못한 잠금(`lockLeft`)은 주인 pid가 이 프로세스라 앱이 살아 있는 동안 "살아 있는 주인"으로 남는다. 그 거둠은 store의 U-176 몫이다.
 - **실행 기록에 넣지 않는다.** 실행 디렉터리, journal, 스냅숏을 만들지 않는다. 그래서 Codaryn의 되돌리기는 이 저장을 되돌리지 않고, 실행이 바꾼 파일을 사람이 고쳤으면 그 실행의 되돌리기가 이 파일을 건너뛴다(`changed_since_run`). 저장 전에 알리는 것은 GUI 몫이다(DR-72).
 - **한계.** 이름 바꾸기로 쓰므로 POSIX에서 파일 권한은 기본값이 된다. 에이전트의 쓰기(엔진 `writeText`)와 같다. 첫 판은 파일 감시가 없다. 검사 뒤 바꿔치기의 막음은 Windows에서만 시험했다(POSIX의 `O_NOFOLLOW`·`O_NONBLOCK` 열기, 열린 뒤 바꿔치기는 시험하지 못함).
-- **계약 층 형식.** 새로 필요한 것이 없어 앱 계층 형식(`src/app/types.ts`)만 두었다. `MaskedText`, `ContentHash`, `MAX_READ_BYTES`는 계약 층의 것을 쓴다.
+- **계약 층 형식.** 새로 필요한 것이 없어 앱 계층 형식만 두었다. 그 형식은 지금 `src/contracts/app-files.ts`에 있고 `src/app/types.ts`는 다시 내보낸다(U-254, IR-26). `MaskedText`, `ContentHash`, `MAX_READ_BYTES`는 계약 층의 것을 쓴다.
 
 ## 6. 프로세스 밖 어댑터용 줄 프로토콜 [DR-20으로 추진하지 않음 — 참고용]
 
@@ -1024,7 +1030,7 @@ VS Code 확장(VX-D1 B)과, 독립 GUI가 같은 방식을 고를 경우에 쓴�
 
 - [architecture.md](../architecture.md): 2절 모듈 표에 `app`을 더한다. 1절에 DR-8의 단일 프로세스 조건을 적는다(D3 담당).
 - [cli-contract.md](../cli-contract.md)(N-A 소유) — 새 명령·옵션:
-  - `--workflow`(DR-2), `--events jsonl`·`--confirm stdio`(6절), `apply`의 `--cancel-file`
+  - `--workflow`(DR-2), `--events jsonl`·`--confirm stdio`(6절) (만들지 않음: DR-20. 지금 어댑터는 같은 프로세스의 CLI와 GUI 엔진 호스트), `apply`의 `--cancel-file`
   - `changes` 명령(DR-7): 인자는 `run`과 같은 설정, `--run <id>`, `--json`. 출력은 `ChangesOutput`
   - 질문 사건(5.9)
   - 종료 코드 절은 바뀌지 않는다.
@@ -1034,7 +1040,7 @@ VS Code 확장(VX-D1 B)과, 독립 GUI가 같은 방식을 고를 경우에 쓴�
   - `ApplyResult`의 취소 끝 상태(R-1 L-7).
 - [독립 GUI](standalone-gui.md)(P5-U):
   - 끝은 `run_finished`가 아니라 `done`으로 안다(R-1 L-3, 5.2 보장 3).
-  - 비교는 `changes`, 계획은 5.6, 시작 전 취소 비활성(5.3), 창 닫기는 취소 뒤 EOF(6절).
+  - 비교는 `changes`, 계획은 5.6, 시작 전 취소 비활성(5.3), 창 닫기는 취소 뒤 EOF(6절) (6절의 CLI 자식 프로토콜은 만들지 않음: DR-20. GUI는 자기 통로에서 같은 순서를 지킨다).
 - [VS Code 확장](vscode-extension.md): DR-20으로 추진하지 않는다(그 문서 머리에 표시). 참고용으로 남는다.
 - [privacy.md](../privacy.md):
   - 이벤트는 기록을 다시 가린 것이다(5.2 보장 5).
@@ -1073,4 +1079,4 @@ VS Code 확장(VX-D1 B)과, 독립 GUI가 같은 방식을 고를 경우에 쓴�
 
 | 번호 | 선택지 | 권고 | 근거 |
 | --- | --- | --- | --- |
-| AC-D16 | 앱 계층이 CLI 함수를 부르는 임시 의존(`app` → `cli`) | 이행 2까지 허용. 이행 1~5는 DR-65로 기능 뒤에 하므로 그때까지 유효 | 보안 검사를 복사하면 두 벌이 갈라진다 |
+| AC-D16 | 앱 계층이 CLI 함수를 부르는 임시 의존(`app` → `cli`) | 이행 2까지 허용. 이행 1~5는 DR-65로 기능 뒤에 하므로 그때까지 유효 | 보안 검사를 복사하면 두 벌이 갈라진다. 해소: C11(CP-51) 뒤로 `src/app`이 `src/cli`를 가져오는 곳은 0이다(3절 의존 방향) |

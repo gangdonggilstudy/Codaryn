@@ -370,7 +370,7 @@ interface ApplyObserver {
 
 - 계획 보기도 task 형식을 받아, 실행과 같은 비밀(task·설정의 `secretEnv`, 키, 변수 파일 값)로 `plan.json`을 다시 가린다(DR-17, R-4 M-3). 사람 확인의 메모도 같은 비밀로 가려 저장된다(R-4 L-4, G-A `720aa5a`).
 - U-196(DR-69 B-3, B-4): `plan`은 이제 `AnyPlanOutput`을 준다. 실행 계획(`plan.json`의 `kind: "changes"`, store의 `loadAnyPlan`)은 `ChangesPlanOutput`(`planKind: "changes"`)이다. 적용 계획은 지금처럼 `PlanOutput`이다.
-  - 실행 계획 보기는 nc-human의 `changesPlanOutput`(U-191, `src/app/changes-plan-output.ts`)을 쓴다(`src/app/changes-plan.ts`).
+  - 실행 계획 보기는 nc-human의 `changesPlanOutput`(U-191, `src/app/changes-plan-output.ts`)을 쓴다(`src/app/plan-view.ts`의 `changesView`. checkApply는 `src/app/changes-plan.ts`).
     - 계획 파일마다 지금 등록한 비밀로 다시 가리고, 계획 실행 때의 보이는 조각과 다르면 `plan_secrets_differ`이며 아무것도 보이지 않는다(DR-28).
     - 요약, 다이제스트, `pending`·`applied`(`applied.json`), 기록 변경 표시를 준다.
     - R-103 M-1: 요약은 출력 객체 자체에 가린 꼴로 든다. 앱은 지금 설정된 모든 API 키 값(`knownKeyValues`, 앱의 환경 사본에서)을 `changesPlanOutput`의 `currentKey`로 넘긴다. 그래서 등록 비밀에 더해 현재 키·키 모양·제어 문자가 가려지고 앞뒤 공백이 잘린다. 적용 계획의 요약(R-49 R49-M1)과 같고, GUI와 승인 화면이 같은 글을 받는다. 시험은 `tests/unit/app/u196-r103-summary-keys.test.ts`다.
@@ -1069,7 +1069,7 @@ VS Code 확장(VX-D1 B)과, 독립 GUI가 같은 방식을 고를 경우에 쓴�
 | AC-D12 | CLI 실행 전 Ctrl+C는 한계로 기록 | 채택. 다른 어댑터는 시작 전 취소를 받지 않음(5.3) |
 | DR-4 | 대소문자 무시 조회와 명령의 부모 환경 | A-1 구현, 7.1 완료 기준 |
 | DR-7 | 비교는 다시 가린 것만, 내용은 앱·CLI 함수가 | A-1에 앱 함수. CLI 명령은 이행 4 |
-| DR-10 | 물을 수 없어 거부하면 앱 계층이 `by: "default"`로 기록. 답 형식으로 사람의 답과 구분 | 5.9 의미 2, 6절 `dismissed`. 구현은 이행 8 |
+| DR-10 | 물을 수 없어 거부하면 앱 계층이 `by: "default"`로 기록. 답 형식으로 사람의 답과 구분 | 5.9 의미 2, 6절 `dismissed`. 구현됨(이행 8: 계약·엔진 U-74, 앱 계층 U-108, 5.9 머리). 기록은 엔진이 하고(`src/engine/run-calls.ts`), 앱 계층은 물을 수 없는 답을 `dismissed`로 넘긴다(`src/app/permission.ts`) |
 | DR-12 | 적용도 task(또는 간편 형식과 프로필)를 받음. 적용의 첫 기록은 `apply_started` | 5.6 |
 | AC-D13 | 비교에서 설정이 지금 풀리지 않으면 오류를 돌려주고 어댑터가 경로 목록으로 내려감((a)) | 구현됨(A-1, 5.7). 10.2에서 옮김(U-72) |
 | AC-D14 | 비교의 비밀 출처는 같은 설정으로 실행하면 지금 등록될 값((a)) | 구현됨(5.7, U-17). 10.2에서 옮김(U-72) |

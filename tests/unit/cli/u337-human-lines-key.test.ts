@@ -19,9 +19,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, describe, test } from "node:test";
 
-import { finalLine } from "../../../src/app/input/format.js";
-import type { EngineResult, MaskedText } from "../../../src/contracts/index.js";
+import { finalLine, hideKeysAcrossControls } from "../../../src/app/input/format.js";
+import type { EngineResult, JournalEvent, MaskedText } from "../../../src/contracts/index.js";
 import { createHumanOutput } from "../../../src/cli/human/output.js";
+import { englishProgressLines, maskedStrings, writeProgressLines } from "../../../src/cli/progress.js";
 import { createRunDisplay } from "../../../src/cli/run.js";
 import { createMessageCatalog } from "../../../src/i18n/index.js";
 import { createPrivacyGateway } from "../../../src/privacy/index.js";
@@ -223,5 +224,94 @@ describe("U-337 D7: main's renderer gets the key values hidden first (revert's s
     assert.equal(applied.status, 0, applied.stderr + applied.stdout);
     assert.ok(applied.stderr.includes("[key]"), applied.stderr);
     assert.equal(applied.stderr.includes("Wv8."), false, applied.stderr);
+    // human-lines-fix (review: applySummary untested): the end summary's move line, apart from the progress line.
+    const summaryMoves = applied.stderr.split("\n").filter((line) => line.startsWith("  ") && line.includes("→"));
+    assert.ok(summaryMoves.length > 0, applied.stderr);
+    assert.ok(summaryMoves.every((line) => line.includes("[key]")), applied.stderr);
   });
+});
+
+// human-lines-fix (review of human-lines-key: L-1, L-4, L-5 and the untested cases).
+const OPENAI_SHAPE = ["sk-", "proj-", ALNUM.slice(0, 24)].join("");
+const CONTROLS: readonly (readonly [string, string])[] = [["CR", "\r"], ["LF", "\n"], ["TAB", "\t"], ["ESC", "\u001b"]];
+
+describe("U-337 fix L-1: a format character before an OpenAI key shape keeps the word start the shape needs", () => {
+  test("x, a zero-width space, then an OpenAI key shape: hidden in finalLine and hideKeysAcrossControls", () => {
+    const text = `x${ZWSP}${OPENAI_SHAPE} end`;
+    const line = finalLine(text);
+    assert.equal(rawPiece(line, OPENAI_SHAPE), "", line);
+    assert.ok(line.includes("[key]"), line);
+    assert.equal(rawPiece(hideKeysAcrossControls(text), OPENAI_SHAPE), "", hideKeysAcrossControls(text));
+  });
+
+  test("a zero-width space inside the OpenAI key shape: hidden whole", () => {
+    const text = `see ${OPENAI_SHAPE.slice(0, 14)}${ZWSP}${OPENAI_SHAPE.slice(14)} end`;
+    assert.equal(rawPiece(finalLine(text), OPENAI_SHAPE), "", finalLine(text));
+  });
+});
+
+describe("U-337 fix: a current key split by CR, LF, TAB or ESC in a path stays hidden in run's progress line", () => {
+  for (const [name, char] of CONTROLS) {
+    test(`split by ${name}`, () => {
+      const text = progress({ OPENAI_API_KEY: K18 }, `docs/${K18.slice(0, 9)}${char}${K18.slice(9)}.txt`);
+      assert.equal(rawPiece(text, K18), "", text);
+    });
+  }
+});
+
+describe("U-337 fix L-4: run's end summary masks the result's strings with the run's gate first", () => {
+  test("a raw changed path that holds a registered value with a key-shaped part", () => {
+    const { lines, shown } = display({}, [REG], true);
+    const usage = { modelTurns: 1, toolCalls: 1, inputTokens: null, outputTokens: null, durationMs: 1 };
+    const result = {
+      schemaVersion: 1, kind: "run", runId: "20261224T120000Z-0a1b2c3d", taskId: "t", status: "done", reason: "verified", exitCode: 0, provider: "scripted",
+      verifiers: [], changes: [{ path: `notes/${REG}.md` as MaskedText, created: true }], usage, journalPath: "journal.jsonl", notices: [],
+    } as unknown as EngineResult;
+    shown.finish({ kind: "ended", result, modelNotFound: false } as unknown as Parameters<typeof shown.finish>[0]);
+    const text = lines.join("");
+    assert.ok(text.includes("notes/"), text);
+    assert.equal(rawPiece(text, REG), "", text);
+  });
+});
+
+describe("U-337 fix: the gate's refusal leaves the line out", () => {
+  test("maskedStrings gives null when one string cannot be masked", () => {
+    const mask = (text: string) => (text.includes("refused") ? null : (text as MaskedText));
+    assert.equal(maskedStrings({ a: "fine", b: { c: ["refused here"] } }, mask), null);
+    assert.deepEqual(maskedStrings({ a: "fine", b: { c: ["also fine"] } }, mask), { a: "fine", b: { c: ["also fine"] } });
+  });
+
+  test("writeProgressLines writes nothing for a record whose path cannot be masked", () => {
+    const written: string[] = [];
+    const mask = (text: string) => (text.includes("refused") ? null : (text as MaskedText));
+    writeProgressLines(fileChanged("docs/refused.md") as unknown as JournalEvent, mask, (line) => written.push(line), englishProgressLines());
+    writeProgressLines(fileChanged("docs/fine.md") as unknown as JournalEvent, mask, (line) => written.push(line), englishProgressLines());
+    assert.deepEqual(written.length, 1, written.join(""));
+    assert.ok(written[0]?.includes("docs/fine.md"), written.join(""));
+  });
+});
+
+describe("U-337 fix L-5: the gate does not walk text no progress line draws", () => {
+  const BIG = "z".repeat(200_000);
+  const envelope = { seq: 3, runId: "20261224T120000Z-0a1b2c3d", at: "2026-12-24T12:00:00.000Z" };
+  const records = [
+    { ...envelope, type: "model_request", turn: 2, system: null, newMessages: [{ role: "user", content: [{ type: "text", text: BIG }] }] },
+    { ...envelope, type: "model_response", turn: 2, stop: "end_turn", text: BIG, toolCalls: [], usage: null },
+    { ...envelope, type: "tool_result", result: { callId: "c1", tool: "read_file", ok: true, content: BIG } },
+    { ...envelope, type: "tool_result", result: { callId: "c2", tool: "write_file", ok: false, errorCode: "path_refused", content: BIG } },
+  ];
+  for (const record of records) {
+    const label = `${record.type}${"result" in record ? ` (${(record.result as { tool: string }).tool})` : ""}`;
+    test(`${label}: the gate sees no string longer than 1,000 characters, and the lines are as before`, () => {
+      let longest = 0;
+      const mask = (text: string) => {
+        longest = Math.max(longest, text.length);
+        return text as MaskedText;
+      };
+      const written: string[] = [];
+      writeProgressLines(record as unknown as JournalEvent, mask, (line) => written.push(line), englishProgressLines());
+      assert.ok(longest <= 1000, `the gate saw ${longest} characters`);
+      assert.equal(written.join("").includes("zzzzzzzz"), false, written.join(""));
+    });
+  }
 });

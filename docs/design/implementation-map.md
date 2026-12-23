@@ -2,7 +2,7 @@
 
 ## 현재 위치 보완 (2026-11-15, CP53; C11 기준 CP51)
 
-현재 상태는 [최신 CP53](../pm-status.md)과 [어댑터 계약 7.2절](adapter-contract.md)이 기준이다. 아래는 전체 위치표를 다시 측정한 목록이 아니라, `b55ef4a`에서 확인한 공통 core와 models의 보완이다.
+현재 상태는 [PM 상태](../pm-status.md)의 최신 체크포인트와 [어댑터 계약 7.2절](adapter-contract.md)이 기준이다(이 보완은 CP53 당시에 썼다). 아래는 전체 위치표를 다시 측정한 목록이 아니라, `b55ef4a`에서 확인한 공통 core와 models의 보완이다.
 
 | 대상 | 현재 구현 위치 | 확인 근거 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ C11은 지정 source union/fresh runtime 모델의 app→CLI0 검증 완료이�
 
 ## 349726a 기준 원본 위치표·실측 기록
 
-이하 표와 9절의 “없음”·“결정만”은 2026-11-12 스냅샷이다. models의 현재 구현 부재를 뜻하지 않으며 위 현재 위치 보완이 그 상태를 대체한다. 과거 표의 경로·결정·시험·수치는 그대로 보존한다.
+이하 표와 9절의 “없음”·“결정만”은 2026-11-12 스냅샷이다. models의 현재 구현 부재를 뜻하지 않으며 위 현재 위치 보완이 그 상태를 대체한다. 과거 표의 경로·결정·시험·수치는 그대로 보존한다. 예외로 `--env-file`·`--env-file-if-exists` 거부 행은 PM 결정 N2(CP-112)와 그 뒤 이름 대조를 한 곳으로 모은 정리(2026-12-23)에 맞춰 위치·시험 칸을 지금 것으로 고쳤다.
 
 기능마다 구현 파일, 결정 번호, 검증 사례(유닛·통합 파일)를 잇는다.
 
@@ -59,7 +59,7 @@ C11은 지정 source union/fresh runtime 모델의 app→CLI0 검증 완료이�
 | 기능 | 구현 위치 | 결정 | 유닛 | 통합 | 상태 |
 | --- | --- | --- | --- | --- | --- |
 | 명령 분기, 도움말, 버전, 최상위 예외 | `cli/main`, `cli/args`, `cli/help`, `app/input/install`, `cli/guard` | C-8, S-6, U-7(단계 3), W-5 | `cli/cli`, `cli/k-cli`, `contracts/w5-doctor-usage` | `k02-commands`, `a09-a10-status-provider` | 구현 |
-| `--env-file`·`--env-file-if-exists` 거부 | `cli/args`, `cli/changes`, `cli/runs`, `cli/cleanup` | T-15, V-3, N2 | `cli/v3`, `cli/t-fixes`, `cli/changes`, `cli/n2-env-file-runs-cleanup` | `m02-fake-api-settings` | 구현 |
+| `--env-file`·`--env-file-if-exists` 거부 | `app/input/args`(`refusesEnvFile`, 이름을 맞춰 보는 유일한 곳. `cli/args`가 다시 내보냄), `cli/changes`, `cli/runs`, `cli/cleanup` | T-15, V-3, N2 | `cli/env-file-every-command`(모든 명령 표), `cli/v3`, `cli/t-fixes`, `cli/changes`, `cli/n2-env-file-runs-cleanup` | `m02-fake-api-settings` | 구현 |
 | 설정 파일, 모델·주소·시간·재시도 해석, 간편 형식 | `cli/config`, `cli/settings`, `cli/task`, `cli/run` | C-1~C-6, C-8, S-7, S-9 | `cli/config`, `cli/anthropic-wire`, `cli/security/limits`, `cli/security/url` | `m01-fake-api-runs`, `m02-fake-api-settings` | 구현 |
 | 변수 파일(`--vars-file`) | `cli/run`, `cli/main`, `app/input/security/env` | C-2, S-4, T-15 | `cli/security/env`, `cli/config` | `m02-fake-api-settings`, `s01-security-regress` | 구현 |
 | 키 검사(설정·task 원문과 값, `--goal`) | `app/input/security/keys`, `cli/run` | C-1, S-6, S-8, T-14 | `cli/security/keys`, `cli/sc-regress` | `m02-fake-api-settings`, `s01-security-regress` | 구현 |

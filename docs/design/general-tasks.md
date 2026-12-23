@@ -128,7 +128,7 @@
 
 ### 4.2 등록 위치와 해석 순서
 
-1. **내장 정의**: `general`, `code`, `document`, `analyze`, `organize`다. 로직 없는 데이터 상수로 새 모듈 `src/workflows`에 둔다(GT-D12).
+1. **내장 정의**: `general`, `code`, `document`, `analyze`, `organize`, 묶음 A의 `analyze-private`(DR-70)다. 로직 없는 데이터 상수로 새 모듈 `src/workflows`에 둔다(GT-D12).
 2. **사용자 정의**: 사용자 설정 파일의 `workflows` 맵에 둔다. 기본 설정 위치(N-1)나 `--config`로 읽는다. 내장 id와 같은 id는 `invalid_config`다. 내장 정의를 바꾸려면 복사해서 새 이름을 붙인다.
 3. **프로필**(N-8): 프로필은 `workflowRef`로 정의를 고르고, 정책·한도·검증기를 더한다.
 4. **task 파일과 간편 형식 인자**: 마지막에 적용한다. 간편 형식에서는 `--workflow <id>`를 쓴다.

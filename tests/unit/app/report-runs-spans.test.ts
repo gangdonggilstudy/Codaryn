@@ -18,6 +18,7 @@ import { ANTHROPIC_API_KEY_ENV, OPENAI_API_KEY_ENV, RESULT_FILE_NAME } from "../
 import { runReport } from "../../../src/cli/report.js";
 import { listRuns } from "../../../src/store/index.js";
 import { createCodarynApp } from "../../../src/app/index.js";
+import { shownRecordText } from "../../../src/presentation/report-core.js";
 import { FAKE_SECRET, WRITE_NOTES, appEnvironment, setupRun, taskRequest } from "./support.js";
 
 const TOKEN = /\[\[CODARYN_SECRET:[0-9a-f]{16}\]\]/;
@@ -83,5 +84,27 @@ describe("report-runs-spans: report shows a key that meets a record's token as o
     const report = await app.report({ workspace, runId });
     assert.ok(report.ok, JSON.stringify(report));
     united("app report", JSON.stringify(report.output));
+  });
+});
+
+describe("report-runs-spans: what of a current key beside a token is taken as the key", () => {
+  const token = `[[CODARYN_SECRET:${"0123456789abcdef"}]]`;
+  /** A current key of 16 characters or more (the shortest looked for) ending in `sides`. */
+  const key = (sides: string) => ["Wx7", "Pq2", "Mn3b", "Vc8x", sides].join("");
+
+  test("three or more characters of two kinds, or six of one: one [key]", () => {
+    assert.equal(shownRecordText(`a Wx7${token}Zq9 b`, [`Wx7${"Vc8xLk5jHg2f"}Zq9`]), "a [key] b");
+    assert.equal(shownRecordText(`a ${token}tailpart b`, [key("tailpart")]), "a [key] b");
+  });
+
+  test("fewer than three, or under six of one kind, stays beside the token as written", () => {
+    assert.equal(shownRecordText(`a ${token}Zq b`, [key("Zq")]), `a ${token}Zq b`);
+    assert.equal(shownRecordText(`a ${token}ends b`, [key("ends")]), `a ${token}ends b`);
+  });
+
+  test("the whole key is not a piece: a token standing for nothing of it is not the key's", () => {
+    const whole = key("Zq9");
+    assert.equal(shownRecordText(`a ${whole}${token} b`, [whole]), "a [key] b");
+    assert.equal(shownRecordText(`a ${token} b`, [whole]), `a ${token} b`);
   });
 });

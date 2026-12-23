@@ -89,6 +89,32 @@ function catalogLine(messages: MessageCatalog | undefined, line: (catalog: Messa
 }
 
 /** A run id for a message; not one throws, so catalogLine gives the English. */
+/**
+ * cli-lows (human-lines-key's order, for apply): every string of `value` through the apply's gate and
+ * then with the key values set now hidden, before a line for people is drawn from it, so a path cut at
+ * 200 characters, a control character replaced or a key shape hidden first cannot leave a piece of a
+ * registered value or a current key. Null when a string cannot be masked. A stored record's strings are
+ * masked already, so the gate matters for a raw record only.
+ */
+function shownFirst<T>(value: T, mask: (text: string) => string | null, keys: KnownKeys): T | null {
+  let failed = false;
+  const walk = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      const masked = mask(item);
+      if (masked === null) {
+        failed = true;
+        return item;
+      }
+      return hideKeys(masked, keys);
+    }
+    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item === "object" && item !== null) return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, walk(child)]));
+    return item;
+  };
+  const out = walk(value) as T;
+  return failed ? null : out;
+}
+
 function messageRunId(value: string): RunId {
   const runId = toRunId(value);
   if (runId === null) throw new Error("not a run id");
@@ -328,7 +354,9 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
         if (write === undefined || facts === null) return;
         const lines: string[] = [];
         try {
-          const line = io.human?.applyProgressLine?.(record) ?? null;
+          // cli-lows: the record's strings masked and the key values set now hidden before the line is drawn.
+          const shown = shownFirst(record, facts.mask, knownKeyValues(io.env));
+          const line = shown === null ? null : (io.human?.applyProgressLine?.(shown) ?? null);
           if (line !== null) lines.push(line);
           if (record.type === "apply_started" && otherTask !== null) lines.push(otherTask);
         } catch { /* Progress is best effort. */ }
@@ -350,9 +378,13 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
         const input = args.form.input;
         const typed = input.kind === "quick" ? input.workspace : null;
         const workspaceShown = typed === null ? null : toShownWorkspace(typed, facts.mask(typed));
-        const summary = io.human.applySummary(result, {
+        // cli-lows: from the result with its strings masked and the key values set now hidden first.
+        const keys = knownKeyValues(io.env);
+        const shownResult = shownFirst(result, facts.mask, keys);
+        if (shownResult === null) return;
+        const summary = io.human.applySummary(shownResult, {
           workspaceForm: input.kind === "task" ? "task" : "given",
-          ...(workspaceShown === null ? {} : { workspaceShown }),
+          ...(workspaceShown === null ? {} : { workspaceShown: hideKeys(workspaceShown, keys) as typeof workspaceShown }),
           ...(lockLeft ? { lockLeft: true } : {}),
         });
         const masked = facts.mask(summary);

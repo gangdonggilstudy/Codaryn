@@ -43,6 +43,13 @@ export type AggregateOutcome =
   | { readonly ok: false; readonly problem: "out_of_range" };
 
 /**
+ * note-numbers-mask (D3, D4): true for a cell whose text holds a registered value (the run's mask
+ * changes it). A number made from such a cell carries the value's digits past the mask
+ * (`000123456789012` becomes 123456789012), so whoever shows the number asks `fromSecret` first.
+ */
+export type SecretCell = (cell: string) => boolean;
+
+/**
  * U-202 (bundle A, A-2): one aggregate taken a cell at a time, so a table read in pieces needs no
  * column in memory. The same arithmetic in the same order as over a whole column: Neumaier's
  * compensated sum, min and max from the first number on, and the first cell that is not a number
@@ -57,17 +64,38 @@ export class RunningAggregate {
   private sum = 0;
   private compensation = 0;
   private extreme = 0;
+  /** note-numbers-mask: the value is made from a cell `secretCell` named (see `fromSecret`). */
+  private secret = false;
 
   /**
    * `nonNumbers`: "refuse" (the default, data_checks and query_table on a table outside
    * unreadablePaths): a non-empty cell that is not a number makes the result `not_a_number` at its
    * data row. U-277 (Codex V-28 M1, V-28b), query_table on a table under unreadablePaths: "skip":
    * such a cell is left out as an empty one is, and nothing tells it was there but `taken()`.
+   * note-numbers-mask: `secretCell`, the run's mask as a question; absent (no registered value), no
+   * cell is asked about and `fromSecret` stays false.
    */
   constructor(
     readonly op: AggregateOp,
     private readonly nonNumbers: "refuse" | "skip" = "refuse",
+    private readonly secretCell?: SecretCell,
   ) {}
+
+  /**
+   * note-numbers-mask: true when the value is made from a cell holding a registered value: for sum
+   * and mean any number taken, for min and max a cell holding the extreme (a tie included); never for
+   * count, whose value is no cell's text. The value itself is the same either way.
+   */
+  fromSecret(): boolean {
+    return this.secret;
+  }
+
+  /** The extreme moved to `next` (from `cell`), or `cell` holds the same extreme: what it is made from. */
+  private extremeFrom(next: number, value: number, cell: string): void {
+    if (this.secretCell === undefined) return;
+    if (this.numbers === 1 || next !== this.extreme) this.secret = this.secretCell(cell);
+    else if (value === next && !this.secret) this.secret = this.secretCell(cell);
+  }
 
   /** U-277: the cells that went into the value: count's non-empty cells, the others' numbers. */
   taken(): number {
@@ -90,14 +118,21 @@ export class RunningAggregate {
         const total = this.sum + value;
         this.compensation += Math.abs(this.sum) >= Math.abs(value) ? this.sum - total + value : value - total + this.sum;
         this.sum = total;
+        if (!this.secret && this.secretCell !== undefined) this.secret = this.secretCell(cell);
         break;
       }
-      case "min":
-        this.extreme = this.numbers === 1 ? value : Math.min(this.extreme, value);
+      case "min": {
+        const next = this.numbers === 1 ? value : Math.min(this.extreme, value);
+        this.extremeFrom(next, value, cell);
+        this.extreme = next;
         break;
-      case "max":
-        this.extreme = this.numbers === 1 ? value : Math.max(this.extreme, value);
+      }
+      case "max": {
+        const next = this.numbers === 1 ? value : Math.max(this.extreme, value);
+        this.extremeFrom(next, value, cell);
+        this.extreme = next;
         break;
+      }
     }
   }
 

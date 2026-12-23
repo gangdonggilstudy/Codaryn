@@ -83,7 +83,7 @@ describe("models (text): an output without keys is written as before", () => {
 const SHAPE_PART = ["sk", "ant", made(12, 7, 3)].join("-");
 const REGISTERED_BEFORE = `${made(12, 5, 9)}.${SHAPE_PART}`;
 const REGISTERED_AFTER = `${SHAPE_PART}!${made(12, 3, 4)}`;
-const CURRENT_MIXED = `${SHAPE_PART}.${made(12, 9, 6)}`;
+const MIXED_KEY = `${SHAPE_PART}.${made(12, 9, 6)}`;
 const REGISTERED_PLAIN = made(24, 5, 2);
 const TOKEN_ENV = "MODELS_TEAM_TOKEN";
 
@@ -132,13 +132,13 @@ describe("models (text): a registered value or the current key with a key-shaped
   });
 
   test("the current key with a dot and a word after a key shape, in CODARYN_MODEL: no piece", async () => {
-    const { text } = await modelsRun({ ANTHROPIC_API_KEY: CURRENT_MIXED, CODARYN_MODEL: CURRENT_MIXED }, [{ id: "model-a", displayName: "model-a" }]);
-    assert.equal(pieces(text, CURRENT_MIXED), 0, text);
+    const { text } = await modelsRun({ ANTHROPIC_API_KEY: MIXED_KEY, CODARYN_MODEL: MIXED_KEY }, [{ id: "model-a", displayName: "model-a" }]);
+    assert.equal(pieces(text, MIXED_KEY), 0, text);
   });
 
   test("the current key with a dot and a word after a key shape, in a listed id: no piece", async () => {
-    const { text } = await modelsRun({ ANTHROPIC_API_KEY: CURRENT_MIXED }, [{ id: `id-${CURRENT_MIXED}`, displayName: "Name" }]);
-    assert.equal(pieces(text, CURRENT_MIXED), 0, text);
+    const { text } = await modelsRun({ ANTHROPIC_API_KEY: MIXED_KEY }, [{ id: `id-${MIXED_KEY}`, displayName: "Name" }]);
+    assert.equal(pieces(text, MIXED_KEY), 0, text);
   });
 
   test("a registered value that is a key shape as a whole: [secret], as in the JSON line", async () => {

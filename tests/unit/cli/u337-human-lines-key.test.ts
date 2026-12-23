@@ -1,0 +1,226 @@
+/**
+ * Unit U-337 (mask-order-sweep D7, changes-mask-review L1 and L2; PM human-lines-key): the CLI's lines
+ * for people hide the key values set now (and, where the run's gate is at hand, mask the registered
+ * values) in the record's strings before a line is drawn, so a path cut at 200 characters, a control or
+ * format character replaced by `?`, or a key shape hidden first cannot leave a piece of such a value:
+ * - D7: run's progress lines and end summary (createRunDisplay), revert's summary and apply's progress
+ *   lines (main's renderer) hid the current key only on the finished line.
+ * - L1: finalLine's key-shape step skipped control characters but not format characters (a zero-width
+ *   space), so a key shape split by one became "[key]" and a piece.
+ * - L2: progress lines cut a path (shownPath) before the run's gate masked the line.
+ * Made-up values only (key-shaped ones are built from parts); temporary folders.
+ */
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { after, describe, test } from "node:test";
+
+import { finalLine } from "../../../src/app/input/format.js";
+import type { EngineResult, MaskedText } from "../../../src/contracts/index.js";
+import { createHumanOutput } from "../../../src/cli/human/output.js";
+import { createRunDisplay } from "../../../src/cli/run.js";
+import { createMessageCatalog } from "../../../src/i18n/index.js";
+import { createPrivacyGateway } from "../../../src/privacy/index.js";
+
+const MAIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "cli", "main.js");
+const ALNUM = ["Q7w2E9r4T6", "y1U8i3O5p0", "A7s2D9f4G6", "h1J8k3L5z0"].join("");
+/** A key shape (built from parts). */
+const SHAPE = ["sk-", "ant-", "api03-", ALNUM].join("");
+/** A current key of 16 characters (another provider's, so not registered). */
+const K16 = ["Kp4vXr", "9tLm2Q", "wZ7n"].join("");
+/** A current key of 18 characters that is not key-like. */
+const K18 = ["mylocal", "proxy", "secret"].join("");
+/** A current key with a key-shaped middle and `.`, `!` around it. */
+const DOTTED = ["corpgw.", SHAPE, "!Zz9Yx8"].join("");
+/** A registered value with a key-shaped part (review L2's form). */
+const REG = ["AbCdEfGhIjKl", ".sk-", "ant-", "MnOpQrStUvWx"].join("");
+const RLO = String.fromCharCode(0x202e);
+const ZWSP = String.fromCharCode(0x200b);
+
+const dirs: string[] = [];
+after(async () => {
+  for (const dir of dirs) await rm(dir, { recursive: true, force: true });
+});
+
+/** The longest piece of `value`, 6 characters or more, that `text` still holds as it is ("" when none). */
+function rawPiece(text: string, value: string): string {
+  let best = "";
+  for (let i = 0; i < value.length; i += 1) {
+    for (let j = value.length; j - i > Math.max(5, best.length); j -= 1) {
+      if (text.includes(value.slice(i, j))) {
+        best = value.slice(i, j);
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+/** A run display as the CLI makes it, with `env` as the command's environment; its stderr lines are collected. */
+function display(env: Record<string, string>, secrets: readonly string[], withRenderer: boolean) {
+  const lines: string[] = [];
+  const catalog = createMessageCatalog("en");
+  const io = {
+    env,
+    writeProgress: (line: string) => lines.push(line),
+    ...(withRenderer ? { human: () => ({ output: createHumanOutput(catalog), messages: catalog }) } : {}),
+  };
+  const notes = { configLanguage: null, configDefault: null, deniedToolCalls: 0, deniedCommandCalls: 0 };
+  const shown = createRunDisplay(
+    io as unknown as Parameters<typeof createRunDisplay>[0],
+    { quiet: false, input: { kind: "task" }, profile: null } as unknown as Parameters<typeof createRunDisplay>[1],
+    notes as unknown as Parameters<typeof createRunDisplay>[2],
+    null,
+  );
+  shown.ready(createPrivacyGateway({ secrets: [...secrets] }));
+  return { lines, shown };
+}
+
+const fileChanged = (p: string) => ({ type: "file_changed", seq: 2, runId: "20261223T120000Z-0a1b2c3d", at: "2026-12-23T12:00:00.000Z", callId: "c1", path: p, previousHash: null, newHash: "0".repeat(64), created: true });
+const deepPath = (value: string) => `out/${"d/".repeat(94)}${value}.md`;
+
+function progress(env: Record<string, string>, p: string, secrets: readonly string[] = [], withRenderer = true): string {
+  const { lines, shown } = display(env, secrets, withRenderer);
+  (shown.observer.onStoredRecord as (record: unknown) => void)(fileChanged(p));
+  return lines.join("");
+}
+
+describe("U-337 D7: run's progress lines hide the current key before the path is cut, cleaned or shape-hidden", () => {
+  test("a 16-character key that the 200-character cut would split", () => {
+    const p = deepPath(K16);
+    assert.equal(p.indexOf(K16), 192);
+    const text = progress({ OPENAI_API_KEY: K16 }, p);
+    assert.ok(text.includes("..."), text);
+    assert.equal(rawPiece(text, K16), "", text);
+  });
+
+  test("a key that is not key-like, split by U+202E (replaced by ? when the line is cleaned)", () => {
+    const text = progress({ OPENAI_API_KEY: K18 }, `docs/${K18.slice(0, 12)}${RLO}${K18.slice(12)}.txt`);
+    assert.equal(rawPiece(text, K18), "", text);
+  });
+
+  test("a key with `.`, `!` around a key shape", () => {
+    const text = progress({ OPENAI_API_KEY: DOTTED }, `docs/${DOTTED}.txt`);
+    assert.equal(rawPiece(text, DOTTED), "", text);
+    assert.ok(text.includes("[key]"), text);
+  });
+
+  test("the English lines (no renderer) too", () => {
+    const text = progress({ OPENAI_API_KEY: K16 }, deepPath(K16), [], false);
+    assert.equal(rawPiece(text, K16), "", text);
+  });
+});
+
+describe("U-337 L2: progress lines mask a raw record's strings with the run's gate before the path is drawn", () => {
+  test("a registered value with a key-shaped part in a raw record path (renderer)", () => {
+    const text = progress({}, `notes/${REG}.md`, [REG]);
+    assert.equal(rawPiece(text, REG), "", text);
+  });
+
+  test("the same with the English lines", () => {
+    const text = progress({}, `notes/${REG}.md`, [REG], false);
+    assert.equal(rawPiece(text, REG), "", text);
+  });
+});
+
+describe("U-337 D7: run's end summary hides the current key before its paths are cut", () => {
+  test("a changed file whose 16-character key the cut would split", () => {
+    const { lines, shown } = display({ OPENAI_API_KEY: K16 }, [], true);
+    const usage = { modelTurns: 1, toolCalls: 1, inputTokens: null, outputTokens: null, durationMs: 1 };
+    const result = {
+      schemaVersion: 1, kind: "run", runId: "20261223T120000Z-0a1b2c3d", taskId: "t", status: "done", reason: "verified", exitCode: 0, provider: "scripted",
+      verifiers: [], changes: [{ path: deepPath(K16) as MaskedText, created: true }], usage, journalPath: "journal.jsonl", notices: [],
+    } as unknown as EngineResult;
+    shown.finish({ kind: "ended", result, modelNotFound: false } as unknown as Parameters<typeof shown.finish>[0]);
+    const text = lines.join("");
+    assert.ok(text.length > 0, "a summary was written");
+    assert.equal(rawPiece(text, K16), "", text);
+  });
+});
+
+describe("U-337 L1: finalLine finds a key shape split by a format character", () => {
+  test("a zero-width space inside a key shape: hidden whole, no piece", () => {
+    const split = `${SHAPE.slice(0, 33)}${ZWSP}${SHAPE.slice(33)}`;
+    const line = finalLine(`key ${split} end`);
+    assert.equal(rawPiece(line, SHAPE), "", line);
+    assert.equal(line, "key [key] end");
+  });
+
+  test("a text without a key shape is as before (format characters still shown as cleaned)", () => {
+    const text = `plain ${ZWSP}words and${RLO} more`;
+    assert.equal(finalLine(text), `plain ${ZWSP}words and? more`);
+  });
+});
+
+/** base/work, base/script.json, base/task.json (scripted). */
+async function workspace(task: Record<string, unknown>, steps: readonly unknown[], files: Record<string, string> = {}): Promise<string> {
+  const base = await mkdtemp(path.join(tmpdir(), "codaryn-u337-"));
+  dirs.push(base);
+  await mkdir(path.join(base, "work"));
+  for (const [name, content] of Object.entries(files)) await writeFile(path.join(base, "work", name), content, "utf8");
+  await writeFile(path.join(base, "script.json"), JSON.stringify({ schemaVersion: 1, steps }), "utf8");
+  const policy = { commands: [], network: "deny", destructive: "deny", restorePathTokens: false };
+  await writeFile(
+    path.join(base, "task.json"),
+    JSON.stringify({
+      schemaVersion: 1, id: "hlk", goal: "g", workflow: "label", workspaceRoot: "./work",
+      model: { provider: "scripted", scriptPath: "./script.json" }, policy, privacy: { secretEnv: [] },
+      limits: { maxModelTurns: 4, maxToolCalls: 8, maxTotalTokens: null, maxDurationMs: 60_000 }, verifiers: [], ...task,
+    }),
+    "utf8",
+  );
+  return base;
+}
+
+/** The built CLI with an environment made here; `key` (when given) as OPENAI_API_KEY. */
+function cli(base: string, args: readonly string[], key: string | null) {
+  const env: Record<string, string> = { CODARYN_LANG: "en", APPDATA: base, XDG_CONFIG_HOME: base, TEMP: base, TMP: base };
+  if (key !== null) env["OPENAI_API_KEY"] = key;
+  for (const name of ["PATH", "Path", "SystemRoot", "SYSTEMROOT"]) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  const run = spawnSync(process.execPath, [MAIN, ...args], { cwd: base, env, encoding: "utf8" });
+  const last = run.stdout.trim().split("\n").at(-1) ?? "";
+  let json: Record<string, unknown> = {};
+  try {
+    json = JSON.parse(last) as Record<string, unknown>;
+  } catch {
+    json = {};
+  }
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr, json };
+}
+
+describe("U-337 D7: main's renderer gets the key values hidden first (revert's summary, apply's progress)", () => {
+  test("revert: a reverted path with a key-shaped current key and `.`, `!` around it", async () => {
+    const write = { toolCalls: [{ name: "write_file", args: { path: `${DOTTED}.md`, expectedHash: null, change: { kind: "replace_all", content: "x\n" } } }] };
+    const base = await workspace({}, [write, { text: "done" }]);
+    const ran = cli(base, ["run", "--task", "task.json"], null);
+    assert.ok(ran.stderr.includes("created "), ran.stderr + ran.stdout);
+    const reverted = cli(base, ["revert", "--workspace", "work", "--run", "latest"], DOTTED);
+    assert.equal(reverted.status, 0, reverted.stderr + reverted.stdout);
+    assert.ok(reverted.stderr.length > 0, "a summary on stderr");
+    assert.equal(rawPiece(reverted.stderr, DOTTED), "", reverted.stderr);
+  });
+
+  test("apply: a move plan's target with a 19-character current key, `.` before a key shape (not registered)", async () => {
+    // Under 20 characters another provider's key is not registered (DR-34 (b)), so the plan run and the
+    // apply mask the plan's paths alike; only the key hiding of the lines for people meets it.
+    const k19 = ["Wv8.", "sk-", "ant-", "abcdefgh"].join("");
+    assert.equal(k19.length, 19);
+    const organize = { workflowRef: "organize", policy: { commands: [], network: "deny", destructive: "deny", restorePathTokens: false, planActions: ["move"] } };
+    const plan = { toolCalls: [{ name: "propose_plan", args: { summary: "sort", actions: [{ kind: "move", from: "a.txt", to: `sorted/${k19}.txt` }] } }] };
+    const base = await workspace(organize, [plan], { "a.txt": "alpha\n" });
+    const planned = cli(base, ["run", "--task", "task.json"], null);
+    const digest = (planned.json["plan"] as { digest?: string } | undefined)?.digest ?? "";
+    assert.ok(digest.length > 0, planned.stderr + planned.stdout);
+    const applied = cli(base, ["apply", "--task", "task.json", "--run", String(planned.json["runId"]), "--digest", digest.slice(0, 12)], k19);
+    assert.equal(applied.status, 0, applied.stderr + applied.stdout);
+    assert.ok(applied.stderr.includes("[key]"), applied.stderr);
+    assert.equal(applied.stderr.includes("Wv8."), false, applied.stderr);
+  });
+});

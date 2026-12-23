@@ -193,7 +193,9 @@ function renderReportText(text: ReportWords, fixedLimits: readonly string[], rep
   // DR-47 (U-21): the agent's last message, in the words of the catalog's English
   // (report.final_message, summary.final_message_truncated), quoted as the end summary quotes it.
   const final = result?.reason === "plan_pending" ? undefined : result?.finalMessage;
-  const quoted = final === undefined ? [] : quoteModelText(final.text, FINAL_MESSAGE_MAX_LINES);
+  // display-mask-order: the current key hidden on the recorded text first, before the rows fold it or a
+  // key shape takes part of it.
+  const quoted = final === undefined ? [] : quoteModelText(hideKeys(final.text, renderingKey), FINAL_MESSAGE_MAX_LINES);
   if (final !== undefined && quoted.length > 0) {
     out.push("", text`## The agent's last message`, "");
     out.push(text`The agent's last message. These are the agent's own words, not a verified fact.`, "");

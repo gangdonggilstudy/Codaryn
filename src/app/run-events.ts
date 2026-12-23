@@ -36,6 +36,9 @@
  *   shapes hidden and cleaned (below), then written as JSON again: an adapter that parses it gets
  *   clean text, and a JSON escape cannot spell a value the masking did not see in the escaped text.
  *   Text that is no JSON stays a string. A record whose inner strings cannot be masked is skipped.
+ *   display-mask-fix (review L2): an inner string that is itself a JSON object or array (a file the run
+ *   wrote, a command's output) is looked into the same way, up to MAX_JSON_TEXT_LEVELS, and written
+ *   again only when something in it was hidden; otherwise it stays as written.
  * - R-80 L-1: then every string is cleaned: CR LF as LF, control and bidirectional characters
  *   (`cleanText`, line feeds and tabs kept) and default ignorable characters shown as "?", the
  *   values of fields the contract does not know too (field names are plain words already).
@@ -175,9 +178,58 @@ function shownString(text: string, source: RunEventsSource): string | null {
 }
 
 /**
+ * display-mask-fix (review L2): JSON texts nested in a JSON text's strings looked into, the content's or
+ * argsJson's own level counted as the first.
+ */
+const MAX_JSON_TEXT_LEVELS = 3;
+
+/**
+ * display-mask-fix (review L2): `text` (a string inside a JSON text: a file the run wrote, a command's
+ * output) when it is itself a JSON object or array, at `level`: every inner string and field name masked
+ * with the gateway and its keys hidden, deeper JSON texts first, then written as JSON again. A key split
+ * there by an escaped line break (`\n`, two characters) is then whole. Only when something in it was
+ * hidden: otherwise `text` as it is (spacing, escapes and numbers as written), as for no JSON, a broken
+ * one or one past MAX_JSON_TEXT_LEVELS. Cleaning is left to the string it is in. Null when it cannot be
+ * masked.
+ */
+function nestedJsonText(text: string, source: RunEventsSource, level: number): string | null {
+  if (level > MAX_JSON_TEXT_LEVELS || !/^\s*[[{]/.test(text)) return text;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (typeof value !== "object" || value === null) return text;
+  let hidden = false;
+  const masked = (item: string): string => {
+    const deeper = nestedJsonText(item, source, level + 1);
+    if (deeper === null) throw new Error("not maskable");
+    const registered = source.privacy.mask(deeper);
+    if (!registered.ok) throw new Error("not maskable");
+    const out = hideKeys(registered.text, source.keys);
+    if (out !== item) hidden = true;
+    return out;
+  };
+  const walk = (item: unknown): unknown => {
+    if (typeof item === "string") return masked(item);
+    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item === "object" && item !== null) return Object.fromEntries(Object.entries(item).map(([key, child]) => [masked(key), walk(child)]));
+    return item;
+  };
+  try {
+    const out = walk(value);
+    return hidden ? JSON.stringify(out) : text;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * U-121: JSON text with every inner string and field name masked, key shapes hidden and cleaned, as
  * JSON again; `text` itself when it is no JSON. Null when an inner string cannot be masked (or the
- * value is too deep to walk).
+ * value is too deep to walk). display-mask-fix: a JSON text held in an inner string is looked into
+ * first (nestedJsonText).
  */
 function shownJsonText(text: string, source: RunEventsSource): string | null {
   let value: unknown;
@@ -188,7 +240,9 @@ function shownJsonText(text: string, source: RunEventsSource): string | null {
   }
   const walk = (item: unknown): unknown => {
     if (typeof item === "string") {
-      const shown = shownString(item, source);
+      const inner = nestedJsonText(item, source, 2);
+      if (inner === null) throw new Error("not maskable");
+      const shown = shownString(inner, source);
       if (shown === null) throw new Error("not maskable");
       return shown;
     }

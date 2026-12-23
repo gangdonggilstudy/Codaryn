@@ -91,6 +91,11 @@ describe("display-mask-fix L1: a current key holding a registered value stays hi
     assert.deepEqual({ shown: entry?.shown, masked: entry?.masked, name: entry?.name }, { shown: "[key].txt", masked: true, name: null });
   });
 
+  test("a current key registered itself stays one token (display-mask-order's choice)", async () => {
+    const read = await viewed(`k ${K19} end${LF}`, [K19, PART], [K19]);
+    assert.match(read.text, /^k \[\[CODARYN_SECRET:[0-9a-f]{16}\]\] end\n$/);
+  });
+
   test("the registered value alone, outside the key, is still a token", async () => {
     const read = await viewed(`v ${PART} and k ${K19}${LF}`, [PART], [K19]);
     assert.match(read.text, /^v \[\[CODARYN_SECRET:[0-9a-f]{16}\]\] and k \[key\]\n$/);

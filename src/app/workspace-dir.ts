@@ -14,7 +14,8 @@
  * - Names are shown masked: a name with a control character is not shown at all (""); otherwise the
  *   values the settings register now (the gateway's `mask`, AC-D14), then the key shapes and every key
  *   value set now (`hideKeys`), so a registered value holding a key shape is masked whole
- *   (display-mask-order) and a value split by an invisible character is still found; then
+ *   (display-mask-order) and a value split by an invisible character is still found; a current key
+ *   holding a registered value is hidden whole too (screenText, display-mask-fix); then
  *   `cleanText`, and (U-102, R-78 L-2) every default ignorable
  *   character (zero width space and joiners, BOM, soft hyphen, Hangul fillers, variation selectors)
  *   is shown as "?", so two names cannot look the same. An entry whose shown name is not its name is
@@ -36,9 +37,10 @@
 import { lstat, readdir } from "node:fs/promises";
 import type { Dirent } from "node:fs";
 import path from "node:path";
-import { STATE_DIR_NAME } from "../contracts/index.js";
+import { PRIVACY_TOKEN_PATTERN_SOURCE, STATE_DIR_NAME } from "../contracts/index.js";
 import type { MaskedText, PathAccess, PrivacyGateway, ResolvePathOutcome, Workspace } from "../contracts/index.js";
 import { REPLACEMENT, cleanText, hideKeys } from "./input/text-safety.js";
+import { keyValuesOf } from "./input/security/index.js";
 import { compileProtectedPaths } from "../policy/index.js";
 import { createWorkspace } from "../workspace/index.js";
 import { appError } from "./errors.js";
@@ -119,20 +121,43 @@ function kindOf(dirent: Dirent, atRoot: boolean): WorkspaceEntryKind {
 
 const rank = (kind: WorkspaceEntryKind): number => (kind === "dir" || kind === "state" ? 0 : 1);
 
+/** A text that is one privacy token and nothing else (a key registered itself, masked alone). */
+const WHOLE_TOKEN = new RegExp(`^${PRIVACY_TOKEN_PATTERN_SOURCE}$`);
+
+/**
+ * A text for the GUI's screens (a listed name here, the file view's text in workspace-text.ts), on the
+ * text as it is, before it is cleaned: the values the settings register now first (the gateway), so a
+ * registered value holding a key shape is masked whole (display-mask-order), then every key value set now
+ * and the key shapes (hideKeys); each finds a value split by an invisible character.
+ * display-mask-fix (review L1): a current key that is not registered but holds a registered value has
+ * lost that value to a token by then and is not found whole, so it is also looked for as the gateway
+ * leaves it (the key masked alone with the same gateway gives the same token) and hidden whole, as
+ * `[key]`. A key registered itself is one token then and stays one (display-mask-order's choice). Null
+ * when the gateway cannot mask. A key shape that holds a registered value is no known value and is not
+ * covered here: its other characters stay beside the token.
+ */
+export function screenText(text: string, privacy: PrivacyGateway, keys: readonly string[]): string | null {
+  const registered = privacy.mask(text);
+  if (!registered.ok) return null;
+  const left: string[] = [];
+  for (const key of keyValuesOf(keys)) {
+    const masked = privacy.mask(key);
+    if (!masked.ok) return null;
+    if (masked.text !== key && !WHOLE_TOKEN.test(masked.text)) left.push(masked.text);
+  }
+  return hideKeys(registered.text, left.length === 0 ? keys : [...keys, ...left]);
+}
+
 /** The shown name; "" when it cannot be shown at all (a control character, or masking failed). */
 function shownOf(name: string, source: WorkspaceDirSource): string {
   if (CONTROL.test(name)) return "";
   let masked;
   try {
-    // On the name as it is: the gateway first, so a registered value holding a key shape is masked
-    // whole (display-mask-order), then hideKeys; each finds a value split by an invisible character.
-    const registered = source.privacy.mask(name);
-    if (!registered.ok) return "";
-    masked = hideKeys(registered.text, source.keys);
+    masked = screenText(name, source.privacy, source.keys);
   } catch {
     return "";
   }
-  return cleanText(masked).replace(INVISIBLE, REPLACEMENT);
+  return masked === null ? "" : cleanText(masked).replace(INVISIBLE, REPLACEMENT);
 }
 
 /** `workspace` with its path resolutions kept for one listing (the policy's matcher resolves its entries for every path). */

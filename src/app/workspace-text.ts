@@ -23,7 +23,8 @@
  *   masked (the gateway's `mask`, AC-D14) and after that key values and key shapes hidden
  *   (`hideKeys`), each finding a value split by an invisible character, then `cleanText` with LF and
  *   TAB kept. The registered values come first so that one holding a key shape is masked whole
- *   (display-mask-order). `masked`: masking changed it.
+ *   (display-mask-order), and a current key holding a registered value is hidden whole too
+ *   (workspace-dir.ts screenText, display-mask-fix). `masked`: masking changed it.
  * - Editable only when nothing keeps it (WorkspaceTextReadOnlyReason, in that order): the shown text
  *   is the file's (`masked`, `control_characters`), one line ending (`mixed_line_endings`: a CR
  *   alone counts too), not protected (the policy gate's write check by letters and by real path, as
@@ -74,13 +75,13 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { MAX_READ_BYTES, STATE_DIR_NAME } from "../contracts/index.js";
 import type { Clock, ContentHash, MaskedText, PrivacyGateway, ResolvedPath, Workspace } from "../contracts/index.js";
-import { cleanText, hideKeys } from "./input/text-safety.js";
+import { cleanText } from "./input/text-safety.js";
 import { createRunId } from "./input/run-id.js";
 import { compileProtectedPaths } from "../policy/index.js";
 import { STATE_DIR_NOT_PLAIN_MESSAGE, acquireLock, inspectLock, releaseLock as storeReleaseLock } from "../store/index.js";
 import { createWorkspace } from "../workspace/index.js";
 import { appError } from "./errors.js";
-import { isWorkspaceDir } from "./workspace-dir.js";
+import { isWorkspaceDir, screenText } from "./workspace-dir.js";
 import type {
   AppCallOutcome,
   AppError,
@@ -299,20 +300,18 @@ function lineEndingOf(body: string): WorkspaceTextLineEnding {
 }
 
 /**
- * `text` shown: the registered values masked on the text as it is first, then key values and shapes
- * hidden (display-mask-order: a registered value that holds a key shape stays whole, its other
- * characters too); then cleaned (LF, TAB kept). Null when masking failed.
+ * `text` shown: masked as a listed name is (workspace-dir.ts screenText: the registered values on the
+ * text as it is first, then key values and shapes, a current key holding a registered value whole);
+ * then cleaned (LF, TAB kept). Null when masking failed.
  */
 function showText(text: string, source: WorkspaceTextSource): { readonly masked: string; readonly shown: string } | null {
   let masked;
   try {
-    const registered = source.privacy.mask(text);
-    if (!registered.ok) return null;
-    masked = hideKeys(registered.text, source.keys);
+    masked = screenText(text, source.privacy, source.keys);
   } catch {
     return null;
   }
-  return { masked, shown: cleanText(masked, true) };
+  return masked === null ? null : { masked, shown: cleanText(masked, true) };
 }
 
 const fold = (file: string): string => (process.platform === "win32" ? file.toLowerCase() : file);

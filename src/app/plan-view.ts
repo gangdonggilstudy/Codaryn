@@ -505,9 +505,13 @@ export async function recordReview(
     // note-numbers-mask D1: masked as written, then cleaned. Cleaning first turned a TAB or LF into
     // "?", and a registered value with one in it, or split by one, was no longer found. A token has
     // no control character, so the cleaned text keeps every token whole (store/review.ts checks it).
-    const masked = createPrivacyGateway({ secrets: [...prepared.secrets] }).mask(request.note);
-    if (!masked.ok) return { ok: false, outcome: cliError("internal_error", "the note could not be masked; nothing was written") };
-    note = cleanText(masked.text) as MaskedText;
+    // note-remask: the cleaned text is masked once more by the same gateway, which keeps the tokens it
+    // issued: a "?" put where a registered value has one can write that value again.
+    const gateway = createPrivacyGateway({ secrets: [...prepared.secrets] });
+    const masked = gateway.mask(request.note);
+    const again = masked.ok ? gateway.mask(cleanText(masked.text)) : masked;
+    if (!again.ok) return { ok: false, outcome: cliError("internal_error", "the note could not be masked; nothing was written") };
+    note = again.text;
   }
 
   const lockId = createRunId(new Date(io.clock.now()), io.randomBytes);

@@ -150,13 +150,15 @@ const notJudged = (): Verdict => ({ state: "undecided", note: NOT_JUDGED_NOTE, n
  * mask the name is masked first and cut after (safeTextHead), so a registered value at the cut
  * becomes a whole token or goes. note-numbers-mask (sweep L1): the name itself is masked, before it
  * becomes a literal; in the literal a LF or a TAB is `\n` or `\t`, and a registered value split by
- * one is no longer found. A token reads the same in the literal. Without secrets the mask leaves it
- * as it is.
+ * one is no longer found. A token reads the same in the literal. note-remask: the literal is masked
+ * again before the cut, as its escapes (`\\`, `\"`, `\n`) can write a registered value the name did
+ * not hold; the run's gate keeps the tokens it issued. Without secrets the mask leaves it as it is.
  */
 function shownName(name: string, mask?: VerifierTextMask): string {
   const masked = mask === undefined ? name : mask(name);
   if (masked === null) return NAME_NOT_MASKED;
-  const shown = JSON.stringify(masked);
+  const shown = mask === undefined ? JSON.stringify(masked) : mask(JSON.stringify(masked));
+  if (shown === null) return NAME_NOT_MASKED;
   return shown.length <= MAX_SHOWN_NAME ? shown : `${safeTextHead(shown, MAX_SHOWN_NAME - 4)}..."`;
 }
 

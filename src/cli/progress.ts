@@ -178,6 +178,9 @@ type ProgressRender = (event: JournalEvent) => string | readonly string[] | null
  *   (APPLY_NOTICE_KINDS) — an apply's, read by applyProgressLine and applySummary only;
  * - `runId`, `planRunId` (toRunId); `digest` (DIGEST); `policySource`, `workspaceForm` (===).
  * A line drawn from them is masked again (the last gate, finalLine), as before.
+ * NOTE (judged-lows, review L2): one name skips a field in both the run's and the apply's records, at any depth.
+ * When a new record or result field gets a name that is in this list, check that both renderers draw it only
+ * through a closed list or a pattern; otherwise it loses the masking before the line and keeps only the last gate.
  */
 export const JUDGED_FIELDS: ReadonlySet<string> = new Set([
   "type", "provider", "tool", "permission", "code", "errorCode", "kind", "phase", "outcome", "status", "reason",

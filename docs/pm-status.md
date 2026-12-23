@@ -40,6 +40,20 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-118, 2026-12-23) — 가림 순서 고침 마무리: 공유 자리 합치기, 사람 줄·화면·보고서, 출력의 키 조각
+
+- **병합(모두 작성자가 아닌 세션 검토 → 보드 → 푸시, origin main `7f5f9e1f`):**
+  - 화면(GUI 파일 보기·폴더 이름·기록 탭·report 마지막 답) 정확 일치 먼저(`e61a1612`), 그 위 공유 함수 `maskAndHide` — 등록 값·지금 키·키 모양 자리를 원문에서 합쳐 덩어리마다 표지 하나(`ed3afa65`, 계약 `4e1da425`).
+  - CLI 사람 줄: 지금 키를 자르기·정리·키 모양보다 먼저, 판단 칸(닫힌 목록·패턴)은 기록 그대로(`e1c93991`, U-8 `c014c632`), apply 줄(`5f6d8e68`), 판단 칸 목록 공용화와 내장 확인 항목(`af1245fe`·`7f5f9e1f`).
+  - 출력의 지금 키 조각: 자른 자리 옆 조각·키 모양 꼬리(`5a2ebfac`), CLI 끝 요약·run --json·report Markdown에 잘림 표시(`fc8d8e10`·`55f7e566`·`83733054`), 파일 보기에는 조각 규칙을 걸지 않음과 공유 함수 비용 묶기(`a0a9b926`).
+  - 표·검증: query_table 가림 배선·칸 판정 기억·머리글 칸 경계(`52761632`), 검증 근거 낮음(`33fa5002`), 작은 남은 것(`8b45f387`). 문서: privacy·usage·cli-contract·adapter-contract를 단위마다 맞춤(`56cf1b26`·`88278304`·`fd032587`·`876698b2` 등). 결정 문서 24번(엔진이 모르는 지금 키, PM 몫은 출력 쪽 고침).
+- **검토가 막은 회귀(모두 병합 전에 고침):** models 순서(등록 값 일부만 토큰), review 메모 다시 가림, 화면에서 등록 값 품은 키, 영폭 공백 뒤 OpenAI 키 모양, 판단 칸까지 가려 고정 시험 u291이 깨짐, apply 줄이 닫힘, 머리글 지나친 가림.
+- **보드(판 `7f5f9e1f`, 설정 폴더 가둠, GUI 생략):** build 통과, unit 5,293건 5,279 통과·실패 0·건너뜀 14, integration 692건 691 통과·실패 0·건너뜀 1.
+- **감시 도구:** 작업자 바닥 줄의 "1 monitor"를 보내기 게이트가 받게 했다(pm-watch-20261127.mjs, 자체 시험 68/68). 감시 프로세스는 그대로(그 규칙은 PM 창에만 쓰임).
+- **진행 중:** codex-worker `roadmap-gaps-codex1-01`(오프라인으로 남은 일 조사, 다음 배정 근거), codex-worker-4 `report-runs-spans-codex4-01`(report·runs에 공유 가림).
+- **남은 후속:** GUI 마지막 답의 잘림 표시와 GUI engine-host 가림(GUI 의존성 승인 뒤), 제공자 오류의 접힌 구분 문자(낮음), 검증 근거 앞 스트림 과잉 숨김(미룸), 공유 함수를 run·plan 사람 줄·GUI로 넓히기.
+- **사용자 결정 대기:** [결정 문서](operations/pending-user-decisions.md) 1~24번, GUI 의존성 설치 승인.
+
 ## 진행 요약 (CP-117, 2026-12-23) — 가림 순서 전수 조사와 고침 여섯, 주간 한도 대비 체크포인트
 
 - **병합(모두 작성자가 아닌 세션 검토 → 보드 → 푸시, origin main `b1a3d6a3`):** catch 후속(`7b4ff37e`)·그 낮음(`0f791357`), 문서 드리프트(`c2ec6d3a`), models 글 가림과 순서(`39a7e7b9`·문서 `39b19ddb`), 검증 명령 근거·확인 항목·멈춘 명령 자르기(`0c804dc0`·privacy 6절 `b3188043`), changes·init·진행 줄의 제어 문자·줄바꿈으로 갈린 키(`540d5c3a`·cli-contract 18.6 `2ccee1aa`), review 메모·data_checks 이름·등록 칸에서 만든 수(`b1a3d6a3`). 결정 문서 24번(엔진이 모르는 지금 키, `04dce34a`).

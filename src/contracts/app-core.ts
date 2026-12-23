@@ -69,7 +69,7 @@ export interface AppError {
 export type RunEvent =
   /**
    * A record as the journal stored it (masked), in `seq` order, after it was written. Model-given
-   * tool names outside the built-in set read "(unknown tool)" and call ids are masked again (L-1).
+   * tool names in no tool list (ALL_TOOL_NAMES) read "(unknown tool)" and call ids are masked again (L-1).
    * C-6a: every string in it is masked again with the run's gateway, its closed words too, so a
    * registered value that matched one changes it; RunObserver.onStoredRecord gives the record as stored.
    */

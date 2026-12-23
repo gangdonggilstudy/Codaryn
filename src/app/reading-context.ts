@@ -21,8 +21,8 @@ export function createReadingContext(
   PROBE_GOAL: string,
 ) {
   /**
-   * The secrets and the workspace of these settings for a reading command (DR-7, DR-17): the CLI's
-   * own steps 1 to 7 (prepareTask), the ones `run`, `plan`, `apply` and `review` share, so the
+   * The secrets and the workspace of these settings for a reading command (DR-7, DR-17): prepare.ts's
+   * steps 1 to 7 (prepareTask), the ones `run`, `plan`, `apply` and `review` share, so the
    * secrets are the ones a run with these settings registers now. U-17 (DR-46): as a command that
    * runs nothing (`readOnly`), so the quick form needs no key, model or run limits. No lock,
    * journal or file is made and nothing is sent. Used by `changes`, `listWorkspaceDir` and `listRunEvents`. U-89: also

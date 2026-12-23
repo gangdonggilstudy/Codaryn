@@ -33,7 +33,7 @@ export function unsafeMoveConsentOf(
 }
 
 /**
- * DR-25: the GUI's consent to move a run's files back unsafely, as the CLI's AdapterRevert takes
+ * DR-25: the GUI's consent to move a run's files back unsafely, as AdapterRevert (revert-command.ts) takes
  * it (channel `adapter`), or null for none. It must name the run reverted: not "latest" (the
  * person agreed for one run they saw) and not another id. A dry run moves nothing and takes no
  * consent, as `--dry-run` and `--allow-unsafe-move` do not go together. Refused before anything runs.

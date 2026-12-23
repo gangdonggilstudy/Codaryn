@@ -27,8 +27,7 @@ export function createReadingContext(
    * runs nothing (`readOnly`), so the quick form needs no key, model or run limits. No lock,
    * journal or file is made and nothing is sent. Used by `changes`, `listWorkspaceDir` and `listRunEvents`
    * (reading-commands.ts), checkApply (apply-commands.ts) and workspaceTextSource below (readWorkspaceText
-   * and writeWorkspaceText). app.ts also passes it to createPlanCommands, which does not use it since
-   * app-plan-showplan (`_readingSecrets`, plan-commands.ts). U-89: also
+   * and writeWorkspaceText); plan() reads through the shared showPlan since app-plan-showplan. U-89: also
    * the effective policy's protected paths and every API key value set now (with the variables file).
    */
   async function readingSecrets(

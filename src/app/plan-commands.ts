@@ -10,7 +10,6 @@ import type { PlanViewEnvironment } from "./plan-view.js";
 import { planArguments, reviewArguments } from "./plans.js";
 import { argumentsError } from "./prepare.js";
 import type { PrepareEnvironment } from "./prepare.js";
-import type { createReadingContext } from "./reading-context.js";
 import type { AppCallOutcome, AppEnvironment, AppError, PlanRequest, ReviewRequest } from "./types.js";
 
 export function createPlanCommands(
@@ -19,8 +18,6 @@ export function createPlanCommands(
   locate: PrepareEnvironment["locateInWorkspace"],
   relate: NonNullable<PrepareEnvironment["relatePaths"]>,
   defaultConfigOf: () => DefaultConfigLocation | null,
-  /** Not used here since app-plan-showplan (the app's own run plan view went); app.ts still passes it. */
-  _readingSecrets: ReturnType<typeof createReadingContext>["readingSecrets"],
   commandError: (outcome: CommandOutcome) => AppError,
 ) {
   /**

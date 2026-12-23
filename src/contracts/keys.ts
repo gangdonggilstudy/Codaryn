@@ -201,20 +201,17 @@ function hideKeyShapes(text: string): string {
   let done = 0;
   for (const token of text.matchAll(TOKENS)) {
     addText(done, token.index);
+    // Every shape starts with `sk-`. The word `sk` right before a token must not start one with the
+    // token as its hyphen: its `k` is `K` in the view, still a key character for a shape before it
+    // (shape-token-lows Low-1: one pass, where looking again from each place took square time).
+    if (view.endsWith("sk")) view = `${view.slice(0, -1)}K`;
     tokenAt.add(view.length);
     done = token.index + token[0].length;
     add(TOKEN_CELL, token.index, done);
   }
   addText(done, text.length);
   const spans: [number, number][] = [];
-  const shapes = new RegExp(KEY_MASK_SHAPES, "g");
-  for (let match = shapes.exec(view); match !== null; match = shapes.exec(view)) {
-    // Every shape starts with `sk-`. A token standing for that hyphen (the word `sk` right before
-    // a token) makes no shape: look again from the next unit, so a real key further on is found.
-    if (tokenAt.has(match.index + 2)) {
-      shapes.lastIndex = match.index + 1;
-      continue;
-    }
+  for (const match of view.matchAll(new RegExp(KEY_MASK_SHAPES, "g"))) {
     // A token just before the shape is taken in here.
     let first = match.index;
     while (tokenAt.has(first - 1)) first -= 1;

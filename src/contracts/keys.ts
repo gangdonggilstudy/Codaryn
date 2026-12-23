@@ -174,8 +174,9 @@ const TOKEN_CELL = "-";
  * final-shape-token: the text is masked before this step, so a registered value inside a key shape
  * is a token here. Each well-formed token counts as one key character (TOKEN_CELL): a shape that
  * runs across tokens, ends at one or starts right after one (with only LF or TAB between) is hidden
- * with them as one HIDDEN_KEY_MARKER, never as `[key][token]` and the key's tail. A token away from
- * key shapes, and a text without tokens, give what they gave before.
+ * with them as one HIDDEN_KEY_MARKER, never as `[key][token]` and the key's tail. A token is never
+ * the hyphen of a shape's `sk-` (the word `sk` before a token starts nothing). A token away from key
+ * shapes, and a text without tokens, give what they gave before.
  */
 function hideKeyShapes(text: string): string {
   // For each unit of the view: where its character (or token) starts and ends in `text`.
@@ -206,8 +207,15 @@ function hideKeyShapes(text: string): string {
   }
   addText(done, text.length);
   const spans: [number, number][] = [];
-  for (const match of view.matchAll(new RegExp(KEY_MASK_SHAPES, "g"))) {
-    // A shape always starts with `sk`, so a token just before it is taken in here.
+  const shapes = new RegExp(KEY_MASK_SHAPES, "g");
+  for (let match = shapes.exec(view); match !== null; match = shapes.exec(view)) {
+    // Every shape starts with `sk-`. A token standing for that hyphen (the word `sk` right before
+    // a token) makes no shape: look again from the next unit, so a real key further on is found.
+    if (tokenAt.has(match.index + 2)) {
+      shapes.lastIndex = match.index + 1;
+      continue;
+    }
+    // A token just before the shape is taken in here.
     let first = match.index;
     while (tokenAt.has(first - 1)) first -= 1;
     const from = starts[first];

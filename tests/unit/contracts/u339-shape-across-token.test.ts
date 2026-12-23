@@ -45,6 +45,11 @@ describe("final-shape-token: a key shape across or next to a token is hidden wit
     assert.equal(shown(`a ${KEY}${VALUE} b`), `a ${K} b`);
   });
 
+  test("a `\\bsk-` shape right after a token still starts there (the token is no word character)", () => {
+    assert.equal(shown(`a ${VALUE}${PROJ}${"Ab12".repeat(8)} b`), `a ${K} b`);
+    assert.equal(shown(`a ${VALUE}\n${PROJ}${"Ab12".repeat(8)} b`), `a ${K} b`);
+  });
+
   test("RED: two tokens in one key, and a token across a LF inside the key, are one [key]", () => {
     assert.equal(shown(`${ANT}Ab12${VALUE}Mid99${VALUE}${TAIL}`), K);
     assert.equal(shown(`x ${ANT}Ab12\n${VALUE}${TAIL}\n. y`), `x ${K}\n. y`);
@@ -57,6 +62,12 @@ describe("final-shape-token: a key shape across or next to a token is hidden wit
     assert.equal(shown(`${VALUE} ${KEY}`), `${TOKEN} ${K}`);
     assert.equal(shown(`${ANT}${VALUE}`), `${ANT}${TOKEN}`, "the public head and a token are no key shape");
     assert.equal(shown(`${VALUE}\n\n${VALUE}`), `${TOKEN}\n\n${TOKEN}`);
+  });
+
+  test("stays: the word sk right before a token is no `sk-` prefix; a real key after it is still hidden", () => {
+    assert.equal(shown(`sk${VALUE}run${KEY}`), `sk${TOKEN}run${K}`);
+    assert.equal(shown(`'sk${VALUE}-${PROJ}${"Ab12".repeat(8)}`), `'sk${TOKEN}-${K}`);
+    assert.equal(shown(`ask ${VALUE}${"x".repeat(40)}`), `ask ${TOKEN}${"x".repeat(40)}`);
   });
 
   test("stays: a key shape without tokens, as before", () => {

@@ -138,9 +138,12 @@ const WHOLE_TOKEN = new RegExp(`^${PRIVACY_TOKEN_PATTERN_SOURCE}$`);
  * as written and their places united (maskAndHide), so a key shape or a key split inside a registered
  * value, or one that only overlaps it, is one `[key]` too. The steps above stay as the fallback for a text
  * whose masked form cannot be lined up with it.
+ * mask-fp-cost (PM): a file and a name are shown as written, so the rules for outputs a cut or a
+ * key-shape step made (a key's piece next to `…` or an omission note, `[key]` and a key's tail) are left
+ * out (`pieces: false`): there they hid the person's own text and made the file read-only.
  */
 export function screenText(text: string, privacy: PrivacyGateway, keys: readonly string[]): string | null {
-  const united = maskAndHide(text, gatewayPlaces(privacy), keys);
+  const united = maskAndHide(text, gatewayPlaces(privacy), keys, { pieces: false });
   return united !== null ? united : stagedScreenText(text, privacy, keys);
 }
 
@@ -154,7 +157,7 @@ function stagedScreenText(text: string, privacy: PrivacyGateway, keys: readonly 
     if (!masked.ok) return null;
     if (masked.text !== key && !WHOLE_TOKEN.test(masked.text)) left.push(masked.text);
   }
-  return hideKeys(registered.text, left.length === 0 ? keys : [...keys, ...left]);
+  return hideKeys(registered.text, left.length === 0 ? keys : [...keys, ...left], { pieces: false });
 }
 
 /** The shown name; "" when it cannot be shown at all (a control character, or masking failed). */

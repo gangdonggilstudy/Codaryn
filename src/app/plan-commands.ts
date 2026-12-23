@@ -1,8 +1,6 @@
 /** Plan viewing and review commands; the environment and reading context are used per call. */
-import type { AnyPlanOutput, ChangesPlanOutput, DefaultConfigLocation, ReviewOutput } from "../contracts/index.js";
-import { createPrivacyGateway } from "../privacy/index.js";
+import type { AnyPlanOutput, DefaultConfigLocation, ReviewOutput } from "../contracts/index.js";
 import { listRuns as storeListRuns } from "../store/index.js";
-import { changesPlanViewIn, storedPlanKindOf } from "./changes-plan.js";
 import type { CommandOutcome } from "./command-outcome.js";
 import { copyEnvironment, loadVarsInto } from "./environment.js";
 import { INTERNAL_ERROR, fromCliError } from "./errors.js";
@@ -13,7 +11,6 @@ import { planArguments, reviewArguments } from "./plans.js";
 import { argumentsError } from "./prepare.js";
 import type { PrepareEnvironment } from "./prepare.js";
 import type { createReadingContext } from "./reading-context.js";
-import { runIdOf, workspaceRootOf } from "./runs.js";
 import type { AppCallOutcome, AppEnvironment, AppError, PlanRequest, ReviewRequest } from "./types.js";
 
 export function createPlanCommands(
@@ -22,7 +19,8 @@ export function createPlanCommands(
   locate: PrepareEnvironment["locateInWorkspace"],
   relate: NonNullable<PrepareEnvironment["relatePaths"]>,
   defaultConfigOf: () => DefaultConfigLocation | null,
-  readingSecrets: ReturnType<typeof createReadingContext>["readingSecrets"],
+  /** Not used here since app-plan-showplan (the app's own run plan view went); app.ts still passes it. */
+  _readingSecrets: ReturnType<typeof createReadingContext>["readingSecrets"],
   commandError: (outcome: CommandOutcome) => AppError,
 ) {
   /**
@@ -49,12 +47,14 @@ export function createPlanCommands(
     };
   }
 
-  /** DR-5, DR-17: `codaryn plan --json`: the stored plan masked again with this task form's secrets. Reads only. */
+  /**
+   * DR-5, DR-17: `codaryn plan --json`: the stored plan masked again with this task form's secrets. Reads only.
+   * PM (a), AC-D16 (app-plan-showplan): a plan of either kind is shown by the shared showPlan
+   * (plan-view.ts), as the CLI's `plan` shows it; the app's own run plan view went (U-196's), and
+   * changesPlanViewIn stays for checkApply's check of a run plan only.
+   */
   async function plan(request: PlanRequest): Promise<AppCallOutcome<AnyPlanOutput>> {
     try {
-      // U-196: a run plan is shown by the app until the CLI's plan view chooses by kind (U-195).
-      const changes = await runPlanView(request);
-      if (changes !== null) return changes;
       // U-308 (C-7a's app side): the plan view's rules are the app layer's (showPlan, plan-view.ts), no
       // longer the CLI's runPlan around them; the request is still judged by the CLI's parser, as before.
       const argv = planArguments(request);
@@ -62,8 +62,8 @@ export function createPlanCommands(
       if (!parsed.ok) return { ok: false, error: fromCliError(argumentsError(parsed).output) };
       const shown = await showPlan(planCommandEnvironment(argv), parsed.args.form, parsed.args.runId);
       if (!shown.ok) return { ok: false, error: commandError(shown.outcome) };
-      // As jsonOutcome judged runPlan's JSON line: only a plan of mode apply is this call's output here.
-      return shown.kind === "plan" ? { ok: true, output: shown.output } : { ok: false, error: INTERNAL_ERROR };
+      // A run plan's view (changesView, R-103 M-1: the current key hidden) or a plan of mode apply's.
+      return { ok: true, output: shown.output };
     } catch {
       return { ok: false, error: INTERNAL_ERROR };
     }
@@ -85,22 +85,6 @@ export function createPlanCommands(
     } catch {
       return { ok: false, error: INTERNAL_ERROR };
     }
-  }
-
-  /** U-196: a run plan's view (changes-plan.ts), or null for any other request (the CLI's plan view then). */
-  async function runPlanView(request: PlanRequest): Promise<AppCallOutcome<ChangesPlanOutput> | null> {
-    if (typeof request !== "object" || request === null || typeof request.runId !== "string") return null;
-    const probe = await readingSecrets(request.settings);
-    if (!probe.ok) return null;
-    const root = await workspaceRootOf(probe.workspaceRoot, environment.cwd);
-    if (!root.ok) return null;
-    const runId = await runIdOf(root.value, request.runId);
-    if (!runId.ok) return null;
-    const stored = await storedPlanKindOf(root.value, runId.value);
-    // Not a run plan, or none that can be read: the CLI's plan view, which gives the store's code.
-    if (!stored.ok || stored.kind !== "changes") return null;
-    const view = await changesPlanViewIn({ workspaceRoot: root.value, privacy: createPrivacyGateway({ secrets: probe.secrets }), keys: probe.keys }, runId.value);
-    return view.ok ? { ok: true, output: view.output.output } : view;
   }
 
   return { plan, review, planCommandEnvironment };

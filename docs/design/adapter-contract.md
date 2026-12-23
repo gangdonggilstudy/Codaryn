@@ -376,7 +376,7 @@ interface ApplyObserver {
     - R-103 M-1: 요약은 출력 객체 자체에 가린 꼴로 든다. 앱은 지금 설정된 모든 API 키 값(`knownKeyValues`, 앱의 환경 사본에서)을 `changesPlanOutput`의 `currentKey`로 넘긴다. 그래서 등록 비밀에 더해 현재 키·키 모양·제어 문자가 가려지고 앞뒤 공백이 잘린다. 적용 계획의 요약(R-49 R49-M1)과 같고, GUI와 승인 화면이 같은 글을 받는다. 시험은 `tests/unit/app/u196-r103-summary-keys.test.ts`다.
   - 계획 모드는 묻지 않는다(보기는 비밀과 작업 공간만 정한다, DR-17). `latest`도 다른 계획처럼 푼다.
   - PM (가), AC-D16: CLI의 `plan`·`apply`가 종류로 나누는 것은 na-core의 U-195다. CLI의 `plan`이 실행 계획을 보이게 되면 앱은 그것을 받아 쓰고 이 보기는 없앤다.
-    - (PM 주석 2026-12-23: 조건 채워짐 — CLI `plan`은 U-306부터 공통 `showPlan`. 앱 `plan`의 자기 보기는 키 가림 차이(R-103 M-1)로 남아 있어 뒤 단위에서 정한다.)
+    - (PM 주석 2026-12-23: 조건 채워짐 — CLI `plan`은 U-306부터 공통 `showPlan`이다. 공통 `changesView`도 지금 키를 가리게 된 뒤(`fix/plan-json-key`, R-103 M-1) 앱 `plan`도 공통 `showPlan`을 쓴다(단위 `app-plan-showplan`). 앱의 자기 보기(`changesPlanViewIn`)는 `checkApply`의 실행 계획 점검에만 남는다.)
   - 저장 꼴에는 얇게 기댄다(Codex V-11의 고침으로 바뀔 수 있음): `kind`, 관문용 파일 경로, 그리고 읽은 계획을 통째로 `changesPlanOutput`에 넘기는 것뿐이다.
 - U-218(DR-69 B-4, U-195 뒤): `applyPlan`이 실행 계획을 수행한다. 앱의 `applyLife`(`src/app/apply-life.ts`, U-313)가 과제의 plan 설정으로 나눈다. CLI의 `runApply`와 앱의 `applyPlan`이 이 함수를 부른다(U-320, U-323). 앱은 나누지 않고 두 길의 고리를 다 넘긴다.
   - plan "run": `applyLife`의 `carryRunPlan`이 승인(`--digest`, 앱이면 `adapter`)을 보고, 계획을 만든 실행의 goal로 모델 실행을 돌린다(`runLife`, 승인된 계획). 그 goal을 읽을 수 없으면 시작하지 않는다(PM, DR-74).

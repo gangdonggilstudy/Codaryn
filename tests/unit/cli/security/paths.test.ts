@@ -162,7 +162,7 @@ describe("S-1 locateInWorkspace (real paths)", () => {
 });
 
 describe("T-14 an alternate data stream of the workspace root is inside (policy review L3)", () => {
-  test("root:stream is inside whether or not the stream exists", { skip: !IS_WINDOWS }, async () => {
+  test("root:stream is inside whether or not the stream exists", { skip: !IS_WINDOWS }, async (t) => {
     const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "codaryn-ads-")));
     try {
       const root = path.join(base, "ws");
@@ -176,6 +176,7 @@ describe("T-14 an alternate data stream of the workspace root is inside (policy 
         // there) or says ENOTSUP; the missing-stream case above still ran. Any other error fails the test.
         const code = (error as NodeJS.ErrnoException).code ?? "";
         if (!(code === "ENOTSUP" || (code === "ENOENT" && fs.existsSync(root)))) throw error;
+        t.diagnostic(`existing-stream case not covered: this volume has no alternate data streams (${code})`);
       }
       assert.equal(await locateInWorkspace(`${root}:cfg`, root), "inside");
       assert.equal(await locateInWorkspace(`${root}:cfg:$DATA`, root), "inside");

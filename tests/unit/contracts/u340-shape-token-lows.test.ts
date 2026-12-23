@@ -12,7 +12,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { HIDDEN_KEY_MARKER, safeModelText } from "../../../src/contracts/index.js";
+import { MIN_ENV_SECRET_LENGTH } from "../../../src/app/input/security/index.js";
+import { HIDDEN_KEY_MARKER, TOKEN_SHAPE_CELLS, safeModelText } from "../../../src/contracts/index.js";
 import type { MaskedText, MaskOutcome } from "../../../src/contracts/index.js";
 
 const VALUE = ["made", "up", "VALUE", "0042"].join("-");
@@ -35,6 +36,10 @@ describe("shape-token-lows Low-2: a token counts as the shortest registered valu
 
   test("RED: a key head with a value right after it is a key shape, as the text itself was", () => {
     assert.equal(shown(`${SK}-ant-api03-${VALUE}`), K);
+  });
+
+  test("the cells are the app's least env-file value length (the two must not drift apart)", () => {
+    assert.equal(TOKEN_SHAPE_CELLS, MIN_ENV_SECRET_LENGTH);
   });
 
   test("stays: a token alone or beside words, and a short head before a token, are no key shape", () => {

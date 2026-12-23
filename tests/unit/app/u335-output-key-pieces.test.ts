@@ -110,10 +110,20 @@ describe("hideKeys: pieces of a current key next to a cut marker", () => {
   });
 
   test("a short piece of one kind of character stays: ordinary text ends in such words and numbers", () => {
-    const wordy = ["the", "Jx4N", "g6Vs", "9Cd", "123"].join("");
+    const wordy = ["the", "Rm2W", "k7Pz", "4Ty", "123"].join("");
     for (const text of ["cut after the…", "items: the…", `${"x".repeat(20)}\n[... 9 bytes omitted ...]\n123 rows`]) assert.equal(hideKeys(text, [wordy]), text);
     // the same key's pieces that mix kinds are still hidden
-    assert.equal(hideKeys("cut after theJx…", [wordy]), "cut after [key]…");
+    assert.equal(hideKeys(`cut after ${wordy.slice(0, 5)}…`, [wordy]), "cut after [key]…");
+  });
+
+  test("a key format's public head names no key: `sk-ant-…` stays, a piece past the head goes", () => {
+    const anthropic = ["sk", "-ant-", "api03-", "Wd7Kp2Lx9Qm4", "Rt6Vn1Bz8Hc3", "Fy5Js0Gu7Te2", "Ni4Ow9Ma6Xk1", "AA"].join("");
+    const plain = ["sk", "-", "Tg5W", "c8Nr", "2Mx7", "Ke4P"].join("");
+    for (const text of ["keys look like `sk-ant-…`", "or `sk-ant-api03-…`", "short `sk-…` text", 'the literal "sk-ant-..."']) {
+      assert.equal(hideKeys(text, [anthropic, plain]), text);
+    }
+    assert.equal(hideKeys(`cut at ${anthropic.slice(0, 16)}…`, [anthropic]), "cut at [key]…");
+    assert.equal(hideKeys(`cut at ${plain.slice(0, 6)}…`, [plain]), "cut at [key]…");
   });
 });
 

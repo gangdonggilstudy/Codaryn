@@ -93,6 +93,14 @@ const MIN_KEY_PIECE = 3;
  */
 const SHORT_KEY_PIECE = 6;
 
+/**
+ * output-key-pieces: the public head of a key format (contracts/config.ts ANTHROPIC_KEY_FORMAT and
+ * OPENAI_PREFIXED shapes: `sk-ant-` and its `api03-` style part, `sk-proj-`, `sk-svcacct-`, `sk-admin-`,
+ * or the plain `sk-`). Every key of that format begins so, and text names the formats as `sk-ant-…`, so a
+ * key's first characters are a piece only past its head.
+ */
+const PUBLIC_KEY_HEAD = /^sk-(?:ant-(?:[a-z]{2,8}[0-9]{2}-)?|proj-|svcacct-|admin-)?/;
+
 function mixesKinds(piece: string): boolean {
   const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length;
   return piece.length >= SHORT_KEY_PIECE || kinds >= 2;
@@ -163,9 +171,10 @@ function keyPieceSpans(text: string, keys: readonly string[], cut: KeyCutMarks):
       for (let at = text.indexOf(shaped); at !== -1; at = text.indexOf(shaped, at + shaped.length)) spans.push([at, at + shaped.length]);
     }
     for (const form of shaped === null ? [key] : [key, shaped]) {
+      const head = PUBLIC_KEY_HEAD.exec(form)?.[0].length ?? 0;
       for (const end of ends) {
-        for (let length = Math.min(form.length - 1, end); length >= MIN_KEY_PIECE; length -= 1) {
-          if (text.startsWith(form.slice(0, length), end - length) && mixesKinds(form.slice(0, length))) {
+        for (let length = Math.min(form.length - 1, end); length >= head + MIN_KEY_PIECE; length -= 1) {
+          if (text.startsWith(form.slice(0, length), end - length) && mixesKinds(form.slice(head, length))) {
             spans.push([end - length, end]);
             break;
           }

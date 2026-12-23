@@ -150,6 +150,61 @@ describe("U-338: apply's progress lines mask a raw record's strings with the app
   });
 });
 
+describe("U-338 (review L1): the fields the lines are drawn by stay as recorded; the last mask hides the value", () => {
+  test("a registered value that is a reason (`verified`): the summary's heading, its advice and the finished line are drawn", async () => {
+    const base = await movePlan("sorted/a.txt", [SECRET_ENV]);
+    const reason = ["veri", "fied"].join("");
+    const planned = cli(base, ["run", "--task", "task.json"], { [SECRET_ENV]: reason });
+    const digest = (planned.json["plan"] as { digest?: string } | undefined)?.digest ?? "";
+    assert.ok(digest.length > 0, planned.stderr + planned.stdout);
+    const lines: string[] = [];
+    const applyPlan = async (deps: ApplyDeps): Promise<ApplyResult> => {
+      await deps.journal.append({
+        type: "apply_started", schemaVersion: 1, planRunId: deps.planRunId, taskId: deps.taskId, digest: deps.digest,
+        approval: deps.approval, actions: 1, maxDurationMs: deps.maxDurationMs, unsafeMoveConsent: null,
+      } as Parameters<ApplyDeps["journal"]["append"]>[0]);
+      await deps.journal.append({ type: "file_moved", index: 0, from: "a.txt", to: "sorted/a.txt", sha256: "0".repeat(64) } as unknown as Parameters<ApplyDeps["journal"]["append"]>[0]);
+      await deps.journal.append({ type: "run_finished", status: "done", reason } as unknown as Parameters<ApplyDeps["journal"]["append"]>[0]);
+      await deps.journal.close();
+      return {
+        schemaVersion: 1, kind: "apply", runId: deps.runId, planRunId: deps.planRunId, taskId: deps.taskId, digest: deps.digest,
+        status: "done", reason, exitCode: 0,
+        applied: [{ index: 0, action: { kind: "move", from: "a.txt", to: "sorted/a.txt" } }], verifiers: [],
+        usage: { modelTurns: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 },
+        journalPath: `.codaryn/runs/${deps.runId}/journal.jsonl`, notices: [],
+      } as unknown as ApplyResult;
+    };
+    const catalog = createMessageCatalog("en");
+    let now = Date.now() - 600_000;
+    let seed = 43;
+    const outcome = await runApply({
+      argv: ["apply", "--task", "task.json", "--run", String(planned.json["runId"]), "--digest", digest.slice(0, 12)],
+      env: { [SECRET_ENV]: reason },
+      cwd: base,
+      readFile: (file: string) => readFile(file, "utf8"),
+      isDirectory: async (dir: string) => stat(dir).then((info) => info.isDirectory(), () => false),
+      loadEnvFile: () => {},
+      locateInWorkspace: (file: string, root: string) => locateInWorkspace(file, root),
+      relatePaths: (target: string, root: string) => relateRealPaths(target, root),
+      clock: { now: () => (now += 1000) },
+      randomBytes: (size: number): Uint8Array => new Uint8Array(size).fill(seed++ % 250),
+      cancelSignal: () => ({ signal: new AbortController().signal, dispose: () => {} }),
+      applyPlan,
+      messages: catalog,
+      human: createHumanOutput(catalog),
+      writeProgress: (line: string) => lines.push(line),
+    } as unknown as Parameters<typeof runApply>[0]);
+    assert.ok("output" in outcome, JSON.stringify(outcome));
+    const text = lines.join("");
+    const token = String.raw`\[\[CODARYN_SECRET:[0-9a-f]{16}\]\]`;
+    assert.match(text, new RegExp(String.raw`── Result: done — every configured check passed \(done/${token}\) ──`), text);
+    assert.ok(text.includes("Read the report, and revert if needed."), text);
+    assert.match(text, new RegExp(String.raw`finished — done \(${token}\)`), text);
+    assert.ok(text.includes("sorted/a.txt"), text);
+    assert.equal(text.includes(reason), false, text);
+  });
+});
+
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 const made = (length: number, step: number, start: number): string =>
   Array.from({ length }, (_, i) => ALPHABET[(i * step + start) % ALPHABET.length]).join("");

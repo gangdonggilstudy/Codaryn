@@ -52,6 +52,14 @@ describe("D5: the stop's cut and overlapping registered values", () => {
     assert.equal(keptBy(line, [LEFT, RIGHT]).length, PAD);
   });
 
+  test("two values that touch, the later one across the cut: cut before the later one only", () => {
+    // The gate merges touching matches into one token; the earlier value is still whole on its side.
+    const first = ["made", "up", "first", "0042"].join("-");
+    const second = ["made", "up", "second", "0042"].join("-");
+    const line = lineAround(`${first}${second}`, first.length + 5);
+    assert.equal(keptBy(line, [first, second]).length, PAD + first.length);
+  });
+
   test("what is kept, masked, holds no raw piece of either value", () => {
     const gate = createPrivacyGateway({ secrets: [OUTER, INNER] });
     const kept = dropUnfinishedLine(lineAround(OUTER, OUTER.length - 6), envValueFreeOfSecrets(gate));

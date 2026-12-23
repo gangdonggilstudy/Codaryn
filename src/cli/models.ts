@@ -22,13 +22,13 @@
 import { CODARYN_MODEL_ENV, toSchemaFieldPath } from "../contracts/index.js";
 import type { MessageCatalog, MessageId, ModelsListEntry, ModelsOutput } from "../contracts/index.js";
 import { parseModelsArgs } from "./args.js";
-import { jsonLine } from "./guard.js";
 import type { CommandOutcome } from "./guard.js";
 import { argumentsError } from "../app/prepare.js";
 import { displayWidth, padEnd, padStart } from "./human/index.js";
 import { cleanText, hideKeys } from "../app/input/text-safety.js";
 import { LF } from "../app/config-write.js";
 import { runModelsIn, scrub } from "../app/models-command.js";
+import { modelsJsonText } from "../app/settings-commands.js";
 import type { ModelsCommandEnvironment } from "../app/models-command.js";
 
 export { withModel, writeConfigAtomic } from "../app/config-write.js";
@@ -188,8 +188,11 @@ export function runModels(io: ModelsEnvironment): Promise<CommandOutcome> {
         return answer === null || answer.trim() === "" ? null : answer.trim();
       },
       complete(output, prompted, places, secrets, currentKey) {
-        const printed = args.json ? jsonLine(output) : renderModels(output, !prompted, places, io.messages);
-        return { text: hideKeys(scrub(printed, secrets), currentKey), exitCode: output.exitCode };
+        // echo-fixes D2: the JSON line masks each string before it is written, as the text does.
+        const text = args.json
+          ? modelsJsonText(output, secrets, currentKey)
+          : hideKeys(scrub(renderModels(output, !prompted, places, io.messages), secrets), currentKey);
+        return { text, exitCode: output.exitCode };
       },
     });
   } catch (error) {

@@ -14,7 +14,7 @@ import type { InitPorts } from "./init-core.js";
 import { initArguments, suggestionsFor } from "./init.js";
 import { parseDoctorArgs, parseInitArgs, parseModelsArgs } from "./input/args.js";
 import { defaultLocationRefused } from "./input/config-file.js";
-import { hideKeys } from "./input/text-safety.js";
+import { hideKeys, hideKeysInStrings } from "./input/text-safety.js";
 import { runModelsIn, scrub } from "./models-command.js";
 import type { ModelsCommandEnvironment } from "./models-command.js";
 import { modelsArguments } from "./models.js";
@@ -43,7 +43,33 @@ function appInitCommand(io: InitPorts & { readonly argv: readonly string[]; read
   }
 }
 
-/** The app's models command: no question, with the existing JSON and whole-text masking. */
+/** A copy of `value` with `change` applied to every string in it; object keys stay as they are. */
+function eachString<T>(value: T, change: (text: string) => string): T {
+  const walk = (item: unknown): unknown => {
+    if (typeof item === "string") return change(item);
+    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item === "object" && item !== null) {
+      return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, walk(child)]));
+    }
+    return item;
+  };
+  return walk(value) as T;
+}
+
+/**
+ * echo-fixes D2 (N-27 (c); cli-contract: the output's names and ids have keys and values from the
+ * variables file hidden): the models output as its JSON line, with registered values scrubbed and
+ * keys hidden in each string first, where an invisible character in a key is still itself and
+ * non-ASCII text is not yet a `\uXXXX` escape. The whole-text pass after it is kept as it was (U332:
+ * a key that is JSON structure text still breaks the line into the internal error). An output
+ * without keys or registered values is written as before. The CLI's `models --json` uses it too.
+ */
+export function modelsJsonText(output: ModelsOutput, secrets: readonly string[], currentKey: readonly string[]): string {
+  const printed = jsonLine(hideKeysInStrings(eachString(output, (text) => scrub(text, secrets)), currentKey));
+  return hideKeys(scrub(printed, secrets), currentKey);
+}
+
+/** The app's models command: no question; each string is masked before the JSON (modelsJsonText). */
 function appModelsCommand(io: ModelsCommandEnvironment & { readonly argv: readonly string[] }): Promise<CommandOutcome> {
   try {
     const parsed = parseModelsArgs(io.argv);
@@ -52,8 +78,7 @@ function appModelsCommand(io: ModelsCommandEnvironment & { readonly argv: readon
       ask: () => Promise.resolve(null),
       choice: () => null,
       complete(output, _prompted, _places, secrets, currentKey) {
-        const printed = jsonLine(output);
-        return { text: hideKeys(scrub(printed, secrets), currentKey), exitCode: output.exitCode };
+        return { text: modelsJsonText(output, secrets, currentKey), exitCode: output.exitCode };
       },
     });
   } catch (error) {

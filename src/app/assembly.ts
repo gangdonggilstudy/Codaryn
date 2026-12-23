@@ -26,6 +26,7 @@ import type {
   Workspace,
   WritablePathSet,
 } from "../contracts/index.js";
+import { RUN_ID_PATTERN as CREATED_RUN_ID } from "./input/run-id.js";
 import { runGuards } from "./input/unreadable.js";
 
 export interface AssemblyInput {
@@ -83,8 +84,18 @@ export type AssemblyOutcome =
 
 export type Assemble = (input: AssemblyInput) => Promise<AssemblyOutcome>;
 
+/**
+ * echo-fixes D1 (N-14): the holder's run id is named only in the form createRunId writes (P-3,
+ * CREATED_RUN_ID). Any other text read from lock.json (a key, a registered value) is left out and
+ * only the pid, a number, is named. contracts' RUN_ID_PATTERN is not used: it accepts a key shape.
+ */
 export function lockedMessage(holder: LockInfo | null): string {
-  const who = holder === null ? "an unreadable lock file" : `run ${holder.runId} (pid ${holder.pid})`;
+  const who =
+    holder === null
+      ? "an unreadable lock file"
+      : CREATED_RUN_ID.test(holder.runId)
+        ? `run ${holder.runId} (pid ${holder.pid})`
+        : `a run (pid ${holder.pid})`;
   return `the workspace is locked by ${who}`;
 }
 

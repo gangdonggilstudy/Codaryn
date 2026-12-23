@@ -388,7 +388,7 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
     const output: ApplyResult = {
       ...end.result,
       ...(Array.isArray(end.result.verifiers) ? { verifiers: hideKeysInVerifiers(end.result.verifiers, keys) } : {}),
-      notices: end.result.notices.map((notice) => hideKeys(notice, keys) as MaskedText),
+      ...(Array.isArray(end.result.notices) ? { notices: end.result.notices.map((notice) => hideKeys(notice, keys) as MaskedText) } : {}),
     };
     return { output, exitCode: end.result.exitCode };
   }

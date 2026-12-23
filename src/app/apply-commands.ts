@@ -3,6 +3,7 @@ import { workflowSettingsOf } from "../contracts/index.js";
 import type { ApplyPlan, ResolvedTaskSpec, RunApprovedPlan, RunTask } from "../contracts/index.js";
 import { applyPlan as engineApplyPlan } from "../engine/index.js";
 import { createPrivacyGateway } from "../privacy/index.js";
+import { inspectRun } from "../store/index.js";
 import { applyLife } from "./apply-life.js";
 import type { ApplyLifeEnd } from "./apply-life.js";
 import { applyArguments, deliverApply } from "./apply.js";
@@ -216,6 +217,8 @@ export function createApplyCommands(
    * setting can before B-4, U-177); then the view's refusals as for a plan of mode apply (DR-28,
    * already carried out, records-changed mark, digest), then each planned file judged by the gate
    * the run will have (checkChangesPlanFiles). No lock, no probe, no move: those fields are empty.
+   * N-27 (app-plan-followups): a plan run the run list judges damaged is refused first, as plan() and
+   * apply refuse it through prepareFor (plan-view.ts), so one plan run is judged the same by all three.
    */
   async function checkRunPlan(
     probe: { readonly secrets: readonly string[]; readonly keys: readonly string[]; readonly task: ResolvedTaskSpec },
@@ -225,6 +228,16 @@ export function createApplyCommands(
   ): Promise<AppCallOutcome<PlanCheck>> {
     if (workflowSettingsOf(probe.task).plan !== "run") {
       return { ok: false, error: appError("run_not_plan", 'the plan is a run plan: the task given to the check must resolve to a workflow with plan "run"; nothing was checked') };
+    }
+    // N-27: as prepareFor judges it (a check that throws counts as damaged).
+    let inspection: Awaited<ReturnType<typeof inspectRun>>;
+    try {
+      inspection = await inspectRun(workspaceRoot, planRunId);
+    } catch {
+      inspection = "damaged";
+    }
+    if (inspection === "damaged") {
+      return { ok: false, error: appError("invalid_run_record", "the plan run's records do not pass the checks (`codaryn runs` shows it as damaged); nothing was checked") };
     }
     const view = await changesPlanViewIn({ workspaceRoot, privacy: createPrivacyGateway({ secrets: probe.secrets }), keys: probe.keys }, planRunId);
     if (!view.ok) return view;

@@ -159,7 +159,7 @@ export function createCodarynApp(environment: AppEnvironment, hooks: AppHooks = 
   const { changes, listWorkspaceDir, readWorkspaceText, writeWorkspaceText, listRunEvents } = createReadingCommands(readingSecrets, workspaceTextSource, environment, hooks);
   const { report, reportMarkdown, revert, listRuns, resolveRun } = createReportCommands(environment, platform, jsonOutcome, commandError);
   const { doctor, listModels, selectModel, readSettings, createSettings, settingsSuggestions, proposeSettingsChange, applySettingsChange } = createSettingsCommands(environment, platform, hooks, locate, relate, defaultConfigOf, jsonOutcome);
-  const { plan, review, planCommandEnvironment } = createPlanCommands(environment, platform, locate, relate, defaultConfigOf, readingSecrets, commandError);
+  const { plan, review, planCommandEnvironment } = createPlanCommands(environment, platform, locate, relate, defaultConfigOf, commandError);
   const { applyPlan, checkApply } = createApplyCommands(environment, platform, hooks, appRunHooks, nextMacrotask, cliEnvironmentOf, planCommandEnvironment, plan, readingSecrets, commandError);
 
   /**

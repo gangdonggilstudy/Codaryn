@@ -85,6 +85,18 @@ describe("D2: a command's evidence when both streams reached the capture limit",
     const { evidence } = await recorded(COMMAND, payload, [LONG]);
     assert.equal(evidence.includes(HEAD), false, evidence.slice(0, 200));
     assert.ok(evidence.startsWith("exit code 1, expected 0"), evidence.slice(0, 80));
+    // evidence-lows (Low-4 b): the first stream's place says why, and the last stream is still shown.
+    assert.ok(evidence.includes("\nstdout:\n[... this stream reached the capture limit too and is not shown ...]\nstderr:\nxxxx"), evidence.slice(0, 200));
+  });
+
+  test("both streams cut, only the last one shortened by masking: the first stream's raw end does not show", async () => {
+    // evidence-lows (Low-4 a): the first stream holds no whole value but ends inside one (its capture cut
+    // it); the last one's long values mask to a token, so the kept tail would reach the first one's end.
+    const first = captured(`${"y".repeat(CAPTURE - 100)}${LONG.slice(0, 100)}`);
+    const last = captured(`${LONG.repeat(38)}${"z".repeat(CAPTURE)}`);
+    const payload = { exitCode: 1, stdout: first, stderr: last, timedOut: false, truncated: true };
+    const { evidence } = await recorded(COMMAND, payload, [LONG]);
+    assert.equal(evidence.includes(HEAD), false, evidence.slice(-300));
   });
 
   test("only stdout cut (it goes last, the engine drops its slack): no raw head either", async () => {
@@ -120,6 +132,18 @@ describe("L1: texts masked before they are made into JSON literals", () => {
       assert.match(checked[0] ?? "", TOKEN);
     });
   }
+
+  test("a registered value holding written backslash escapes, unescaped in a long rule text, is a token", async () => {
+    // evidence-lows (Low-2): a value stored with `\n` as two characters (a PEM on one line). The rule text
+    // holds it with real line breaks, so only its JSON literal holds the value: that literal is masked
+    // before the 77-unit cut, else the engine sees only the value's head.
+    const pem = ["made-up-pem-head", "line-two-of-the-value", "line-three-tail-0042"].join("\\n");
+    const text = `${"y".repeat(40)}${pem.split("\\n").join("\n")} and more after it`;
+    const config: VerifierConfig = { id: "pem", kind: "file_rules", rules: [{ type: "contains", path: "present.txt", text }] };
+    const { checked } = await recorded(config, quiet, [pem]);
+    assert.equal(checked[0]?.includes("made-up-pem-head"), false, String(checked[0]));
+    assert.match(checked[0] ?? "", TOKEN);
+  });
 
   test("a command whose arguments cannot be masked is not shown", async () => {
     const config: VerifierConfig = { id: "esc", kind: "command", executable: "node", args: ["-e", "0", SPLIT] };

@@ -34,7 +34,7 @@ import type {
   VerifierResult,
 } from "../contracts/index.js";
 import { knownKeyValues } from "../app/input/settings.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
@@ -314,7 +314,11 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
             const maskedResult = maskedStrings(result, gate);
             const maskedContext = maskedStrings(summaryContext(args, notes), gate);
             if (maskedResult !== null && maskedContext !== null) {
-              const shownResult = keysHiddenStrings(maskedResult, lineKeys);
+              // summary-key-ends (output-key-pieces M-1): the final message with its cut mark first
+              // (hideKeysInStrings on { text, truncated }: a cut answer's end is where the cut stopped), before
+              // the summary's rows fold it and cut it at 20.
+              const withFinal = maskedResult.finalMessage === undefined ? maskedResult : { ...maskedResult, finalMessage: hideKeysInStrings(maskedResult.finalMessage, lineKeys) };
+              const shownResult = keysHiddenStrings(withFinal, lineKeys);
               // human-lines-judged (review L1): the changed files counted by their paths as recorded, given
               // only when hiding made two of them look the same (otherwise the context is as before).
               const paths = (value: EngineResult): number => new Set((Array.isArray(value.changes) ? value.changes : []).map((change) => String(change.path))).size;
@@ -343,7 +347,9 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
       ...result,
       ...(Array.isArray(result.verifiers) ? { verifiers: hideKeysInVerifiers(result.verifiers, keys) } : {}),
       ...(Array.isArray(result.notices) ? { notices: result.notices.map((notice) => hideKeys(notice, keys) as MaskedText) } : {}),
-      ...(result.finalMessage === undefined ? {} : { finalMessage: { ...result.finalMessage, text: hideKeys(result.finalMessage.text, keys) as MaskedText } }),
+      // summary-key-ends (output-key-pieces M-1): the final message as { text, truncated }, so a cut answer's
+      // end (where the engine's cut stopped) is known to the key hiding and a key's first characters there go too.
+      ...(result.finalMessage === undefined ? {} : { finalMessage: hideKeysInStrings(result.finalMessage, keys) }),
       ...(result.planSummary === undefined ? {} : { planSummary: hideKeys(result.planSummary, keys) as MaskedText }),
       ...(result.review === undefined || !Array.isArray(result.review.checklist)
         ? {}

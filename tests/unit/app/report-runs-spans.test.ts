@@ -102,9 +102,66 @@ describe("report-runs-spans: what of a current key beside a token is taken as th
     assert.equal(shownRecordText(`a ${token}ends b`, [key("ends")]), `a ${token}ends b`);
   });
 
-  test("the whole key is not a piece: a token standing for nothing of it is not the key's", () => {
+  // report-runs-fix (review L-4): the title told the opposite of the first assertion. The whole key is no
+  // piece around the token (rule (1) wants fewer than the whole key), but a key touching a token takes the
+  // token into its one [key] (maskAndHide's touch grouping), as designed.
+  test("the whole key touching a token: one [key] with the token in it; the token alone keeps its mark", () => {
     const whole = key("Zq9");
     assert.equal(shownRecordText(`a ${whole}${token} b`, [whole]), "a [key] b");
+    assert.equal(shownRecordText(`a ${token}${whole} b`, [whole]), "a [key] b");
     assert.equal(shownRecordText(`a ${token} b`, [whole]), `a ${token} b`);
+  });
+});
+
+describe("report-runs-fix: a token holding a current key, a key's public head, a key shape touching a token", () => {
+  /** report-runs-fix (review M-1): a current key of 16 lower case hex, as a token's own part is. */
+  const HEXKEY = ["0a1b", "2c3d", "4e5f", "6a7b"].join("");
+  /** An `sk-` current key (review L-1): its public head is `sk-ant-api03-`. */
+  const SKKEY = [KEY_HEAD, "Ab12", "Cd34", "Ef56", "Gh78", "Ij90", "Kl"].join("");
+  const token = `[[CODARYN_SECRET:${"0123456789abcdef"}]]`;
+
+  test("M-1: a record's token holding the current key shows as [key], never the key", () => {
+    const forged = `[[CODARYN_SECRET:${HEXKEY}]]`;
+    assert.equal(shownRecordText(`out ${forged} end`, [HEXKEY]), "out [key] end");
+    assert.equal(shownRecordText(`out ${forged}`, [HEXKEY], { atEnd: true }), "out [key]");
+    // A key that is the same 16 hex once its letters and digits alone are kept.
+    const spaced = [HEXKEY.slice(0, 8), HEXKEY.slice(8)].join("-");
+    assert.equal(shownRecordText(`out ${forged} end`, [spaced]).includes(HEXKEY), false);
+    // Another token, and the same token without that key, keep their marks.
+    assert.equal(shownRecordText(`out ${forged} and ${token} end`, [HEXKEY]), `out [key] and ${token} end`);
+    assert.equal(shownRecordText(`out ${forged} end`, [SKKEY]), `out ${forged} end`);
+  });
+
+  test("M-1 through report: a run's notice holding the key in a token's form", async () => {
+    const { base, workspace, runId } = await reportedRun();
+    const resultFile = path.join(workspace, ".codaryn", "runs", runId, RESULT_FILE_NAME);
+    const result = JSON.parse(await readFile(resultFile, "utf8")) as { notices?: string[] };
+    await writeFile(resultFile, JSON.stringify({ ...result, notices: [...(result.notices ?? []), `f [[CODARYN_SECRET:${HEXKEY}]] end`] }));
+    const env = { ...(await appEnvironment(base)).env, [ANTHROPIC_API_KEY_ENV]: HEXKEY };
+    const io = { cwd: base, env, platform: process.platform, listRuns };
+    for (const argv of [["report", "--workspace", workspace, "--run", runId], ["report", "--workspace", workspace, "--run", runId, "--json"]]) {
+      const shown = await runReport({ ...io, argv });
+      assert.ok("text" in shown);
+      assert.equal(shown.text.includes(HEXKEY), false, shown.text);
+      assert.ok(shown.text.includes("f [key] end"), shown.text);
+    }
+  });
+
+  test("L-1: the public head alone before a token is not the key's", () => {
+    for (const word of ["task-", "risk-", "disk-", KEY_HEAD, "sk-"]) {
+      assert.equal(shownRecordText(`a ${word}${token} b`, [SKKEY]), `a ${word}${token} b`, word);
+    }
+    // Past the head, the measures of before: three characters of two kinds.
+    assert.equal(shownRecordText(`a ${KEY_HEAD}Ab1${token} b`, [SKKEY]), "a [key] b");
+    assert.equal(shownRecordText(`a ${KEY_HEAD}Ab${token} b`, [SKKEY]), `a ${KEY_HEAD}Ab${token} b`);
+    // The head before the token and three of the key's last characters after it: those after count.
+    assert.equal(shownRecordText(`a ${KEY_HEAD}${token}0Kl b`, [SKKEY]).includes("0Kl"), false);
+  });
+
+  test("a key shape that only touches a token: one [key] with the token; apart, each its own mark", () => {
+    const shape = `${KEY_HEAD}${SHAPE_TAIL}`;
+    assert.equal(shownRecordText(`a ${shape}${token} b`, null), "a [key] b");
+    assert.equal(shownRecordText(`a ${token}${shape} b`, null), "a [key] b");
+    assert.equal(shownRecordText(`a ${shape} ${token} b`, null), `a [key] ${token} b`);
   });
 });

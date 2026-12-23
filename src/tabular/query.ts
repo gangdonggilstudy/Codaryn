@@ -29,6 +29,7 @@
 import { MAX_QUERY_COUNTED_GROUPS } from "../contracts/index.js";
 import type { QueryColumnShape, QueryGroup, QueryOperation, TableFormat } from "../contracts/index.js";
 import { RunningAggregate, parseNumber } from "./aggregate.js";
+import type { SecretCell } from "./aggregate.js";
 import { scanTable } from "./stream.js";
 import type { TableCells, TableScanOutcome, TableSink } from "./stream.js";
 import { findColumn } from "./table.js";
@@ -49,6 +50,12 @@ export interface TableQuery {
    * went into the value (V-19's fewCells).
    */
   readonly nonNumbers?: "refuse" | "skip";
+  /**
+   * note-numbers-mask (D4): the run's mask as a question (SecretCell). A group's value made from a
+   * cell holding a registered value (RunningAggregate.fromSecret) is null, as a value there is none
+   * of: Number(cell) would give the value's digits past the mask. Absent: every value as computed.
+   */
+  readonly secretCell?: SecretCell;
 }
 
 /** U-277: one group's cells per operation (`nonNumbers: "skip"`) that went into its value: a count's non-empty cells, a sum's or mean's numbers. */
@@ -156,7 +163,7 @@ export class TableQuerySink implements TableSink {
   }
 
   private newGroup(keys: readonly string[]): GroupTally {
-    return { keys, rows: 0, aggregates: this.query.operations.map((operation) => new RunningAggregate(operation.op, this.skip ? "skip" : "refuse")) };
+    return { keys, rows: 0, aggregates: this.query.operations.map((operation) => new RunningAggregate(operation.op, this.skip ? "skip" : "refuse", this.query.secretCell)) };
   }
 
   columns(columns: readonly string[]): void {
@@ -228,7 +235,7 @@ export class TableQuerySink implements TableSink {
       rows: group.rows,
       values: group.aggregates.map((aggregate) => {
         const result = aggregate.result();
-        return result.ok ? result.value : null;
+        return result.ok && !aggregate.fromSecret() ? result.value : null;
       }),
     }));
     if (!this.skip) return { ok: true, rows: outcome.rows, withoutKey: this.withoutKey, groups };

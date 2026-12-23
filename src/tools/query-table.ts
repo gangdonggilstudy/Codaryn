@@ -67,6 +67,13 @@ export interface QueryTableDeps {
   /** For tests: a smaller size limit than MAX_QUERY_TABLE_BYTES, and smaller chunks. */
   readonly maxTableBytes?: number;
   readonly chunkBytes?: number;
+  /**
+   * note-numbers-mask (D4): the run's mask (a text as the gate masks it, or null when it cannot be).
+   * A value made from a cell it changes is given as null (TableQuery.secretCell): the engine masks the
+   * payload's text afterwards, but a number made of a registered value with leading zeros is digits
+   * it does not know. Absent: every value as computed.
+   */
+  readonly mask?: (text: string) => string | null;
 }
 
 function fail(code: ToolErrorCode, message: string): Failure {
@@ -229,13 +236,15 @@ export async function queryTableTool(deps: QueryTableDeps, args: QueryTableArgs,
   }
 
   const limits = { maxBytes: deps.maxTableBytes ?? MAX_QUERY_TABLE_BYTES, chunkBytes: deps.chunkBytes ?? CHUNK_BYTES };
+  const mask = deps.mask;
+  const secretCell = mask === undefined ? {} : { secretCell: (cell: string) => mask(cell) !== cell };
   let outcome: TableQueryOutcome | TableShapeOutcome | "changed" | "not_found" | "not_file" | "too_large" | "io_error";
   try {
     outcome = await retried(() =>
       readChunks<TableQueryOutcome | TableShapeOutcome>(workspace, resolved.path.relative, resolved.path.absolute, limits, signal, (chunks) =>
         args.describe === true
           ? tableShape(chunks, format)
-          : queryTable(chunks, format, { groupBy: args.groupBy ?? [], operations, maxGroups: MAX_QUERY_COUNTED_GROUPS, ...(unreadable ? { nonNumbers: "skip" as const } : {}) }),
+          : queryTable(chunks, format, { groupBy: args.groupBy ?? [], operations, maxGroups: MAX_QUERY_COUNTED_GROUPS, ...(unreadable ? { nonNumbers: "skip" as const } : {}), ...secretCell }),
       ),
     );
   } catch (error) {

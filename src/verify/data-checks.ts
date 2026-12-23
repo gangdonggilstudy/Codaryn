@@ -147,14 +147,25 @@ const notJudged = (): Verdict => ({ state: "undecided", note: NOT_JUDGED_NOTE, n
 
 /**
  * A column name as its JSON literal, cut past MAX_SHOWN_NAME. verify-cut-mask (T-6): with the run's
- * mask the literal is masked first and cut after (safeTextHead), so a registered value at the cut
- * becomes a whole token or goes. Without secrets the mask leaves it as it is.
+ * mask the name is masked first and cut after (safeTextHead), so a registered value at the cut
+ * becomes a whole token or goes. note-numbers-mask (sweep L1): the name itself is masked, before it
+ * becomes a literal; in the literal a LF or a TAB is `\n` or `\t`, and a registered value split by
+ * one is no longer found. A token reads the same in the literal. Without secrets the mask leaves it
+ * as it is.
  */
 function shownName(name: string, mask?: VerifierTextMask): string {
-  const literal = JSON.stringify(name);
-  const shown = mask === undefined ? literal : mask(literal);
-  if (shown === null) return NAME_NOT_MASKED;
+  const masked = mask === undefined ? name : mask(name);
+  if (masked === null) return NAME_NOT_MASKED;
+  const shown = JSON.stringify(masked);
   return shown.length <= MAX_SHOWN_NAME ? shown : `${safeTextHead(shown, MAX_SHOWN_NAME - 4)}..."`;
+}
+
+/**
+ * note-numbers-mask (D3): the run's mask as a question for a table cell: true when it changes the
+ * cell (a registered value in it) or cannot mask it. Absent without a mask (no secrets).
+ */
+function secretCellOf(mask?: VerifierTextMask): ((cell: string) => boolean) | undefined {
+  return mask === undefined ? undefined : (cell) => mask(cell) !== cell;
 }
 
 function shownNames(names: readonly string[], mask?: VerifierTextMask): string {
@@ -360,8 +371,14 @@ class SourceTally implements TableSink {
   private readonly column: ColumnAt;
   private readonly key: ColumnAt | null;
 
-  constructor(column: string, groupBy: string | null, private readonly op: AggregateOp) {
-    this.total = new RunningAggregate(op);
+  /** note-numbers-mask (D3): `secretCell` (secretCellOf) goes to every aggregate (RunningAggregate.fromSecret). */
+  constructor(
+    column: string,
+    groupBy: string | null,
+    private readonly op: AggregateOp,
+    private readonly secretCell?: (cell: string) => boolean,
+  ) {
+    this.total = new RunningAggregate(op, "refuse", secretCell);
     this.column = new ColumnAt(column);
     this.key = groupBy === null ? null : new ColumnAt(groupBy);
   }
@@ -392,7 +409,7 @@ class SourceTally implements TableSink {
         this.exceededGroupLimit = true;
         return;
       }
-      group = { firstDataRow: dataRow, aggregate: new RunningAggregate(this.op), rows: 0 };
+      group = { firstDataRow: dataRow, aggregate: new RunningAggregate(this.op, "refuse", this.secretCell), rows: 0 };
       this.groups.set(key, group);
     }
     group.rows += 1;
@@ -634,6 +651,7 @@ function compareValue(
   label: string,
   hidden: Hidden,
   mask?: VerifierTextMask,
+  withheld = false,
 ): boolean {
   const found = cell.length === 0 ? null : parseNumber(cell);
   if (found === null) {
@@ -642,9 +660,10 @@ function compareValue(
   }
   if (withinTolerance(recomputed, found, tolerance)) return true;
   // U-223 (R-6): neither number for a source under unreadable paths, only where it did not match. A
-  // target under them is not compared at all (U-258), so it does not come here.
+  // target under them is not compared at all (U-258), so it does not come here. note-numbers-mask
+  // (D3): the same words when a number is made from a cell holding a registered value (`withheld`).
   const where = `target data row ${targetRow} of column ${shownName(targetColumn, mask)} does not match${label}`;
-  if (hidden.source) problems.add(where);
+  if (hidden.source || withheld) problems.add(where);
   else problems.add(`target data row ${targetRow}${label}: recomputed ${recomputed}, found ${found}`);
   return false;
 }
@@ -668,7 +687,9 @@ async function checkAggregate(
 
   // U-202: each table is read once, its tally kept by the rule's columns; the verdict below asks in
   // the order the whole-table reading asked (columns first, then the computed values).
-  const sourceTally = new SourceTally(rule.column, grouped ? (rule.groupBy as string) : null, op);
+  // note-numbers-mask (D3): a number made from a cell holding a registered value is not written.
+  const secretCell = secretCellOf(reading.mask);
+  const sourceTally = new SourceTally(rule.column, grouped ? (rule.groupBy as string) : null, op, secretCell);
   const source = await loadTable(rule.source, workspace, reading, sourceTally);
   if (!source.ok) return sourceLoadVerdict(rule.source, source, workspace, reading);
   // U-223 (R-6): every verdict from here on says once that the source is under unreadable paths,
@@ -704,9 +725,11 @@ async function checkAggregate(
     if (!outcome.ok) return finish(sourceProblem(outcome, rule.column, "", hidden.source, reading.mask));
     if (target.rows !== 1) return finish(notHeld(`target has ${target.rows} data rows; expected exactly 1`));
     const cell = targetTally.firstCell;
-    if (compareValue(outcome.value, cell, 1, rule.targetColumn, tolerance, problems, "", hidden, reading.mask)) {
-      // The recomputed number agrees with the target's own: written for neither hidden table.
-      return finish(held(hidden.source ? "target data row 1 agrees" : `recomputed ${outcome.value} from ${outcome.values} cells; target data row 1 agrees`));
+    const withheld = sourceTally.total.fromSecret() || secretCell?.(cell) === true;
+    if (compareValue(outcome.value, cell, 1, rule.targetColumn, tolerance, problems, "", hidden, reading.mask, withheld)) {
+      // The recomputed number agrees with the target's own: written for neither hidden table, nor
+      // when it or the target's cell is made from a registered value (note-numbers-mask D3).
+      return finish(held(hidden.source || withheld ? "target data row 1 agrees" : `recomputed ${outcome.value} from ${outcome.values} cells; target data row 1 agrees`));
     }
     return finish(notHeld(problems.text()));
   }
@@ -728,7 +751,7 @@ async function checkAggregate(
   let fewCells = 0;
   // R-13 L-2 (PM decision: kept, and named in DATA_CHECKS_LIMITS): a group without any number in the
   // column leaves the whole rule undecided, like every other source problem.
-  const computed = new Map<string, { value: number; firstDataRow: number }>();
+  const computed = new Map<string, { value: number; firstDataRow: number; fromSecret: boolean }>();
   for (const [key, group] of shown) {
     const outcome = group.aggregate.result();
     if (hidden.source && (outcome.ok ? outcome.values < k : outcome.problem === "no_values")) {
@@ -739,14 +762,14 @@ async function checkAggregate(
       // U-258 (F-2): no source data row, no group label for a source under unreadable paths.
       return finish(sourceProblem(outcome, rule.column, hidden.source ? "" : ` (group first seen at source data row ${group.firstDataRow})`, hidden.source, reading.mask));
     }
-    computed.set(key, { value: outcome.value, firstDataRow: group.firstDataRow });
+    computed.set(key, { value: outcome.value, firstDataRow: group.firstDataRow, fromSecret: group.aggregate.fromSecret() });
   }
 
   for (const dataRow of targetTally.emptyKeyRows) problems.add(`target data row ${dataRow} has an empty key`);
   const targetRows = targetTally.byKey;
   let agreed = 0;
   let missing = 0;
-  for (const [key, { value, firstDataRow }] of computed) {
+  for (const [key, { value, firstDataRow, fromSecret }] of computed) {
     const entry = targetRows.get(key);
     const label = hidden.source ? "" : ` (group first seen at source data row ${firstDataRow})`;
     if (entry === undefined) {
@@ -760,7 +783,8 @@ async function checkAggregate(
       continue;
     }
     const targetRow = rows[0] as number;
-    if (compareValue(value, entry.cell, targetRow, rule.targetColumn, tolerance, problems, label, hidden, reading.mask)) agreed += 1;
+    const withheld = fromSecret || secretCell?.(entry.cell) === true;
+    if (compareValue(value, entry.cell, targetRow, rule.targetColumn, tolerance, problems, label, hidden, reading.mask, withheld)) agreed += 1;
   }
   if (missing > 0) problems.add(`no target row for ${missing} of the source's groups of at least ${k} rows`);
   if (hidden.source) {

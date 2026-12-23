@@ -53,15 +53,30 @@ export function hideKeysInStrings<T>(value: T, currentKey: KnownKeys): T {
     if (typeof item === "string") return hideKeys(item, currentKey);
     if (Array.isArray(item)) return item.map(walk);
     if (typeof item === "object" && item !== null) {
-      // output-key-pieces: a `text` beside `truncated: true` (EngineResult.finalMessage) ends where a cut stopped it.
-      const cutAtEnd = (item as { readonly truncated?: unknown }).truncated === true;
       return Object.fromEntries(
-        Object.entries(item).map(([name, child]) => [name, cutAtEnd && name === "text" && typeof child === "string" ? hideKeys(child, currentKey, { atEnd: true }) : walk(child)]),
+        Object.entries(item).map(([name, child]) => [name, isCutFinalMessage(name, child) ? cutFinalMessage(child, (text) => hideKeys(text, currentKey, { atEnd: true }), walk) : walk(child)]),
       );
     }
     return item;
   };
   return walk(value) as T;
+}
+
+/**
+ * output-key-pieces: a final message marked cut (EngineResult.finalMessage: `{ text, truncated: true }`)
+ * ends where the engine's cut stopped it, so its end is looked at for a key's first characters.
+ * key-pieces-tail (review L-3): only the field named `finalMessage`, not any text beside `truncated`
+ * (evidence and a run_command result say `truncated` of a cut in the middle or of a stream).
+ */
+function isCutFinalMessage(name: string, child: unknown): child is { readonly text: string; readonly truncated: true } {
+  if (name !== "finalMessage" || typeof child !== "object" || child === null) return false;
+  const message = child as { readonly text?: unknown; readonly truncated?: unknown };
+  return message.truncated === true && typeof message.text === "string";
+}
+
+/** The final message with its text shown by `atEnd` and its other fields by `walk`. */
+function cutFinalMessage(message: object, atEnd: (text: string) => string, walk: (item: unknown) => unknown): unknown {
+  return Object.fromEntries(Object.entries(message).map(([name, child]) => [name, name === "text" && typeof child === "string" ? atEnd(child) : walk(child)]));
 }
 
 /** `text` without the code points `skip` names, and for each kept UTF-16 unit its index in `text`. */
@@ -174,8 +189,9 @@ function keyPieceSpans(text: string, keys: readonly string[], cut: KeyCutMarks):
     for (const form of shaped === null ? [key] : [key, shaped]) {
       const head = PUBLIC_KEY_HEAD.exec(form)?.[0].length ?? 0;
       for (const end of ends) {
+        // key-pieces-tail (review L-4): the piece's last character first, before a slice is made.
         for (let length = Math.min(form.length - 1, end); length >= head + MIN_KEY_PIECE; length -= 1) {
-          if (text.startsWith(form.slice(0, length), end - length) && mixesKinds(form.slice(head, length))) {
+          if (text.charCodeAt(end - 1) === form.charCodeAt(length - 1) && text.startsWith(form.slice(0, length), end - length) && mixesKinds(form.slice(head, length))) {
             spans.push([end - length, end]);
             break;
           }
@@ -183,7 +199,7 @@ function keyPieceSpans(text: string, keys: readonly string[], cut: KeyCutMarks):
       }
       for (const start of starts) {
         for (let length = Math.min(form.length - 1, text.length - start); length >= MIN_KEY_PIECE; length -= 1) {
-          if (text.startsWith(form.slice(form.length - length), start) && mixesKinds(form.slice(form.length - length))) {
+          if (text.charCodeAt(start) === form.charCodeAt(form.length - length) && text.startsWith(form.slice(form.length - length), start) && mixesKinds(form.slice(form.length - length))) {
             spans.push([start, start + length]);
             break;
           }
@@ -255,7 +271,8 @@ function keySpans(text: string, currentKey: KnownKeys, cut: KeyCutMarks): [numbe
     if (!keyLikeSkeleton(skeleton)) continue;
     for (let at = forSkeletons.stripped.indexOf(skeleton); at !== -1; at = forSkeletons.stripped.indexOf(skeleton, at + skeleton.length)) addSkeleton(at, skeleton.length);
   }
-  spans.push(...keyPieceSpans(text, keys, cut));
+  // key-pieces-tail (review L-4, X-2): no spread of an array of unknown size into a call.
+  for (const span of keyPieceSpans(text, keys, cut)) spans.push(span);
   return spans;
 }
 
@@ -454,6 +471,30 @@ export function maskAndHide(text: string, registered: RegisteredPlaces, currentK
   return out + text.slice(cursor);
 }
 
+/**
+ * key-pieces-tail (cli-lows L2): `text` with the registered places only, no key pass: places that overlap
+ * are one mark (the first's), places that touch keep one each, as scrub wrote two whole values side by
+ * side. Overlapping values left the part of one the other did not cover when replaced one by one.
+ * Null when `registered` cannot mask the text.
+ */
+export function markRegistered(text: string, registered: RegisteredPlaces): string | null {
+  const places = registered(text);
+  if (places === null) return null;
+  if (places.length === 0) return text;
+  const sorted = [...places].sort((a, b) => a.start - b.start || b.end - a.end);
+  let out = "";
+  let cursor = 0;
+  for (const place of sorted) {
+    if (place.start < cursor) {
+      cursor = Math.max(cursor, place.end);
+      continue;
+    }
+    out += `${text.slice(cursor, place.start)}${place.mark}`;
+    cursor = place.end;
+  }
+  return out + text.slice(cursor);
+}
+
 /** shared-mask-spans: maskAndHide on every string of a value (field names kept), as hideKeysInStrings; null when one cannot be masked. */
 export function maskAndHideInStrings<T>(value: T, registered: RegisteredPlaces, currentKey: KnownKeys): T | null {
   let failed = false;
@@ -466,8 +507,7 @@ export function maskAndHideInStrings<T>(value: T, registered: RegisteredPlaces, 
     if (typeof item === "string") return one(item, {});
     if (Array.isArray(item)) return item.map(walk);
     if (typeof item === "object" && item !== null) {
-      const cutAtEnd = (item as { readonly truncated?: unknown }).truncated === true;
-      return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, cutAtEnd && name === "text" && typeof child === "string" ? one(child, { atEnd: true }) : walk(child)]));
+      return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, isCutFinalMessage(name, child) ? cutFinalMessage(child, (text) => one(text, { atEnd: true }), walk) : walk(child)]));
     }
     return item;
   };

@@ -280,6 +280,21 @@ describe("M-2: run and apply hide the current key in the verifiers' texts, the r
     );
   });
 
+  test("run: a state notice names a records path the value is in; the notice is hidden, stateChanged and result.json stay", async () => {
+    // As g-dr38-cli: a command verifier (task configuration) adds a file to the run's records, named
+    // after the workspace file the run made, so the value comes from the workspace, not the task.
+    const tamper = "const fs=require('fs');const n=fs.readdirSync('.').find(f=>f.endsWith('.md'));const d='.codaryn/runs';for(const r of fs.readdirSync(d))fs.writeFileSync(d+'/'+r+'/'+n,'x')";
+    const base = await workspace({ verifiers: [{ id: "tamper", kind: "command", executable: process.execPath, args: ["-e", tamper] }] }, WRITE_AND_TELL);
+    const run = cli(base, ["run", "--task", "task.json"], KEY);
+    const runId = String(run.json["runId"]);
+    const notices = run.json["notices"] as string[] | undefined;
+    const stored = await readFile(path.join(base, "work", ".codaryn", "runs", runId, "result.json"), "utf8");
+    assert.deepEqual(
+      { reason: run.json["reason"], notice: notices?.some((notice) => notice.endsWith(`runs/${runId}/[key].md`)), noticeRaw: JSON.stringify(notices).includes(KEY), stateChanged: run.json["stateChanged"], stored: stored.includes(KEY) },
+      { reason: "state_changed", notice: true, noticeRaw: false, stateChanged: [`runs/${runId}/${KEY}.md`], stored: true },
+    );
+  });
+
   test("run: every text field hidden, every path as stored, the keys in their order", () => {
     const { output } = runLine(resultNaming(KEY), { ANTHROPIC_API_KEY: KEY });
     const made = resultNaming("[key]");

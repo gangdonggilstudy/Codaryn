@@ -31,6 +31,7 @@ import type {
   HumanOutput,
   MessageCatalog,
   RunSummaryContext,
+  VerifierResult,
 } from "../contracts/index.js";
 import { knownKeyValues } from "../app/input/settings.js";
 import { cleanText, hideKeys } from "../app/input/text-safety.js";
@@ -155,6 +156,22 @@ async function runParsed(io: CliEnvironment, args: RunArgs, notes: RunNotes): Pr
   const ready = await prepareTask(io, args, notes);
   if (!("prepared" in ready)) return ready;
   return runPrepared(io, args, notes, ready.prepared);
+}
+
+/**
+ * R-103 M-2 (PM, current-key-text): a JSON line's verifier results with the key values set now
+ * (`keys`) hidden in their texts, as report and the human lines hide them: the evidence, what was
+ * checked and the limits. The id, kind and outcome, and the keys' order, stay. `run` and `apply` use it.
+ * A field that is not there (a stand-in's partial result) stays out, so such a line is as before.
+ */
+export function hideKeysInVerifiers(verifiers: readonly VerifierResult[], keys: readonly string[]): VerifierResult[] {
+  const hide = (text: MaskedText): MaskedText => hideKeys(text, keys) as MaskedText;
+  return verifiers.map((verifier) => ({
+    ...verifier,
+    ...(typeof verifier.evidence === "string" ? { evidence: hide(verifier.evidence) } : {}),
+    ...(Array.isArray(verifier.checked) ? { checked: verifier.checked.map((item) => hide(item)) } : {}),
+    ...(Array.isArray(verifier.limits) ? { limits: verifier.limits.map((item) => hide(item)) } : {}),
+  }));
 }
 
 /**
@@ -290,14 +307,22 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
       // As before, when a line after the engine could not be drawn (the life has released the lock).
       return error("internal_error", "the run stopped because of an internal error");
     }
-    // R-103 M-1 (PM, current-key-gaps, current-key-paths): the JSON line's text fields (the agent's
-    // last message, the plan's summary) with the key values set now hidden, as report shows them; the
-    // paths stay as they are (R-49, DR-48) and the stored result.json is not changed.
+    // R-103 M-1, M-2 (PM, current-key-gaps, current-key-paths, current-key-text): the JSON line's text
+    // fields (the verifiers' texts, the notices, the agent's last message, the plan's summary, the
+    // review checklist) with the key values set now hidden, as report shows them; the paths (changes,
+    // protectedChanged, stateChanged) stay as they are (R-49, DR-48) and the stored result.json is not
+    // changed. Each field keeps its place, so a line without such a value is the result byte for byte;
+    // a field a stand-in engine leaves out stays out.
     const keys = knownKeyValues(io.env);
     const output: EngineResult = {
       ...result,
+      ...(Array.isArray(result.verifiers) ? { verifiers: hideKeysInVerifiers(result.verifiers, keys) } : {}),
+      ...(Array.isArray(result.notices) ? { notices: result.notices.map((notice) => hideKeys(notice, keys) as MaskedText) } : {}),
       ...(result.finalMessage === undefined ? {} : { finalMessage: { ...result.finalMessage, text: hideKeys(result.finalMessage.text, keys) as MaskedText } }),
       ...(result.planSummary === undefined ? {} : { planSummary: hideKeys(result.planSummary, keys) as MaskedText }),
+      ...(result.review === undefined || !Array.isArray(result.review.checklist)
+        ? {}
+        : { review: { ...result.review, checklist: result.review.checklist.map((item) => hideKeys(item, keys) as MaskedText) } }),
     };
     return { output, exitCode: result.exitCode };
   };

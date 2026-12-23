@@ -137,6 +137,8 @@ test("U-189: a folder swapped after the open: the second walk sees it (or the pl
   armed = true;
   const read = await workspace.readText(resolved);
   if (swapError !== null) throw swapError;
+  // The hook disarms itself when it runs: still armed, the read never opened the file and nothing was tried.
+  assert.equal(armed, false, "the swap hook ran");
   if (swapped) assert.deepEqual(read, { ok: false, code: "io_error" });
   else assert.ok(read.ok && read.snapshot.text === "inside\n", "no swap: the checked file, as it is");
 });

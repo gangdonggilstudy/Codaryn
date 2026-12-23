@@ -40,7 +40,7 @@ import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
 import { parseArgs } from "./args.js";
 import type { Assemble } from "../app/assembly.js";
-import { PROGRESS_PREFIX, englishProgressLines, maskedStrings, writeProgressLines } from "./progress.js";
+import { PROGRESS_PREFIX, englishProgressLines, maskedStrings, onDrawnPart, writeProgressLines } from "./progress.js";
 import { journalWithEvents } from "../app/events.js";
 import { MODEL_NOT_FOUND_HINT, defaultConfigNotice, runLife } from "../app/run-life.js";
 import type { ApprovedRunPlan, RunLifeEnd, RunLifeEnvironment } from "../app/run-life.js";
@@ -245,7 +245,8 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
     // shape hidden first cannot leave a piece of one (write hides them again on the whole line).
     const lineKeys = knownKeyValues(io.env);
     const draw = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
-    const render = (event: JournalEvent) => draw(hideKeysInStrings(event, lineKeys));
+    // human-lines-fix (review L-5): on the part of the record a line can be drawn from (onDrawnPart).
+    const render = (event: JournalEvent) => draw(onDrawnPart(event, (part) => hideKeysInStrings(part, lineKeys)) ?? event);
     let announced = defaultDisplay === null;
     const drawing: RunObserver =
       write === undefined

@@ -206,10 +206,33 @@ export function drawnPart(event: JournalEvent): JournalEvent {
   }
 }
 
+/**
+ * human-lines-fix (review L-5): `change` (the gate, the key hiding) on the drawn part of `event` only,
+ * and the fields drawnPart left out put back as they were, so a renderer still gets the record whole
+ * (as stored when nothing changed). Those fields are never drawn. Null when `change` gives null.
+ */
+export function onDrawnPart(event: JournalEvent, change: (part: JournalEvent) => JournalEvent | null): JournalEvent | null {
+  const part = change(drawnPart(event));
+  if (part === null) return null;
+  switch (event.type) {
+    case "model_request":
+      return { ...part, system: event.system, newMessages: event.newMessages } as JournalEvent;
+    case "model_response":
+      return { ...part, text: event.text, toolCalls: event.toolCalls } as JournalEvent;
+    case "tool_result": {
+      const original = event.result as { readonly content?: unknown };
+      const changed = part as { readonly result: object };
+      return drawnPart(event) === event ? part : ({ ...part, result: { ...changed.result, content: original.content } } as JournalEvent);
+    }
+    default:
+      return part;
+  }
+}
+
 export function writeProgressLines(event: JournalEvent, mask: (text: string) => MaskedText | null, write: (line: string) => void, render: ProgressRender): void {
-  // The drawn part of the record (drawnPart), its strings through the gate first (maskedStrings); the
-  // line is masked again below.
-  const shown = maskedStrings(drawnPart(event), mask);
+  // The drawn part of the record (onDrawnPart) through the gate first (maskedStrings); the line is
+  // masked again below.
+  const shown = onDrawnPart(event, (part) => maskedStrings(part, mask));
   if (shown === null) return;
   let lines: readonly string[];
   try {

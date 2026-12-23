@@ -124,9 +124,9 @@ describe("report-runs-fix: a token holding a current key, a key's public head, a
     const forged = `[[CODARYN_SECRET:${HEXKEY}]]`;
     assert.equal(shownRecordText(`out ${forged} end`, [HEXKEY]), "out [key] end");
     assert.equal(shownRecordText(`out ${forged}`, [HEXKEY], { atEnd: true }), "out [key]");
-    // A key that is the same 16 hex once its letters and digits alone are kept.
-    const spaced = [HEXKEY.slice(0, 8), HEXKEY.slice(8)].join("-");
-    assert.equal(shownRecordText(`out ${forged} end`, [spaced]).includes(HEXKEY), false);
+    // A key that is the same 16 hex without its separator (hideKeys finds a key across white space).
+    const spaced = [HEXKEY.slice(0, 8), HEXKEY.slice(8)].join(" ");
+    assert.equal(shownRecordText(`out ${forged} end`, [spaced]), "out [key] end");
     // Another token, and the same token without that key, keep their marks.
     assert.equal(shownRecordText(`out ${forged} and ${token} end`, [HEXKEY]), `out [key] and ${token} end`);
     assert.equal(shownRecordText(`out ${forged} end`, [SKKEY]), `out ${forged} end`);
@@ -151,9 +151,10 @@ describe("report-runs-fix: a token holding a current key, a key's public head, a
     for (const word of ["task-", "risk-", "disk-", KEY_HEAD, "sk-"]) {
       assert.equal(shownRecordText(`a ${word}${token} b`, [SKKEY]), `a ${word}${token} b`, word);
     }
-    // Past the head, the measures of before: three characters of two kinds.
+    // Past the head, the measures of before: one character is too few, three of two kinds are the key's.
+    // (`…api03-Ab` is a key shape of its own, hidden by hideKeys with no current key; not this rule.)
+    assert.equal(shownRecordText(`a ${KEY_HEAD}A${token} b`, [SKKEY]), `a ${KEY_HEAD}A${token} b`);
     assert.equal(shownRecordText(`a ${KEY_HEAD}Ab1${token} b`, [SKKEY]), "a [key] b");
-    assert.equal(shownRecordText(`a ${KEY_HEAD}Ab${token} b`, [SKKEY]), `a ${KEY_HEAD}Ab${token} b`);
     // The head before the token and three of the key's last characters after it: those after count.
     assert.equal(shownRecordText(`a ${KEY_HEAD}${token}0Kl b`, [SKKEY]).includes("0Kl"), false);
   });

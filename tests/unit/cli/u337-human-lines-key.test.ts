@@ -315,3 +315,78 @@ describe("U-337 fix L-5: the gate does not walk text no progress line draws", ()
     });
   }
 });
+
+// human-lines-judged (review of human-lines-fix: M1, L1, L2).
+function drawRun(secrets: readonly string[], env: Record<string, string> = {}): string {
+  const { lines, shown } = display(env, secrets, true);
+  const envelope = { runId: "20261224T120000Z-0a1b2c3d", at: "2026-12-24T12:00:00.000Z" };
+  const verifier = { id: "v1", kind: "command", outcome: "pass", evidence: "all good" as MaskedText, checked: ["the build" as MaskedText], limits: [] };
+  (shown.observer.onStoredRecord as (record: unknown) => void)({ ...envelope, seq: 5, type: "verifier_result", result: verifier });
+  (shown.observer.onStoredRecord as (record: unknown) => void)({ ...envelope, seq: 6, type: "run_finished", status: "done", reason: "verified" });
+  const usage = { modelTurns: 1, toolCalls: 1, inputTokens: null, outputTokens: null, durationMs: 1 };
+  const result = {
+    schemaVersion: 1, kind: "run", runId: envelope.runId, taskId: "t", status: "done", reason: "verified", exitCode: 0, provider: "scripted",
+    verifiers: [verifier], changes: [], usage, journalPath: "journal.jsonl", notices: [],
+  } as unknown as EngineResult;
+  shown.finish({ kind: "ended", result, modelNotFound: false } as unknown as Parameters<typeof shown.finish>[0]);
+  return lines.join("");
+}
+
+describe("U-337 judged fields (review M1): a registered value that is a word the renderer judges changes no line", () => {
+  const plain = drawRun([]);
+  for (const word of ["pass", "verified", "done"]) {
+    test(`registered value "${word}": the same lines, the checks counted, a heading`, () => {
+      const text = drawRun([word]);
+      assert.equal(text.split("\n").length, plain.split("\n").length, `${text}\n---\n${plain}`);
+      assert.ok(text.includes("1 of 1"), text);
+      assert.equal(text.includes("── ? ("), false, text);
+    });
+  }
+});
+
+describe("U-337 judged (review L1): run's summary counts changed files by their paths before keys are hidden", () => {
+  test("two files named after two current keys and one more: Files changed: 3", () => {
+    const keyA = ["Kp4vXr", "9tLm2Q", "wZ7nAa"].join("");
+    const keyB = ["Hb3cYt", "8sKm1P", "vX6mBb"].join("");
+    const { lines, shown } = display({ ANTHROPIC_API_KEY: keyA, OPENAI_API_KEY: keyB }, [], true);
+    const usage = { modelTurns: 1, toolCalls: 3, inputTokens: null, outputTokens: null, durationMs: 1 };
+    const result = {
+      schemaVersion: 1, kind: "run", runId: "20261224T120000Z-0a1b2c3d", taskId: "t", status: "done", reason: "verified", exitCode: 0, provider: "scripted", verifiers: [],
+      changes: [{ path: `out/${keyA}.md`, created: true }, { path: `out/${keyB}.md`, created: true }, { path: "out/plain.md", created: true }], usage, journalPath: "journal.jsonl", notices: [],
+    } as unknown as EngineResult;
+    shown.finish({ kind: "ended", result, modelNotFound: false } as unknown as Parameters<typeof shown.finish>[0]);
+    const text = lines.join("");
+    assert.ok(text.includes("Files changed: 3"), text);
+    assert.equal(rawPiece(text, keyA) + rawPiece(text, keyB), "", text);
+  });
+});
+
+describe("U-337 judged (review L2): the terminal's permission question hides the current key before it is cleaned", () => {
+  for (const [name, char] of [["BEL", "\u0007"], ["ESC", "\u001b"], ["CR", "\r"]] as const) {
+    test(`an executable name with an 18-character key split by ${name}`, async () => {
+      const asked: string[] = [];
+      const catalog = createMessageCatalog("en");
+      const io = {
+        env: { OPENAI_API_KEY: K18 },
+        writeProgress: () => {},
+        ask: async (question: string) => {
+          asked.push(question);
+          return null;
+        },
+        human: () => ({ output: createHumanOutput(catalog), messages: catalog }),
+      };
+      const notes = { configLanguage: null, configDefault: null, deniedToolCalls: 0, deniedCommandCalls: 0 };
+      const shown = createRunDisplay(
+        io as unknown as Parameters<typeof createRunDisplay>[0],
+        { quiet: false, input: { kind: "task" }, profile: null } as unknown as Parameters<typeof createRunDisplay>[1],
+        notes as unknown as Parameters<typeof createRunDisplay>[2],
+        null,
+      );
+      shown.ready(createPrivacyGateway({ secrets: [] }));
+      const request = { kind: "permission", id: "q1", callId: "c1", tool: "run_command", permission: "command", subject: `${K18.slice(0, 9)}${char}${K18.slice(9)}`, argumentCount: 1 };
+      await (shown.observer.confirm as (request: unknown, signal: AbortSignal) => Promise<unknown>)(request, new AbortController().signal);
+      assert.equal(asked.length, 1);
+      assert.equal(rawPiece(asked[0] ?? "", K18), "", asked[0] ?? "no question");
+    });
+  }
+});

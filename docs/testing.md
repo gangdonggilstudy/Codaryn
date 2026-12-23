@@ -31,7 +31,7 @@
 | 유닛 | 대상 함수와 메모리 자료, 필요하면 임시 폴더의 실제 파일 | 시계, 난수, 전송(`fetch`), 실행기, 파일 계층 일부, 프로세스 생존 판정 | `tests/unit/<모듈>/` | 구현 |
 | 엔진 대역 | 엔진과 계약 | 모델, 가림 게이트, 정책, 도구, 검증기, journal, 시계 대역(`tests/unit/engine/fakes.ts`) | `tests/unit/engine/` | 구현 |
 | 프로세스 통합 | 빌드한 CLI(`dist/src/cli/main.js`) 실제 프로세스, 실제 파일 시스템, 실제 자식 프로세스 | 모델은 대본 제공자 | `tests/integration/` | 구현 |
-| 모의 API | 위와 같음 + 127.0.0.1의 가짜 Messages API 서버와 가짜 OpenAI Responses API 서버(`tests/support/fake-openai.ts`) | 실제 API | `tests/integration/m01`~`m03`, `o00`~`o06`, `p05`, `s01` 등 | 구현. 시험 이름에 `[모의 API·실제 API 아님]` |
+| 모의 API | 위와 같음 + 127.0.0.1의 가짜 Messages API 서버와 가짜 OpenAI Responses API 서버(`tests/support/fake-openai.ts`) | 실제 API | `tests/integration/m01`~`m03`, `o00`~`o06`(`o00`은 가짜 서버 자체, `o05`는 어댑터 직접 연결로 CLI를 돌리지 않는다), `p05`, `s01` 등 | 구현. 시험 이름에 `[모의 API·실제 API 아님]` |
 | 실제 API | Anthropic API, OpenAI API | 없음 | `tests/live/anthropic-live.ts`(작업 둘), `tests/live/openai-live.ts`(점검 셋) | 작성됨, **미실행** |
 | 자기 개발 예행 | 저장소 일부를 복사한 후보 작업 공간(`tests/fixtures/self-dev.ts`), 보호 경로, 무결성 확인, 대본 모델 | 실제 모델 | `tests/integration/k03` | 구현. 실제 자기 개발의 증거가 아니다. 후보 준비 스크립트는 유닛 `tests/unit/scripts/new-candidate.test.ts`가 본다 |
 | GUI 유닛 | GUI의 main·엔진 호스트·화면 모듈(Node에서 실행) | 앱 계층(`fake-app.ts`), 페이지 DOM(`fake-dom.ts`), `electron` 모듈(`gsec-electron.ts`) 등 | `gui/tests/unit/` | 구현 |
@@ -53,17 +53,17 @@
 | `npm run test:unit` | 빌드(`dist/`) 뒤 `node --test "dist/tests/unit/**/*.test.js"` |
 | `npm run test:integration` | 빌드 뒤 `node --test "dist/tests/integration/**/*.test.js"` |
 | `npm test` | 빌드 뒤 둘 다 |
-| `npm test`(`gui/`에서) | GUI 빌드(`scripts/build/build.mjs`)와 lock 확인(`scripts/build/check-lock.mjs`) 뒤 `node --test "build/tests/unit/**/*.test.js"` |
+| `npm test`(`gui/`에서) | GUI 빌드(`scripts/build/build.mjs`)와 lock 확인(`scripts/build/check-lock.mjs`) 뒤 `node --test "build/tests/unit/**/*.test.js"`. 일부 시험이 루트 `dist/`를 읽으므로 루트 `npm run build`가 먼저다 |
 | `npm run test:smoke`(`gui/`에서) | `node scripts/build/smoke.mjs`: 실제 Electron 연기 시험. 루트와 `gui/`의 `npm run build`가 먼저다 |
 
 - 러너는 Node 기본 `node:test`와 `node:assert`다(P-1). 다른 시험 도구는 없다.
-- `scripts/` 아래 시험 넷(`review-branch.test.mjs`, `check-licenses.test.mjs`, `pm-session-comms.test.mjs`, `compare-cli/compare-cli-boards.test.mjs`)은 npm 스크립트의 glob 밖이다. 미리 빌드하지 않고 `node --test <파일>`로 따로 돌린다(`compare-cli-boards.test.mjs`는 HEAD를 임시 폴더에 두 번 빌드한다).
-- 구성(349726a 당시 기록. `tests/support/` 수만 지금 값이다. 2026-12-23 main `fd7415fc`의 셈은 유닛 `.test.ts` 580개, 통합 57개, `tests/support/` 21개, `tests/fixtures/` 10개, GUI 유닛 117개)
+- `scripts/` 아래 시험 넷(`review-branch.test.mjs`, `check-licenses.test.mjs`, `pm-session-comms.test.mjs`, `compare-cli/compare-cli-boards.test.mjs`)은 npm 스크립트의 glob 밖이다. 미리 빌드하지 않고 `node --test <파일>`로 따로 돌린다(`compare-cli-boards.test.mjs`는 임시 폴더에 다섯 번(문구를 바꾼 판 둘 포함) 빌드한다).
+- 구성(349726a 당시 기록. `tests/support/` 수만 지금 값이다. 2026-12-23 main `fd7415fc`의 셈은 유닛 `.test.ts` 580개, 통합 57개, `tests/support/` 21개, `tests/fixtures/` 10개, GUI 유닛 `.test.ts` 117개)
   - 유닛 51개 파일. 모듈별: cli 17(security 5 포함), contracts 4, engine 8, model 2, policy 2, privacy 1, scripts 1, store 4, tools 8, verify 3, workspace 1.
   - 통합 26개 파일.
   - 도움 파일: `tests/support/` 21개(CLI 구동, 가짜 서버, 누출 검사, 네트워크 가드, 재수정 대본 등), `tests/fixtures/` 6개(실행 시점에 만드는 TypeScript 빌더).
 - 알려진 건너뜀
-  - 마지막 PM 보드([PM 상태](pm-status.md) CP-113, 판 `3671bc02`)는 유닛 14건, 통합 1건을 건너뛰었다. `tests/unit/policy/protected-paths.test.ts`의 대소문자 구분 파일 시스템 전용 사례는 Windows에서 건너뛴다.
+  - 마지막 PM 보드([PM 상태](pm-status.md) CP-114, 판 `fd7415fc`)는 유닛 14건, 통합 1건을 건너뛰었다. `tests/unit/policy/protected-paths.test.ts`의 대소문자 구분 파일 시스템 전용 사례는 Windows에서 건너뛴다.
   - 조건부 건너뜀
     - Windows 전용 사례(POSIX에서 건너뜀)
     - 링크·정션이나 8.3 이름을 만들 수 없는 환경
@@ -189,7 +189,7 @@
   - main과 합친 트리에서 typecheck, 유닛, 통합을 모두 실행한다.
   - 시험은 review-branch가 돌리지 않으므로 따로 실행한다.
 - **비밀 검사 훅**
-  - 공용 `.git/hooks/pre-commit`을 설치하면 `scripts/check-secrets.mjs --staged`와 같은 사본을 실행하고 모든 worktree에 적용된다. [PM 상태](pm-status.md) CP-60의 2026-11-23 PM 확인 당시에는 공용 hooks 폴더에 샘플만 있어 미설치로 기록했다. 훅이 없는 환경에서는 커밋하는 PM이 [개발 절차 7절](development-workflow.md#7-커밋)의 별도 staging 검사를 수행한다.
+  - 공용 `.git/hooks/pre-commit` 훅은 Q-1로 설치하지 않는다([PM 상태](pm-status.md) CP-60의 2026-11-23 PM 확인 때도 공용 hooks 폴더에는 샘플만 있었다). 커밋하는 PM이 [개발 절차 7절](development-workflow.md#7-커밋)의 staging 검사를 수행한다.
   - 잡는 것: 키 형식, 개인 키 블록, 토큰, 키 대입 형태, 금지 파일(`.env` 등), 현재 키 값.
   - 출력은 파일·줄·규칙 이름뿐이다.
   - Q-1(사용자 결정, [결정 등록부](decision-register.md#t13))로 훅은 설치하지 않는다. 커밋하는 PM이 커밋마다 수동 검사(`node scripts/check-secrets.mjs --staged`)를 한다. `--no-verify`는 금지다.
@@ -215,4 +215,4 @@
 | --- | --- | --- |
 | TS-D1 | T7(쓰기 도중 강제 종료)을 시험할지 | 통합에 "쓰기 중 프로세스 종료" 사례를 넣는다. 자식 프로세스에서 큰 파일 쓰기 중 종료하고 전후 바이트 중 하나인지 본다 |
 | TS-D2 | 병합 트리 전체 실행 수치를 어디에 남길지 | 병합마다 pm-status.md에 유닛·통합 수치를 적는다. 지금은 4074d5c 수치에 멈춰 있다 |
-| TS-D3 | 비밀 검사 훅의 설치 절차 | 훅 원본이 이미 `scripts/`에 있으므로, 설치 명령을 개발 절차 문서에 적는다. Q-1(훅 설치 안 함)로 닫음: 커밋마다 수동 검사(`node scripts/check-secrets.mjs --staged`) |
+| TS-D3 | 비밀 검사 훅의 설치 절차 | (당시 권고) 훅 원본이 이미 `scripts/`에 있으므로, 설치 명령을 개발 절차 문서에 적는다. Q-1(훅 설치 안 함)로 닫음: 커밋마다 수동 검사(`node scripts/check-secrets.mjs --staged`) |

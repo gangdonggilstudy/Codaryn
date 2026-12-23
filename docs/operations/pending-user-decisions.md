@@ -33,7 +33,7 @@
 | 19 | 작업 종류 오류의 고치는 법 | 작업 종류·읽기 제외 경로가 원인이어도 "task 파일이 있는지 확인" | 3 (유지·글·hint가 대신) | 권고 없음 | 글: 3~4파일 10~30줄. hint가 대신: 3~5파일 20~60줄 |
 | 20 | R-33 L1 | 실행이 끝난 뒤 기록을 고치면 표시가 붙지 않음(한계로 문서화됨) | 3 (유지·자손 끝냄·끝 봉인) | 검토 권고 있음(자손 끝냄, 어려우면 한계 문서화), PM 권고 없음 | 유지: 문서 5~15줄. 자손 끝냄: 200줄 이상. 끝 봉인: 150~300줄 |
 | 21 | R-12 L-1 | 계획 보기의 토큰이 익명이라 가릴 값이 둘 이상이면 어느 폴더로 가는지 구별할 수 없음 | 3 (유지·이름 표시·범례 줄) | 검토 권고 있음(이름 표시, 대안 한계 문서화), PM 권고 없음 | 유지: 기록 한 줄. 이름 표시: 8~14파일 150~400줄. 범례 줄: 4~7파일 60~150줄 |
-| 22 | DR-20·단계 5 기준 | 단계 5 완료 기준이 아직 VS Code를 포함한 "두 어댑터"임 | 2 (다시 적음·그대로 둠) | 권고 없음 | 다시 적음: 문서 2~3파일 5~15줄 |
+| 22 | DR-20·단계 5 기준 | 단계 5 완료 기준이 아직 VS Code를 포함한 "두 어댑터"임 | 2 (그대로 둠·다시 적음) | 권고 없음 | 다시 적음: 문서 2~3파일 5~15줄 |
 
 ## 1. IR21-1·IR21-2 — 입력 오류의 사람용 안내
 
@@ -502,7 +502,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 - **요약:** 상태 디렉터리의 변경 감지(DR-38)는 실행의 시작과 끝, 명령을 돌린 뒤마다 살피고 실행 끝(`run_end`)에서 멈춘다(`src/engine/run-checks.ts:164`, `src/engine/apply.ts:546`, `docs/privacy.md:239`). 허용한 명령이 남긴 분리된 자식이나 같은 사용자의 다른 프로그램이 실행 뒤에 기록을 고치면 표시가 붙지 않는다. 검토 R-33은 명령이 띄운 자식이 실행 뒤에 `shown-0.json`을 고치게 해, 실행은 `done`/`verified`로 표시 없이 끝나고 비밀을 등록하지 않은 `changes`의 JSON 출력에 비밀 원문이 나오는 것을 재현했다(`docs/reviews/2026-11-12-r33-review-record-tamper-detection.md:88–96`). 지금은 사용 안내와 민감정보 문서에 한계로 적혀 있다(`docs/usage.md:1428`, `docs/privacy.md:353`).
 - **정할 것:** 한계로 둘지, 명령이 끝날 때 그 명령의 자손을 끝낼지, 실행 끝에 봉인을 남겨 볼 때마다 대조할지.
-- **왜 사용자 결정인가:** 한계 쪽의 결정(변경 기록 바꿔 넣기 DR-37 (b), 분리된 자손 DR-11, 점검 창 DR-38)은 PM 판단이고(`docs/work-orders/phase-4-5-design.md:74, 89, 132, 134`), R-33 자체는 CP-19에서 "남은 낮음(다음 단위)"으로 넘겨졌을 뿐 동작을 고른 기록이 없다(`docs/pm-status.md:1018`). 고치는 안은 계약 문장(`docs/cli-contract.md:374`)이나 보장 문장(`docs/privacy.md:353`)과 기록 형식을 바꾸므로 1번(IR21)·15·16번 선례를 따르고, 기록 형식이 바뀌는 점은 4번과 같은 종류다. 유지(가)만이라면 PM이 정해 기록할 수 있는 종류다(R-13 L-2를 PM이 유지로 정한 `a0bf411a` 선례).
+- **왜 사용자 결정인가:** 한계 쪽의 결정(변경 기록 바꿔 넣기 DR-37 (b), 분리된 자손 DR-11, 점검 창 DR-38)은 PM 판단이고(결정 행 `docs/work-orders/phase-4-5-design.md:89, 132, 134`. PM이 정했다는 것은 그 표의 머리말 `:74`), R-33 자체는 CP-19에서 "남은 낮음(다음 단위)"으로 넘겨졌을 뿐 동작을 고른 기록이 없다(`docs/pm-status.md:1018`). 고치는 안은 계약 문장(`docs/cli-contract.md:374`)이나 보장 문장(`docs/privacy.md:353`)과 기록 형식을 바꾸므로 1번(IR21)·15·16번 선례를 따르고, 기록 형식이 바뀌는 점은 4번과 같은 종류다. 유지(가)만이라면 PM이 정해 기록할 수 있는 종류다(R-13 L-2를 PM이 유지로 정한 `a0bf411a` 선례).
 - **근거:** 실행기 주석 `src/tools/command-runner.ts:27–28`("They can outlive the run and the CLI")·`:35–39`, 상태 계약 주석 `src/contracts/state.ts:5–9`. 원 검토는 DR-38이 약속한 창은 지켜져 "결정 위반은 아니다"라고 했다(`docs/reviews/2026-11-12-r33-review-record-tamper-detection.md:100`). 같은 한계가 결정 등록부 14.1의 변경 보기 행(`docs/decision-register.md:352`)에도 있다. 분류는 Git 밖 보고 `.worktrees/codex-verify/.codaryn/session-comms/cp108-lows-sort-codex2-01/`(evidence/r33-l1.md)에 있다.
 - **이 결정에 따라 함께 바뀌는 문서 줄**(main `fd7415fc`): `docs/cli-contract.md:374`(나), `docs/usage.md:994`·`:1428–1429`, `docs/privacy.md:239`·`:353`, `docs/architecture.md:469`·`:500`, `docs/decision-register.md:85`·`:143`·`:352`·`:354`·`:369`. 가에서는 `docs/decision-register.md:369`(14.2 행을 14.1로 옮김)와 CP-19의 "남은 낮음"만.
 
@@ -530,7 +530,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - 나. 계획 보기에서만 토큰 자리를 등록 이름으로 보인다(검토의 예 `[[R12_B]]/a.jpg`). 모델과 기록의 토큰은 그대로 둔다. 비용: 이름을 등록에서 보기까지 넘기는 계약 변경(`PrivacyGatewayOptions`)이 든다. 새 표기가 토큰 정규식, DR-28 조각 비교, `changes` 경로의 기록 토큰 처리(R-12 L-3)와 섞이지 않아야 한다. GUI 계획 화면도 바뀐다 [추정]. 남는 문제: 변수 이름 자체가 정보일 수 있고, 키와 변수 파일 값에 붙일 이름을 정해야 한다.
 - 다. 경로와 JSON은 그대로 두고 사람용 글에만 "토큰 → 등록 이름" 범례 줄을 더한다. 비용: 카탈로그 새 id와 두 언어 문안이 필요하고, 문안 후보는 기록에 없다. 남는 문제는 나와 같다.
 
-**기록의 권고:** 권고 없음. 검토(`9e28e301:docs/reviews/2026-11-12-r12-review-masked-plan-chain.md:117`)는 이름 표시를 먼저 권하고 "사용 안내에 이 한계를 적는다"를 대안으로 두었다. 대안은 이미 했다(`docs/usage.md:1356`, `106f7f0b`).
+**기록의 권고:** 검토 R-12는 나(이름 표시)를 먼저 권하고 "사용 안내에 이 한계를 적는다"를 대안으로 두었다(`9e28e301:docs/reviews/2026-11-12-r12-review-masked-plan-chain.md:117`). 대안은 이미 했다(`docs/usage.md:1356`, `106f7f0b`). PM 권고는 없다.
 
 **결정 뒤 크기와 검증:** 가는 기록 한 줄이다. 나는 8~14파일 150~400줄, 다는 4~7파일 60~150줄 [추정]이다. 검증은 타입 검사, 관련 unit, integration(계획 보기), GUI가 바뀌면 GUI test와 smoke, 작성자가 아닌 세션의 가림 보안 검토, 사람이 두 언어 문장을 보는 것이다. 실제 API는 필요 없다.
 
@@ -538,7 +538,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 - **요약:** 사용자 확정 DR-20은 "VS Code 확장은 만들지 않는다. 독립 GUI 하나만 만들고 플러그인과 같은 편의성을 그 GUI가 갖는다"이다(`docs/decision-register.md:71`). 연결되지 않은 VS Code 확장용 코드와 줄 프로토콜 코드도 지웠다(DR-66, `docs/decision-register.md:600`). 그런데 단계 5의 산출물은 지금도 "GUI 어댑터, VS Code 연동 어댑터"이고 완료 기준은 "두 어댑터가 CLI와 같은 엔진·정책·기록을 쓴다"이다(`docs/roadmap.md:142–143`). 어댑터 계약은 이 기준을 [확정]으로 옮겨 적었고(`docs/design/adapter-contract.md:31–32`), 관리자 설계 M-2는 "엔진은 하나, CLI·GUI·IDE는 어댑터"다(`docs/decisions.md:54`, 상태 칸에 "VS Code 확장(VX-D1)은 DR-20으로 중단"). 로드맵의 완료 기준 대조는 "산출물 VS Code 어댑터: 만들지 않는다(DR-20). 이 기준은 낡았다"고 적었지만(`docs/roadmap.md:147`) 기준 문장 자체는 그대로다.
 - **정할 것:** 단계 5의 산출물과 완료 기준을 DR-20에 맞춰 "CLI와 GUI"로 다시 적을지, 그대로 둘지.
-- **왜 사용자 결정인가:** 단계의 완료 기준은 기준 문서인 단계별 계획(`docs/README.md:30`, "단계별 범위와 완료 기준")이 정한 범위다. 그 뿌리인 사용자 확정 U-2는 "CLI를 먼저 개발한다. GUI와 VS Code 개발 기능 연동은 후속이다"이다(`docs/decisions.md:19`). 기준을 다시 적으면 단계 5가 무엇으로 끝나는지와 IDE 연동을 후속 목표로 남길지가 함께 정해진다. 어댑터 계약만 고치면 로드맵·M-2의 인용과 달라진다.
+- **왜 사용자 결정인가:** 단계의 완료 기준은 기준 문서인 단계별 계획(`docs/README.md:30`, "단계별 범위와 완료 기준")이 정한 범위다. 그 뿌리인 사용자 확정 U-2는 "CLI를 먼저 개발한다. GUI와 VS Code 개발 기능 연동은 후속이다"이다(`docs/decisions.md:19`). 기준을 다시 적으면 단계 5가 무엇으로 끝나는지와 IDE 연동을 후속 목표로 남길지가 함께 정해진다. 어댑터 계약만 고치면 로드맵·M-2의 인용과 달라진다. 문서를 정한 결정에 맞추는 정리(N1)로 PM이 고치지 않는 까닭은, DR-20이 VS Code 확장을 만들지 않는다는 것만 정했고 단계 5의 완료 기준과 U-2의 "VS Code 개발 기능 연동은 후속"을 어떻게 둘지는 정하지 않았기 때문이다.
 - **근거:** 설계 문서 점검(Git 밖 `.worktrees/claude-general/.codaryn/session-comms/docs-audit2-codex1-01/evidence/adapter-contract.md`의 "결정 필요")이 찾았다. 코드에는 VS Code 확장(`vscode/`)과 줄 프로토콜(`src/cli/protocol`)이 없고, 어댑터 계약이 적은 프로세스 밖 어댑터의 오류 코드(`adapter_spawn_failed`, `adapter_protocol_error`)도 `src`·`gui/src`에 없다(main `fd7415fc`의 `git grep`).
 - **이 결정에 따라 함께 바뀌는 문서 줄**(main `fd7415fc`): `docs/roadmap.md:142–143`(산출물·완료 기준)·`:147`(대조의 VS Code 줄), `docs/design/adapter-contract.md:31–32`. M-2의 "CLI·GUI·IDE" 문구(`docs/decisions.md:54`)와 U-2(`:19`)는 나를 고를 때 함께 둘지 정한다.
 
@@ -553,7 +553,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 ## 이 문서에 없는 것
 
-- 기준 뒤 main `56f0fdf3`의 CP-108 낮음 항목 점검이 "결정 필요로 넘길 것"으로 적은 R-33 L1, R-36 L-2, R-12 L-1, 14.1절 10행, R-13 L-2 동작안과 T-3 계약 문장(`docs/cli-contract.md:1344`)은 분류함(20·21번, R-36 L-2는 PM 단위, 나머지 할 것 없음; CP-113, `docs/pm-status.md:49`).
+- 기준 뒤 main `56f0fdf3`의 CP-108 낮음 항목 점검이 "결정 필요로 넘길 것"으로 적은 R-33 L1, R-36 L-2, R-12 L-1, 14.1절 10행, R-13 L-2 동작안과 T-3 계약 문장(`docs/cli-contract.md:1344`)은 분류함(20·21번, R-36 L-2는 PM 단위로 닫힘(merge `f2e6d677`), 나머지 할 것 없음; CP-113, `docs/pm-status.md:49`).
 - 문서 정확성 점검의 N1·N2는 사용자 결정 기록과 어긋나지 않는 정리로 풀려 넣지 않았다(main `98ec25a9`에서 다시 확인).
   - N1: 설정 `language`는 `run`(과 그 오류 설명, 계획을 수행하는 실행)의 글에만 쓰이고, 다른 명령의 글은 `CODARYN_LANG` → OS 로캘 → en이다(`src/cli/main.ts:192, 207, 243, 398, 435`). 다만 `doctor`의 언어 점검은 설정 `language`를 읽어(`src/app/doctor.ts:553`) `run`이 쓸 언어와 그 출처를 알리고, `doctor` 자신의 글은 language(null)이다(`src/cli/main.ts:207`). 그래서 설정 `language`가 ko이고 OS가 영어이면 doctor는 영어로 쓰면서 "message language ko (from the config file's language)"(`src/i18n/en.ts:540`)를 낸다[코드로 판단, 실행하지 않음]. 사용 안내 `docs/usage.md:767, 1443`은 모든 사람용 글이라 적고, `:1498`(문제 해결 표의 언어 행)은 설정 파일의 `language`로 사람용 글의 언어를 바꾸라고 적는다. 사용자 결정 DR-77은 이미 "다른 CLI 출력의 language(null)"라 적고(`docs/decision-register.md:621`), 모든 사람용 글을 적은 N-4는 PM 결정이다(`docs/work-orders/phase-4-usability.md:7, 14`). PM 판단(CP-112): 문서를 `run`의 언어로 좁히고 N-4 행(`docs/decision-register.md:254`, `docs/work-orders/phase-4-usability.md:14`)에 PM 주석을 다는 것과, doctor 언어 점검이 "run이 쓸 언어를 알린다"(`src/app/doctor.ts:553`)고 문서에 설명하는 것은 PM 범위다. doctor 자신의 글을 바꾸는 것은 고정 사람 출력이라 16번과 같은 종류의 사용자 결정이다. 다른 명령도 설정을 읽게 바꾸려면 DR-77 문장과 어긋나므로 그때 결정 항목이 된다.
   - N2: 계약은 `--env-file`·`--env-file-if-exists`를 "어느 명령에서든" 같은 안내로 거부한다고 적는다(`docs/cli-contract.md:57`, 코드 주석 `src/app/input/args.ts:85`도 같음). 그런데 `runs`·`cleanup`만 그 검사가 없어 알 수 없는 옵션으로 거부했다(main `98ec25a9`의 `src/cli/runs.ts:68–69`, `src/cli/cleanup.ts:157`). PM 판단(CP-112): `runs`·`cleanup`에도 env-file 검사를 더해 계약 `:57`("모든 명령")을 지킨다(계약을 좁히지 않는다). 까닭: 두 명령의 hint가 `unknown_option`에서 env-file 안내로 바뀌지만, 그 출력을 고정한 시험이 없다. 코드 단위는 검토를 거쳐 병합했다(merge `400dfc9a`, 시험 `tests/unit/cli/n2-env-file-runs-cleanup.test.ts`).

@@ -66,9 +66,13 @@ function isMissing(error: unknown): boolean {
   return code === "ENOENT" || code === "ENOTDIR";
 }
 
-/** Removes secret values from text that is printed (error messages from the provider, the output). */
+/**
+ * Removes secret values from text that is printed (error messages from the provider, the output). The
+ * longest value goes first (values of the same length keep their order; cli-lows, models review L2), so
+ * a value that holds another (the API key inside a longer registered value) is replaced whole.
+ */
 export function scrub(text: string, secrets: readonly string[]): string {
-  return secrets.reduce((current, secret) => (secret.length >= 8 ? current.split(secret).join("[secret]") : current), text);
+  return [...secrets].sort((a, b) => b.length - a.length).reduce((current, secret) => (secret.length >= 8 ? current.split(secret).join("[secret]") : current), text);
 }
 
 export async function runModelsIn(io: ModelsCommandEnvironment, args: ModelsArgs, adapter: ModelsCommandAdapter): Promise<CommandOutcome> {

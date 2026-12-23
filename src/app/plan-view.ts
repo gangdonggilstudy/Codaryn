@@ -248,7 +248,9 @@ export function loadAny(io: PlanViewEnvironment, value: Prepared): Promise<LoadP
 /**
  * U-195 (DR-69 B-4): a run plan's view, U-191's changesPlanOutput with the secrets registered now
  * (DR-28: a path they mask differently from the plan run shows nothing, plan_secrets_differ) and the
- * plan run's records-changed mark.
+ * plan run's records-changed mark. R-103 M-1 (PM, plan-json-key): the current key is hidden in the
+ * summary here too, with every API key value set now (knownKeyValues, as planSummary hides a plan of
+ * mode apply's, R-49 R49-M1), so `plan --json` and apply's question carry it hidden.
  */
 export async function changesView(
   io: PlanViewEnvironment,
@@ -257,7 +259,7 @@ export async function changesView(
 ): Promise<{ ok: true; output: ChangesPlanOutput } | { ok: false; outcome: CommandOutcome }> {
   const privacy = createPrivacyGateway({ secrets: [...value.prepared.secrets] });
   const marked = await planRunMarked(io, value.workspaceRoot, value.runId);
-  const view = changesPlanOutput(loaded, privacy, { recordsChanged: marked });
+  const view = changesPlanOutput(loaded, privacy, { recordsChanged: marked, currentKey: knownKeyValues(io.env) });
   if (view.ok) return { ok: true, output: view.output };
   return {
     ok: false,

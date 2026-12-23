@@ -2,11 +2,13 @@
  * changes-text-mask (models-text-mask's same pattern; N-23(h), N-27 (c)): the human lines of
  * `codaryn changes`, the init model table and the English progress lines hide a key shape split by
  * a control character, as the JSON of `changes` does.
- * - changes: a file's text was split into lines first and each line had its control characters
- *   replaced ("?") before the whole text was masked, so a key shape split by a TAB, CR or ESC was
- *   no longer one key, and one split by a line break lay on two `+` lines. Now key shapes are hidden
- *   across control characters in the whole before and after texts before the region is found, and in
- *   the path before it is cleaned.
+ * - changes: the path and each line of the region had their control characters replaced ("?")
+ *   before the whole text was masked, so a key shape split by a TAB, CR or ESC was no longer one key.
+ *   Now the path and each line end with finalLine (key shapes hidden across control characters
+ *   first). Each line is finished on its own: the region keeps the file's lines and places, and a
+ *   key shape split by a line break in a file's text (two lines) is not covered here. Hiding across
+ *   line breaks in the whole text first also swallowed the lines after a key that hold only key
+ *   characters, so a change on them showed as no difference; that choice is the PM's.
  * - init: a listed id or name had its control characters replaced before the key was hidden.
  * - progress (the English lines, when no renderer is given): they had no key-shape step at all, only
  *   the run's gateway (registered values); a path was cleaned and cut before it was masked. Now a
@@ -36,7 +38,9 @@ const OPENAI_SECRET = made(48, 11, 5);
 /** A made value of the OpenAI project key shape, put together the same way. */
 const OPENAI_SHAPE = ["sk", "proj", OPENAI_SECRET].join("-");
 const CURRENT = ["synthetic", "changes", "text", made(10, 7, 2)].join("-");
-const SEPARATORS: readonly (readonly [string, string])[] = [["TAB", "\t"], ["CR", "\r"], ["ESC", "\u001b"], ["LF", "\n"], ["CRLF", "\r\n"]];
+/** Control characters that stay inside one line of a file's text. */
+const IN_LINE: readonly (readonly [string, string])[] = [["TAB", "\t"], ["CR", "\r"], ["ESC", "\u001b"]];
+const SEPARATORS: readonly (readonly [string, string])[] = [...IN_LINE, ["LF", "\n"], ["CRLF", "\r\n"]];
 
 const split = (value: string, separator: string): string => `${value.slice(0, 12)}${separator}${value.slice(12)}`;
 
@@ -74,7 +78,7 @@ async function changesOf(file: ChangedFileView): Promise<{ readonly text: string
 }
 
 describe("changes (text): a key shape split by a control character is hidden, as in --json", () => {
-  for (const [name, separator] of SEPARATORS) {
+  for (const [name, separator] of IN_LINE) {
     test(`in a changed line, split by ${name}: no piece, [key] in its place; --json has none either`, async () => {
       const { text, json } = await changesOf(fileView({ after: `a\nline ${split(KEY_SHAPE, separator)} end\nb\n` }));
       assert.deepEqual({ text: pieces(text, SECRET), hidden: text.includes("[key]"), json: pieces(json, SECRET) }, { text: 0, hidden: true, json: 0 });
@@ -89,7 +93,9 @@ describe("changes (text): a key shape split by a control character is hidden, as
       const { text } = await changesOf(fileView({ before: `a\nold ${split(OPENAI_SHAPE, separator)}\nb\n`, after: "a\nb\n" }));
       assert.deepEqual({ text: pieces(text, OPENAI_SECRET), hidden: text.includes("[key]") }, { text: 0, hidden: true });
     });
+  }
 
+  for (const [name, separator] of SEPARATORS) {
     test(`in the path, split by ${name}: no piece, [key] in its place`, async () => {
       const { text, json } = await changesOf(fileView({ path: `dir/${split(KEY_SHAPE, separator)}.md` }));
       assert.deepEqual({ text: pieces(text, SECRET), hidden: text.includes("[key]"), json: pieces(json, SECRET) }, { text: 0, hidden: true, json: 0 });
@@ -99,6 +105,11 @@ describe("changes (text): a key shape split by a control character is hidden, as
   test("the current key split by TAB or a line break stays hidden", async () => {
     const { text } = await changesOf(fileView({ after: `a\n${split(CURRENT, "\t")}\n${split(CURRENT, "\n")}\nb\n` }));
     assert.equal(pieces(text, CURRENT), 0, text);
+  });
+
+  test("a key at a line's end keeps the next line and its change: lines and places are the file's", async () => {
+    const { text } = await changesOf(fileView({ before: `KEY=${KEY_SHAPE}\nNEXT=0\n`, after: `KEY=${KEY_SHAPE}\nNEXT=1\n` }));
+    assert.deepEqual(text.split("\n").slice(2), ["@@ -2,1 +2,1 @@", "- NEXT=0", "+ NEXT=1", ""]);
   });
 });
 
@@ -215,10 +226,12 @@ describe("progress (English lines): key shapes are hidden, across control charac
     assert.deepEqual({ pieces: pieces(line, SECRET), hidden: line.includes("[key]") }, { pieces: 0, hidden: true });
   });
 
+  // The key shape starts a path segment (an OpenAI shape needs a word start) and the cut at 200
+  // characters falls `keep` characters into it.
   for (const keep of [20, 27, 40]) {
     test(`a path cut ${keep} characters into an OpenAI key shape: masked first, so no piece`, () => {
-      const line = englishLines(fileChanged(`${"d".repeat(200 - keep)}${OPENAI_SHAPE}.md`));
-      assert.equal(pieces(line, OPENAI_SECRET), 0, line);
+      const line = englishLines(fileChanged(`${"d".repeat(199 - keep)}/${OPENAI_SHAPE}.md`));
+      assert.deepEqual({ pieces: pieces(line, OPENAI_SECRET), hidden: line.includes("[key]") }, { pieces: 0, hidden: true });
     });
   }
 

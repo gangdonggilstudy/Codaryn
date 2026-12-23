@@ -1,7 +1,8 @@
 /**
  * U-8: one progress line on stderr per notable journal record, while the run goes on.
- * Lines are built from the masked records only, masked again with the run's privacy gateway and
- * cleaned of control characters, so neither a secret nor a model-written name reaches the
+ * Lines are built from the masked records only, masked again with the run's privacy gateway, then
+ * key shapes are hidden and control characters replaced (finalLine, N-23(h)), so neither a secret,
+ * a key shape nor a model-written name reaches the
  * terminal as is. Tool names outside every tool list are not shown (U-267: the task type tools are
  * named, ALL_TOOL_NAMES, as the renderer names them). A failing write is ignored:
  * progress never changes the run. stdout keeps its single JSON line.
@@ -14,21 +15,17 @@
 import { ALL_TOOL_NAMES } from "../contracts/index.js";
 import type { Journal, JournalEvent, MaskedText, PrivacyGateway } from "../contracts/index.js";
 import { createFailedCalls } from "./failed-calls.js";
-import { cleanText, safeToken } from "../app/input/text-safety.js";
+import { safeToken } from "../app/input/text-safety.js";
+// N-23(h): a path is shown as the renderer shows it (format.ts shownPath): key shapes hidden across
+// control characters, control characters replaced, and only then cut at MAX_SHOWN_PATH characters, so
+// a cut cannot leave the start of a key shape too short to be found.
+import { finalLine, shownPath } from "../app/input/format.js";
 
 export const PROGRESS_PREFIX = "codaryn: ";
-
-/** Longest path shown in a progress line, in characters. */
-const MAX_SHOWN_PATH = 200;
 
 /** A tool a task may list (built-in or task type), else "(unknown tool)": a model-written name is never shown. */
 function toolName(name: string): string {
   return (ALL_TOOL_NAMES as readonly string[]).includes(name) ? name : "(unknown tool)";
-}
-
-function shownPath(text: string): string {
-  const clean = cleanText(text);
-  return clean.length > MAX_SHOWN_PATH ? `${clean.slice(0, MAX_SHOWN_PATH)}...` : clean;
 }
 
 function count(n: number, one: string, many: string): string {
@@ -159,7 +156,9 @@ type ProgressRender = (event: JournalEvent) => string | readonly string[] | null
 
 /**
  * U-296 (C-6a): one record's progress lines (if any), each masked (`mask`: null leaves the line out)
- * and cleaned, then written with its line feed; best effort. withProgress's step for each stored
+ * and ended with the last step of every human line (format.ts finalLine: key shapes hidden, across
+ * control characters first, and control characters replaced; the run's gateway hides registered
+ * values only), then written with its line feed; best effort. withProgress's step for each stored
  * record, and since C-6a also the CLI run's, which draws each record as stored
  * (RunObserver.onStoredRecord) and masks with the run's gateway as RunHandle.mask does.
  */
@@ -175,7 +174,7 @@ export function writeProgressLines(event: JournalEvent, mask: (text: string) => 
     const masked = mask(`${PROGRESS_PREFIX}${line}`);
     if (masked === null) continue;
     try {
-      write(`${cleanText(masked)}\n`);
+      write(`${finalLine(masked)}\n`);
     } catch {
       // Progress is best effort.
     }

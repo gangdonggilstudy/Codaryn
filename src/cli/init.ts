@@ -15,7 +15,8 @@ import { parseInitArgs } from "./args.js";
 import type { CommandOutcome } from "./guard.js";
 import { argumentsError } from "../app/prepare.js";
 import { resolveListSettings } from "../app/input/settings.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { hideKeys } from "../app/input/text-safety.js";
+import { finalLine } from "../app/input/format.js";
 import { MAX_PACKAGE_JSON_BYTES, SUGGESTED_PROTECTED_PATHS, SUGGESTED_SCRIPTS, initConfigText, initModelId } from "../app/init-core.js";
 import type { InitPorts } from "../app/init-core.js";
 import { initIn } from "../app/init-command.js";
@@ -167,7 +168,9 @@ async function pickModel(
   const models: readonly ModelInfo[] = listed.models;
   if (models.length === 0) return null;
   const key = resolved.settings.apiKey;
-  const table = models.map((info, index) => `  ${index + 1}  ${hideKeys(cleanText(info.id), key)}  ${hideKeys(cleanText(info.displayName), key)}`);
+  // N-23(h): key shapes are hidden across control characters before those are replaced (finalLine),
+  // then the key in use. One read of `id` per row.
+  const table = models.map((info, index) => `  ${index + 1}  ${hideKeys(finalLine(info.id), key)}  ${hideKeys(finalLine(info.displayName), key)}`);
   const answer = (await ask(`${table.join("\n")}\n${messages.format("init.model_pick")} `))?.trim() ?? "";
   if (answer.length === 0) return null;
   const byNumber = /^[0-9]{1,4}$/.test(answer) ? models[Number(answer) - 1] : undefined;

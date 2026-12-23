@@ -41,6 +41,7 @@ import { knownKeyValues } from "../app/input/settings.js";
 import type { SettingsEnvironment } from "../app/input/settings.js";
 import { inputFileTooLarge } from "../app/input/security/index.js";
 import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { finalLine } from "../app/input/format.js";
 
 export const CHANGES_USAGE =
   "codaryn changes (--task <task.json> | --workspace <dir> [--profile <name>]) " +
@@ -234,7 +235,11 @@ export function changedRegion(before: string | null, after: string | null, messa
 }
 
 /**
- * The text form. Every piece comes from the masked output; control characters are replaced. U-36:
+ * The text form. Every piece comes from the masked output; the path and each line of the region end
+ * with the last step of every human line (format.ts finalLine, N-23(h)): key shapes hidden across
+ * control characters, then control characters replaced. Each line is finished on its own, so the
+ * region's lines and places stay those of the file, and a key shape split by a line break is not
+ * joined across two lines. U-36:
  * the words are `messages`' (the person's language); the English before U-36 without it.
  */
 /**
@@ -266,14 +271,16 @@ export function renderChanges(output: ChangesOutput, messages?: MessageCatalog, 
     if (apply !== null) out.push(apply.state === "applied" ? words.planApplied(apply.applyRunId) : words.planApplyOther(apply.applyRunId));
   } else if (output.files.length === 0) out.push(words.none());
   for (const file of output.files) {
-    out.push(`== ${cleanText(file.path)}: ${words.file(file.created)}; ${words.state(file.state)}`);
+    // N-23(h): key shapes in the path are hidden before its control characters are replaced.
+    out.push(`== ${finalLine(file.path)}: ${words.file(file.created)}; ${words.state(file.state)}`);
     if (file.unavailable !== null) {
       out.push(`   ${words.unavailable(file.unavailable)} (${file.unavailable})`);
       continue;
     }
     const region = changedRegion(file.created ? null : file.before, file.after, messages);
     if (region.length === 0) out.push(`   ${words.noDifference()}`);
-    for (const line of region) out.push(cleanText(line));
+    // N-23(h): a key shape split by a TAB, CR or ESC inside a line is hidden before that is replaced.
+    for (const line of region) out.push(finalLine(line));
   }
   return `${out.join("\n")}\n`;
 }

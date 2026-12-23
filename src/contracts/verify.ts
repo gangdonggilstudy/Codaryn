@@ -399,6 +399,9 @@ export interface RawVerifierResult {
   /**
    * Raw evidence. A verifier does not cut it (T-6): command output is passed on as the command
    * runner captured it, up to MAX_COMMAND_OUTPUT_BYTES plus the runner's capture slack per stream.
+   * One exception (command-evidence-mask D2, src/verify/index.ts commandOutput): when both streams
+   * reached the capture limit and the run's mask makes either shorter, the first stream is replaced
+   * by a fixed note.
    */
   readonly evidence: RawText;
   /**

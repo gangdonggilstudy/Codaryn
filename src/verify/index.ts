@@ -111,8 +111,8 @@ function errorMessage(error: unknown): string {
 const STREAM_NOT_SHOWN = "[... this stream reached the capture limit too and is not shown ...]";
 
 /**
- * The command output for the evidence, exactly as the runner returned it (T-6: raw text is never
- * cut here; the engine masks first and cuts afterwards).
+ * The command output for the evidence, as the runner returned it (T-6: raw text is never cut here;
+ * the engine masks first and cuts afterwards), except for the D2 case below.
  *
  * When the runner dropped output, a stream may end at an arbitrary byte, possibly inside a secret.
  * The contract has the engine drop the trailing slack of truncated evidence, so a stream that may

@@ -4,7 +4,8 @@
  * or reorder a line are replaced before printing, and key-shaped text is hidden.
  */
 
-import { KEY_SEPARATOR_PATTERN_SOURCE, compactKeyText, keyLettersAndDigits, keyLikeSkeleton } from "../../contracts/index.js";
+import { HIDDEN_KEY_MARKER, KEY_SEPARATOR_PATTERN_SOURCE, compactKeyText, keyLettersAndDigits, keyLikeSkeleton, safeModelText } from "../../contracts/index.js";
+import type { MaskedText } from "../../contracts/index.js";
 import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "./security/index.js";
 import type { KnownKeys } from "./security/index.js";
 
@@ -51,7 +52,11 @@ export function hideKeysInStrings<T>(value: T, currentKey: KnownKeys): T {
     if (typeof item === "string") return hideKeys(item, currentKey);
     if (Array.isArray(item)) return item.map(walk);
     if (typeof item === "object" && item !== null) {
-      return Object.fromEntries(Object.entries(item).map(([name, child]) => [name, walk(child)]));
+      // output-key-pieces: a `text` beside `truncated: true` (EngineResult.finalMessage) ends where a cut stopped it.
+      const cutAtEnd = (item as { readonly truncated?: unknown }).truncated === true;
+      return Object.fromEntries(
+        Object.entries(item).map(([name, child]) => [name, cutAtEnd && name === "text" && typeof child === "string" ? hideKeys(child, currentKey, { atEnd: true }) : walk(child)]),
+      );
     }
     return item;
   };
@@ -75,12 +80,131 @@ function strippedOf(text: string, skip: (cp: number, char: string) => boolean): 
   return { stripped, kept };
 }
 
+/**
+ * output-key-pieces (D6, privacy.md 5 and 13): the shortest piece of a current key hidden where a cut
+ * left it. A shorter piece stays: it tells little of the key, and ordinary text would match it more often.
+ */
+const MIN_KEY_PIECE = 3;
+/**
+ * output-key-pieces: a piece shorter than this must mix two kinds of characters (lower case, upper
+ * case, digits, others) to be hidden. Ordinary text cut before a mark often ends in a short word
+ * ("the", "test") or number that a key may also begin or end with; a random key's piece seldom is one
+ * kind only. Measured on this repository's own lines (output-key-pieces-codex1-01).
+ */
+const SHORT_KEY_PIECE = 6;
+
+/**
+ * output-key-pieces: the public head of a key format (contracts/config.ts ANTHROPIC_KEY_FORMAT and
+ * OPENAI_PREFIXED shapes: `sk-ant-` and its `api03-` style part, `sk-proj-`, `sk-svcacct-`, `sk-admin-`,
+ * or the plain `sk-`). Every key of that format begins so, and text names the formats as `sk-ant-…`, so a
+ * key's first characters are a piece only past its head.
+ */
+const PUBLIC_KEY_HEAD = /^sk-(?:ant-(?:[a-z]{2,8}[0-9]{2}-)?|proj-|svcacct-|admin-)?/;
+
+function mixesKinds(piece: string): boolean {
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length;
+  return piece.length >= SHORT_KEY_PIECE || kinds >= 2;
+}
+
+/**
+ * output-key-pieces: the marks a cut leaves in a text. A current key the engine does not know (not
+ * registered) can be cut there, so the piece next to a mark is no longer the whole key. `after`: a
+ * piece can also start right after the mark.
+ * - the evidence's omission note (src/engine/feedback.ts cutMiddle): a head's end before it, a tail's start after it;
+ * - the evidence's capture note (src/engine/feedback.ts EVIDENCE_CAPTURE_NOTE): an end before it;
+ * - `…`: a Markdown evidence item cut (src/contracts/verify.ts cutEvidenceText);
+ * - `..."`: a verifier's cut JSON literal (src/verify describeText and shownName).
+ */
+const CUT_MARKS: readonly { readonly pattern: RegExp; readonly after: boolean }[] = [
+  { pattern: /\n\[\.\.\. \d+ bytes omitted \.\.\.\]\n/g, after: true },
+  { pattern: /\n\[\.\.\. output past the capture limit omitted \.\.\.\]/g, after: false },
+  { pattern: /…/g, after: false },
+  { pattern: /\.\.\."/g, after: false },
+];
+
+/**
+ * output-key-pieces: what hideKeys knows of how `text` was cut. `atEnd`: it ends where a cut stopped
+ * it (a final message marked `truncated`), so its end may be a key's first characters. Ordinary text
+ * may end as a key begins, so the end is looked at only when it is marked so.
+ */
+export interface KeyCutMarks {
+  readonly atEnd?: boolean;
+}
+
+const shapedForms = new Map<string, string | null>();
+
+/**
+ * output-key-pieces: what a key-shape step (the engine's safeModelText, as in the final message and the
+ * plan summary) leaves of `key`, such as `[key].Zq9` for a key whose first characters have a key shape;
+ * null when it leaves the key as it is or hides all of it.
+ */
+function shapedForm(key: string): string | null {
+  let form = shapedForms.get(key);
+  if (form === undefined) {
+    const shaped = safeModelText(key, (text) => ({ ok: true, text: text as MaskedText }));
+    form = shaped === null || shaped === key || shaped === HIDDEN_KEY_MARKER ? null : shaped;
+    shapedForms.set(key, form);
+  }
+  return form;
+}
+
+/**
+ * output-key-pieces: spans of what a cut or a key-shape step left of each current key in `text`: the
+ * shape step's form anywhere, and a key's first (MIN_KEY_PIECE or more) characters right before a cut
+ * mark or at a marked end, or its last characters right after a mark. Each also for the shape step's form.
+ */
+function keyPieceSpans(text: string, keys: readonly string[], cut: KeyCutMarks): [number, number][] {
+  const spans: [number, number][] = [];
+  if (keys.length === 0) return spans;
+  const ends: number[] = [];
+  const starts: number[] = [];
+  for (const { pattern, after } of CUT_MARKS) {
+    for (const match of text.matchAll(pattern)) {
+      ends.push(match.index);
+      if (after) starts.push(match.index + match[0].length);
+    }
+  }
+  if (cut.atEnd === true) ends.push(text.length);
+  for (const key of keys) {
+    const shaped = shapedForm(key);
+    if (shaped !== null) {
+      for (let at = text.indexOf(shaped); at !== -1; at = text.indexOf(shaped, at + shaped.length)) spans.push([at, at + shaped.length]);
+    }
+    for (const form of shaped === null ? [key] : [key, shaped]) {
+      const head = PUBLIC_KEY_HEAD.exec(form)?.[0].length ?? 0;
+      for (const end of ends) {
+        for (let length = Math.min(form.length - 1, end); length >= head + MIN_KEY_PIECE; length -= 1) {
+          if (text.startsWith(form.slice(0, length), end - length) && mixesKinds(form.slice(head, length))) {
+            spans.push([end - length, end]);
+            break;
+          }
+        }
+      }
+      for (const start of starts) {
+        for (let length = Math.min(form.length - 1, text.length - start); length >= MIN_KEY_PIECE; length -= 1) {
+          if (text.startsWith(form.slice(form.length - length), start) && mixesKinds(form.slice(form.length - length))) {
+            spans.push([start, start + length]);
+            break;
+          }
+        }
+      }
+    }
+  }
+  return spans;
+}
+
 /** DR-40 (a): Unicode format characters (zero-width space and joiners, soft hyphen, BOM): invisible. */
 const FORMAT_CHAR = /^\p{Cf}$/u;
 /** DR-40 (a): every character that can split a key (the contract's KEY_SEPARATOR_PATTERN_SOURCE: white space, Cc, Cf). */
 const SPLITTER_CHAR = new RegExp(`^${KEY_SEPARATOR_PATTERN_SOURCE}$`, "u");
 
-export function hideKeys(text: string, currentKey: KnownKeys): string {
+/**
+ * Key shapes and the current key values hidden as `[key]` (see above). output-key-pieces (D6): also
+ * what an earlier cut or key-shape step left of a current key: the shape step's form (`[key].Zq9`),
+ * and a key's first or last MIN_KEY_PIECE or more characters next to a cut mark (CUT_MARKS) or at the
+ * end when `cut.atEnd` says the text was cut there. The records stay as they are; only what is shown changes.
+ */
+export function hideKeys(text: string, currentKey: KnownKeys, cut: KeyCutMarks = {}): string {
   const spans: [number, number][] = [];
   const adder =
     (kept: readonly number[]) =>
@@ -107,13 +231,15 @@ export function hideKeys(text: string, currentKey: KnownKeys): string {
   // so a phrase kept in a key variable does not hide a sentence with the same words.
   const forSkeletons = strippedOf(text, (cp) => !(cp < 0x80 && /[A-Za-z0-9]/.test(String.fromCharCode(cp))));
   const addSkeleton = adder(forSkeletons.kept);
-  for (const key of keyValuesOf(currentKey)) {
+  const keys = keyValuesOf(currentKey);
+  for (const key of keys) {
     const joined = compactKeyText(key);
     for (let at = forValues.stripped.indexOf(joined); at !== -1; at = forValues.stripped.indexOf(joined, at + joined.length)) addValue(at, joined.length);
     const skeleton = keyLettersAndDigits(key);
     if (!keyLikeSkeleton(skeleton)) continue;
     for (let at = forSkeletons.stripped.indexOf(skeleton); at !== -1; at = forSkeletons.stripped.indexOf(skeleton, at + skeleton.length)) addSkeleton(at, skeleton.length);
   }
+  spans.push(...keyPieceSpans(text, keys, cut));
   if (spans.length === 0) return text;
   spans.sort((a, b) => a[0] - b[0]);
   let out = "";

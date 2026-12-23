@@ -177,17 +177,26 @@ function cutLiteral(shown: string): string {
  * key-like value is also found with its letters and digits only, so two neighbouring names can hold
  * it between them, and the run's mask finds it only in the names joined by ", " (as they are shown).
  * When the first is cut, the engine's later mask of the evidence no longer finds the rest. Masking the
- * joined literals again tells (the gate keeps its tokens, so only a crossing value changes the text);
- * then each smallest run of neighbours whose joined text changes is marked.
+ * joined literals again tells (the gate keeps its tokens, so only a crossing value changes the text).
+ * query-table-fix (review L1): a name is marked with the names up to the first one whose joined text
+ * changes its own part, the value that starts in it ending there; a change that leaves its part as it
+ * was is a value of the names after it, found from them. So only the names a value crosses are marked,
+ * a value over three names and one inside two of them included.
  */
 function crossedLiterals(literals: readonly (string | null)[], mask: VerifierTextMask): ReadonlySet<number> {
   const crossed = new Set<number>();
+  const shown = (index: number): string => literals[index] ?? NAME_NOT_MASKED;
   const joined = (from: number, to: number): string => literals.slice(from, to + 1).map((literal) => literal ?? NAME_NOT_MASKED).join(", ");
-  const changes = (text: string): boolean => mask(text) !== text;
-  if (literals.length < 2 || !changes(joined(0, literals.length - 1))) return crossed;
+  const whole = joined(0, literals.length - 1);
+  if (literals.length < 2 || mask(whole) === whole) return crossed;
   for (let from = 0; from < literals.length - 1; from += 1) {
+    const own = `${shown(from)}, `;
     for (let to = from + 1; to < literals.length; to += 1) {
-      if (!changes(joined(from, to))) continue;
+      const text = joined(from, to);
+      const masked = mask(text);
+      if (masked === text) continue;
+      // A failed mask counts as a change of every part. A change past `own` is not this name's.
+      if (masked !== null && masked.startsWith(own)) continue;
       for (let index = from; index <= to; index += 1) crossed.add(index);
       break;
     }

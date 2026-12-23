@@ -704,9 +704,9 @@ listWorkspaceDir({ settings: TaskForm, dir, offset, limit? }) → WorkspaceDirLi
   - 항목은 자기 종류로 읽는다(`readdir`의 `withFileTypes`, 링크를 따라가지 않음). 링크·junction은 `link`, 뿌리의 `.codaryn`은 `state`이고 둘 다 다시 펼치지 않는다.
 - **이름은 가려서 준다.**
   - 제어 문자(C0, DEL, C1)가 든 이름은 아예 보이지 않는다(`shown: ""`).
-  - 그 밖은 지금 등록한 값(게이트웨이의 `mask`, AC-D14)을 먼저, 그다음 키 모양과 지금 설정된 모든 API 키 값(`hideKeys`, `knownKeyValues`)을 가린다(display-mask-order). 등록 값을 먼저 가려야 키 모양이 든 등록 값도 통째로 가려진다. 둘 다 이름을 있는 그대로 보므로, 보이지 않는 문자로 끊은 값도 찾는다. 가리기가 실패하면 `""`이다.
+  - 그 밖은 지금 등록한 값(게이트웨이의 `mask`, AC-D14)의 자리, 키 모양과 지금 설정된 모든 API 키 값(`hideKeys`가 찾는 대로, `knownKeyValues`)의 자리, 등록 값을 품은 지금 키의 자리를 이름 그대로에서 찾아, 겹치거나 맞닿은 덩어리마다 표지 하나로 쓴다(`maskAndHide`, shared-mask-spans). 키가 등록 값 밖으로 뻗으면 `[key]`(맞닿은 토큰도 들어감), 아니면 등록 값 표지다(스스로 등록한 키는 토큰). 이름을 있는 그대로 보므로 보이지 않는 문자로 끊은 값도 찾는다. 가린 글과 원문을 맞댈 수 없으면 예전 단계(등록 값 먼저, 그다음 키, display-mask-order)다. 가리기가 실패하면 `""`이다.
     - 등록 값이면서 지금 키인 값(실행 제공자의 키, 20자 이상 다른 제공자 키 등)은 `[key]`가 아니라 토큰으로 보인다.
-    - 등록하지 않은 지금 키가 등록 값을 품으면, 등록 값이 토큰이 된 뒤의 꼴로도 그 키를 찾아 통째로 `[key]`로 가린다(display-mask-fix, `screenText`). 키 모양으로만 잡히는 키가 등록 값을 품은 경우는 아직 덮지 않는다(등록 값은 토큰이고 키 모양의 나머지 글자가 보인다).
+    - 등록하지 않은 지금 키나 키 모양이 등록 값을 품으면 한 덩어리로 보아 통째로 `[key]`로 가린다(display-mask-fix, shared-mask-spans, `screenText`). 남는 꼴: 구분 문자로 끊긴 "등록 값을 품은 지금 키"는 기록 탭에서 찾지 못하고, 다른 게이트웨이 토큰의 겹친 꼴은 한 겹만 알아본다.
   - 그다음 `cleanText`(양방향 제어 등을 `?`로)를 거친다.
   - U-102(R-78 L-2): 기본 무시 문자도 하나하나 `?`로 보인다. 영폭 공백·연결자, BOM, 소프트 하이픈, 한글 채움 문자, 이체 선택자 등이다. 그래서 두 이름이 같아 보일 수 없고, 그런 항목은 `masked`다.
     - 순서가 중요하다. `?`로 먼저 바꾸면 끊긴 키 값이나 키 모양이 더는 키로 보이지 않아 일부가 드러난다. 그래서 가린 뒤에 바꾼다(시험이 본다).
@@ -761,7 +761,7 @@ listRunEvents({ settings: TaskForm, runId, offset, limit?, types? }) → RunEven
 - **적용의 시작 레코드.** `plan_item_started`(R-9 I-4)는 받되(번호를 셈) 주지 않는다. 적용 이벤트와 같다.
 - **다시 가림.** 이벤트와 같다(DR-15).
   - 모델 실행은 `sanitizeRecord`(도구 이름 제한 `(unknown tool)`)를, 적용은 `maskStrings`를 지금 등록한 값의 게이트웨이로 거친다.
-  - 그다음 JSON 글의 안쪽을 풀어 가린다(아래 "JSON 글의 안쪽", U-121). 그 뒤에 키 모양과 지금 설정된 모든 키 값을 가린다(`hideKeysInStrings`, `knownKeyValues`). JSON 글에서 줄바꿈은 두 글자 `\n`이라, 키를 먼저 숨기면 줄바꿈 뒤의 조각이 남기 때문이다(display-mask-order).
+  - 그다음 JSON 글의 안쪽을 풀어 가린다(아래 "JSON 글의 안쪽", U-121). 그 뒤에 키 모양과 지금 설정된 모든 키 값을 파일 보기와 같이 자리를 합쳐 가린다(`maskAndHideInStrings`, shared-mask-spans; 맞댈 수 없으면 `hideKeysInStrings`, `knownKeyValues`). JSON 글에서 줄바꿈은 두 글자 `\n`이라, 키를 먼저 숨기면 줄바꿈 뒤의 조각이 남기 때문이다(display-mask-order).
   - 가릴 수 없는 레코드는 빼고 `skipped`로 센다. 토큰은 복원하지 않는다. 실행 때 등록하지 않았던 값도 지금 등록했으면 가려진다.
 - **글을 정리한다**(R-80 L-1). 가린 뒤에 모든 문자열을 정리해 준다. 계약이 모르는 필드의 값도 같다(필드 이름은 이미 평범한 낱말이다).
   - CR LF는 LF로 바꾼다.
@@ -873,7 +873,7 @@ writeWorkspaceText({ settings: TaskForm, path, text, baseDigest }) → Workspace
     - 열기 전의 바꿔치기는 손잡이가 다른 파일이 되어서 잡힌다. 1차 순회 도중이나 열린 뒤의 바꿔치기는 2차 순회가 달라져서 잡힌다. 어느 쪽이든 `refused`이고, 바꿔친 경로로 읽은 것은 주지 않는다.
     - Windows에서는 파일이 열려 있는 동안 그 폴더의 이름을 바꿀 수 없다. 그래서 열린 뒤의 바꿔치기는 아예 되지 않는다(시험: 그때는 `unreadable`).
   - 읽기 판정은 엔진 `readText`와 같다. `MAX_READ_BYTES`(256 KiB)를 넘으면 `too_large`, UTF-8이 아니거나 NUL이 있으면 `not_text`다. 열지 못한 파일은 글을 주지 않는다.
-- **보이는 글.** BOM을 떼고 CRLF를 LF로 바꾼 뒤, 5.12의 이름과 같은 순서로 가린다. 지금 등록한 값(게이트웨이의 `mask`)을 먼저, 그다음 키 모양과 지금의 키 값(`hideKeys`, `knownKeyValues`)을 글 그대로에서 찾는다. 등록 값이면서 지금 키인 값은 토큰으로 보이고, 등록 값을 품은 등록하지 않은 지금 키는 통째로 `[key]`다(5.12). 그다음 `cleanText`(LF와 TAB은 남김)를 거친다.
+- **보이는 글.** BOM을 떼고 CRLF를 LF로 바꾼 뒤, 5.12의 이름과 같이 가린다. 지금 등록한 값(게이트웨이의 `mask`), 키 모양과 지금의 키 값(`hideKeys`, `knownKeyValues`)의 자리를 글 그대로에서 찾아 겹치거나 맞닿은 덩어리마다 표지 하나로 쓴다(shared-mask-spans). 등록 값이면서 지금 키인 값은 토큰으로 보이고, 등록 값을 품은 등록하지 않은 지금 키는 통째로 `[key]`다(5.12). 그다음 `cleanText`(LF와 TAB은 남김)를 거친다.
   - `masked`: 가리기가 글을 바꿨다.
   - 편집할 수 있는 파일의 `text`는 파일 글 그대로다(BOM과 CRLF만 다름). 그래서 어댑터가 한 번 더 `cleanText`·키 숨김을 해도 바뀌지 않는다.
 - **편집할 수 있는 조건.** 아래 까닭이 하나도 없을 때만 `editable: true`다. 까닭은 이 순서로 `readOnlyReasons`에 모두 담긴다.

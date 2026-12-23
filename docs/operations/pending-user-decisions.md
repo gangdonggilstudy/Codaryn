@@ -1,11 +1,11 @@
 # 사용자 결정 대기 항목
 
-- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목). 뒤에 더한 15·16번의 줄은 main `8c1b26c5a1bd61d85d028be50e94d078213cd21e` 기준이다. 17~19번과 항목마다 더한 "이 결정에 따라 함께 바뀌는 문서 줄"은 main `98ec25a9465282668561159159045af947be00c4` 기준이다. 20~22번의 줄은 main `fd7415fca913407617589e56d5ee8c852f0e2634` 기준이다. 23번의 줄은 main `213bae413d6a8d4b70d52c5bb732b2d7b4616692` 기준이다. 24번의 상태와 25~34번의 줄은 main `59b780ea818e99101353658d75d3937408cbc631` 기준이다.
+- **기준 시점:** main `1cf85e589765422f0160fe0d7715054ad266343d`(2026-12-22, [PM 상태](../pm-status.md) CP-107). 아래 `path:줄`은 이 판 기준이다. 다만 `AGENTS.md`, `docs/development-workflow.md`, `docs/personas.md`는 그 뒤 main에서 바뀌었으므로(병합 `d7407621`·`75f6b8c2`·`03be3d2c`) 이 세 파일의 줄은 main `c5a46ae6882e47c5f4e462b4d890e8d151f3d266` 기준이다(4·13번 항목). 뒤에 더한 15·16번의 줄은 main `8c1b26c5a1bd61d85d028be50e94d078213cd21e` 기준이다. 17~19번과 항목마다 더한 "이 결정에 따라 함께 바뀌는 문서 줄"은 main `98ec25a9465282668561159159045af947be00c4` 기준이다. 20~22번의 줄은 main `fd7415fca913407617589e56d5ee8c852f0e2634` 기준이다. 23번의 줄은 main `213bae413d6a8d4b70d52c5bb732b2d7b4616692` 기준이다. 24번의 상태와 25~34번의 줄은 main `59b780ea818e99101353658d75d3937408cbc631` 기준이다. 35번의 줄도 같은 판 기준이고, 그 판 뒤에 들어온 T7 시험과 `docs/testing.md`의 T7 행만 main `713aa33a7708` 기준이다.
 - **결정은 사용자가 한다. 이 문서는 흩어진 기록을 한곳에 정리했을 뿐 결정을 대신하지 않는다.**
 - 항목마다 선택지(가·나…) 가운데 하나를 고르거나 "보류"(지금 상태로 두고 나중에 다시 본다)를 고르면 된다.
 - 권고는 기록(PM 결정, 검토 보고, 설계 문서)에 있는 것만 옮겼다. 기록에 없으면 "권고 없음"이라 적었고, 이 문서가 새로 권고하지 않는다.
 - 일의 크기는 모두 어림이다([추정]). 저장소의 소스·시험·문서에서 인용한 문장은 그대로 옮겼다.
-- 항목 출처: pm-status CP-106 "배정할 수 없는 것", CP-107 "남은 위험", 작업 지시 `user-decision-packet-codex1-01`의 질문 1. 15·16번은 그 뒤 검토가 찾은 고정 사람 출력의 어긋남이다(작업 지시 `wording-fix-items-codex1-01`). 17~19번은 사용자 문서 정확성 점검(작업 지시 `docs-accuracy-audit-codex1-01`)이 결정 필요로 넘긴 새 항목 N3~N5다. 같은 점검의 N1·N2는 사용자 결정 기록과 어긋나지 않는 문서·코드 정리로 풀려 이 문서에 넣지 않았다(아래 "이 문서에 없는 것"). 20·21번은 CP-108 낮음 항목을 다시 분류한 보고(작업 지시 `cp108-lows-sort-codex2-01`) 가운데 PM이 사용자 결정으로 받아들인 둘이다(CP-113, `docs/pm-status.md:49`). 22번은 설계 문서 점검(작업 지시 `docs-audit2-codex1-01`)이 찾은 DR-20과 단계 5 완료 기준의 어긋남이다. 23번은 검증기 가림 고침 단위(작업 지시 `verifier-mask-fix-codex1-01`)가 고치지 않고 넘긴 task id의 등록 값이다. 25~34번은 앞선 체크포인트(CP-20~CP-27, CP-109)가 "사용자에게 물을 것"으로 모았지만 이 문서에 모이지 않은 것이다. 조사 `roadmap-gaps-codex1-01`(후보 2)이 찾았고, 작업 지시 `decisions-status-codex2-01`에서 근거 줄을 열어 아직 정해지지 않았음을 확인했다.
+- 항목 출처: pm-status CP-106 "배정할 수 없는 것", CP-107 "남은 위험", 작업 지시 `user-decision-packet-codex1-01`의 질문 1. 15·16번은 그 뒤 검토가 찾은 고정 사람 출력의 어긋남이다(작업 지시 `wording-fix-items-codex1-01`). 17~19번은 사용자 문서 정확성 점검(작업 지시 `docs-accuracy-audit-codex1-01`)이 결정 필요로 넘긴 새 항목 N3~N5다. 같은 점검의 N1·N2는 사용자 결정 기록과 어긋나지 않는 문서·코드 정리로 풀려 이 문서에 넣지 않았다(아래 "이 문서에 없는 것"). 20·21번은 CP-108 낮음 항목을 다시 분류한 보고(작업 지시 `cp108-lows-sort-codex2-01`) 가운데 PM이 사용자 결정으로 받아들인 둘이다(CP-113, `docs/pm-status.md:49`). 22번은 설계 문서 점검(작업 지시 `docs-audit2-codex1-01`)이 찾은 DR-20과 단계 5 완료 기준의 어긋남이다. 23번은 검증기 가림 고침 단위(작업 지시 `verifier-mask-fix-codex1-01`)가 고치지 않고 넘긴 task id의 등록 값이다. 25~34번은 앞선 체크포인트(CP-20~CP-27, CP-109)가 "사용자에게 물을 것"으로 모았지만 이 문서에 모이지 않은 것이다. 조사 `roadmap-gaps-codex1-01`(후보 2)이 찾았고, 작업 지시 `decisions-status-codex2-01`에서 근거 줄을 열어 아직 정해지지 않았음을 확인했다. 그 가운데 28번은 검토(`decisions-review-codex4-01`) 뒤 PM 판단으로 뺐다(번호는 그대로). 35번은 T7 시험 단위(작업 지시 `security-gaps-codex4-01`, `t7-atomic-codex4-01`)가 처리 방법을 사용자 결정 대기로 넘긴 임시 파일 잔여다.
 - 작업자 보고서처럼 Git 밖에 있는 운영 기록(작업자 worktree의 `.codaryn/` 보고, 관리용 `.codaryn/`의 패킷 등)은 경로와 한두 줄 요약만 적었다. 이 기록은 관리용 PC에만 있고 원격에 백업되지 않아(14번 항목) 독자가 원문과 대조할 수 없다.
 
 ## 요약 표
@@ -39,13 +39,14 @@
 | 25 | GUI 의존성 설치 | 관리용 main에 `gui/node_modules`가 없어 GUI 시험·연기 시험을 못 돌림 | 2 (승인·보류) | 권고 없음 | 설치 1회, 그 뒤 GUI 보드와 발견 단위 |
 | 26 | DR-57 | 내장 `analyze`의 두 확인 항목이 어느 언어에서나 영어 | 3 (유지·사람 출력만 번역·정의를 언어별로) | 권고 없음 | 사람 출력만: 3~6파일 20~60줄 |
 | 27 | DR-64 | 문구 시험 새 파일, 작은 단위의 PM 검토가 사용자 확인 전 관행 | 2 (확인·반대) | 권고 없음 | 확인: 문서 2~5줄 |
-| 28 | OpenAI 앞 응답 항목 | OpenAI 경로가 되돌려 보내는 앞 응답 항목은 가림 게이트를 지나지 않음(한계로 적힘) | 2 (한계·가림) | 검토 R-22: 설계의 결과로 문서화(됨), PM 권고 없음 | 가림: 어댑터·시험과 실제 OpenAI 확인 |
-| 29 | AXM-19 | `--version --json`이 오류이고, 목표를 파일로 줄 수 없음 | 3 (유지·버전 JSON·목표 파일) | AX 점검 개선안(둘 다, 표준 입력보다 파일), PM 권고 없음 | 300~450줄(AX 점검 어림) |
+| 28 | (빠짐) | OpenAI 앞 응답 항목의 가림: PM 판단으로 뺐다(28번, "이 문서에 없는 것") | — | — | — |
+| 29 | AXM-19 | `--version --json`이 오류이고, 간편 형식에서는 목표만 담은 파일·표준 입력을 받지 않음(작업 파일 `--task`의 `goal`은 있음) | 3 (유지·버전 JSON·목표 파일) | AX 점검 개선안(둘 다, 표준 입력보다 파일), PM 권고 없음 | 300~450줄(AX 점검 어림) |
 | 30 | 진행 줄·끝 요약 여섯 | 실패 내역, 진행 줄의 대상, 100칸, 다음 명령의 다이제스트, 보고서 시각, 시작 줄의 실행 id | 3 (유지·메모 권장대로·행마다) | 작업자 메모 권장(다섯은 한다, 100칸은 미룸), PM 권고 없음 | 다섯: 약 350~500줄(메모 어림) |
-| 31 | AXM-10·C-11 | 맡기기 전 권한 요약, doctor의 가릴 값 점검과 N-14 예외 | 3 (유지·메모 권장대로·고른 것만) | 작업자 메모 권장, PM 권고 없음 | 권한 요약 M~L, 가릴 값 점검 S(조사 어림) |
+| 31 | AXM-10·C-11 | 맡기기 전 권한 요약, doctor의 가릴 값 점검 항목(이름 표시의 N-14 예외는 PM 몫) | 3 (유지·메모 권장대로·고른 것만) | 작업자 메모 권장, PM 권고 없음 | 권한 요약 M~L, 가릴 값 점검 S(조사 어림) |
 | 32 | AXM-16 | 정리 작업의 지시문에 계획 요약에 이유를 적으라는 말이 없음 | 2 (유지·한 문장 더함) | 작업자 메모 권장(더함), PM 권고 없음 | 작음 |
 | 33 | UXM-11 | `models --use`로 다른 제공자의 모델을 골라도 `provider` 안내가 없음 | 3 (유지·안내 줄·묻기) | 작업자 메모 권장(안내만), PM 권고 없음 | S(조사 어림) |
-| 34 | C-14 | Git 아닌 작업 공간·넓은 폴더 경고가 없음 | 3 (유지·넓은 폴더·둘 다) | 작업자 메모 권장(경로 기준, Git 절반은 정리 작업만), PM 권고 없음 | 약 250줄(메모 어림) |
+| 34 | C-14 | Git 아닌 작업 공간·넓은 폴더 경고가 없음(메모는 기준을 PM 몫으로 봄) | 3 (유지·넓은 폴더·둘 다) | 작업자 메모 권장(경로 기준, Git 절반은 정리 작업만), PM 권고 없음 | 약 250줄(메모 어림) |
+| 35 | T7 임시 파일 | 쓰기 도중 강제 종료 뒤 대상 옆 `.codaryn-tmp` 임시 파일이 남고 지울 길이 없음 | 4 (한계·시작 때 치우기·도구가 무시·`.codaryn/` 아래로) | 권고 없음 | 가: 문서 몇 줄. 나~라: 쓰기 길·도구 코드와 시험 |
 
 ## 1. IR21-1·IR21-2 — 입력 오류의 사람용 안내
 
@@ -618,7 +619,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 **선택지**
 
-- 가. 승인한다. 설치할 곳과 방법(`npm ci`와 Electron 내려받기, 또는 D-3b처럼 `npm install --ignore-scripts`와 `npm audit signatures` 1회)을 함께 정한다. 그 뒤 PM 보드가 GUI 시험·연기 시험을 돌린다. 남는 문제: 외부 네트워크를 쓴다.
+- 가. 승인한다. 설치할 곳과 방법(`npm ci`, 또는 D-3b처럼 `npm install --ignore-scripts`와 `npm audit signatures` 1회)을 함께 정한다. 두 방법 모두 Electron 실행 파일은 받지 않는다: `electron` 45.3.1에는 설치 스크립트가 없고, 실행 파일은 `node node_modules/electron/install.js`가 따로 내려받는다(`docs/design/standalone-gui.md:892`, 연기 시험은 그 파일이 없으면 멈춘다 `gui/scripts/build/smoke.mjs:19–21`). D-3b 때는 `electron/dist`가 이미 있었다(`docs/pm-status.md:583`). 그 내려받기까지 한 뒤 PM 보드가 GUI 시험·연기 시험을 돌린다. 남는 문제: 외부 네트워크를 쓴다.
 - 나. 보류. CLI·코어만 보드로 잰다. 남는 문제: `gui/`를 건드리는 단위와 GUI 쪽 가림 후속을 시험으로 확인할 수 없다.
 
 **기록의 권고:** 권고 없음.
@@ -627,7 +628,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 ## 26. 분석 작업의 확인 항목 글의 언어 (DR-57)
 
-- **요약:** 내장 `analyze` 작업 종류의 확인 항목 둘(`The report's interpretation matches the result table.`, `No input data the goal names is missing from the analysis.`)은 작업 종류 정의의 고정 값이다(`src/workflows/index.ts:69`). 그래서 결과 JSON·끝 요약·`review`·보고서에서 어느 언어든 영어다(`docs/cli-contract.md:668`, `docs/usage.md:1433`). `analyze-private`가 더하는 내장 항목(`PRIVATE_REVIEW_ITEM`)은 CLI 끝 요약과 `review`에서 고른 언어로 보인다(`src/cli/human/output-layout.ts:86–87`). 그러나 보고서 Markdown(`src/presentation/report-core.ts:170`)과 GUI(`gui/src/renderer/run/run-screen.ts:237`)는 그 항목도 기록 그대로 보인다. `output-layout.ts:84`의 주석은 GUI도 그렇다고 적지만 `gui/src`에는 그 함수의 사용이 없다.
+- **요약:** 내장 `analyze` 작업 종류의 확인 항목 둘(`The report's interpretation matches the result table.`, `No input data the goal names is missing from the analysis.`)은 작업 종류 정의의 고정 값이다(`src/workflows/index.ts:69`). 그래서 결과 JSON·끝 요약·`review`·보고서에서 어느 언어든 영어다(`docs/reviews/2026-11-13-u19-korean-gaps-survey.md:191`; 끝 요약 `src/cli/human/output-summary.ts:260`, 보고서 `src/presentation/report-core.ts:170`, `review` `docs/cli-contract.md:668`·`docs/usage.md:1433`). `analyze-private`가 더하는 내장 항목(`PRIVATE_REVIEW_ITEM`)은 다르다: CLI 끝 요약과 `review`는 그 항목을 번역하지만(`src/cli/human/output-layout.ts:86–87`, `output-summary.ts:260`), report Markdown과 GUI 실행·보고서 화면은 기록 그대로 영어로 보인다(`src/presentation/report-core.ts:170`, `gui/src/renderer/run/run-screen.ts:237`, `gui/src/renderer/report/report-screen.ts:261`). `output-layout.ts:84` 주석("the GUI as well")과 다르다(검토 `decisions-review-codex4-01` L4가 한국어 보고서로 재현했다).
 - **정할 것:** 두 항목의 글을 고른 언어로 보일지.
 - **왜 사용자 결정인가:** PM 결정 DR-57이 "분석 작업의 확인 항목 글의 언어는 고정 값이 바뀌므로 사용자에게 묻는다"고 했고, 상태는 "상태 미확인"이다(`docs/decision-register.md:591`). 사용 안내도 "사용자에게 묻기로 했다(DR-57)"고 적는다(`docs/usage.md:1433`). CP-21·CP-22의 질문 목록에 있었고(`docs/pm-status.md:1042`, `:1026`) 그 뒤 정한 기록이 없다.
 - **근거:** 원 조사는 "언어별로 둘지는 PM이 정할 일"이라 적었고(`docs/reviews/2026-11-13-u19-korean-gaps-survey.md:189`, `:193`), 그 뒤 DR-57이 사용자에게 묻기로 했다. 선례: `PRIVATE_REVIEW_ITEM`은 기록을 영어로 두고 사람 출력만 카탈로그 글(`review.item.no_identifying_values`)로 바꾼다.
@@ -658,32 +659,20 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 **결정 뒤 크기와 검증:** 가는 문서 2~5줄 [추정]이고 검증은 링크 확인이다. 나는 고른 방식에 따른다. 실제 API는 필요 없다.
 
-## 28. OpenAI가 되돌려 보내는 앞 응답 항목의 가림
+## 28. 빠짐 (PM 판단)
 
-- **요약:** OpenAI 경로는 다음 요청에 앞 응답의 항목(모델 문장, 도구 호출 인자 포함)을 제공자가 보낸 그대로 다시 보낸다(`src/model/openai/index.ts:364`). 이 항목은 가림 게이트를 지나지 않아, 모델이 등록된 가릴 값을 스스로 문장에 쓰면 그 값이 같은 제공자에게 다시 간다(`docs/privacy.md:288`). Anthropic 경로는 엔진이 가린 문장을 다시 보낸다(같은 줄). 지금은 민감정보 문서 10절과 13절에 한계로 적혀 있다(`:288`, `:364`).
-- **정할 것:** 한계로 받아들일지, 다시 보내는 항목도 가릴지.
-- **왜 사용자 결정인가:** 설계 대조 조사가 사용자 결정으로 넘겼고(`docs/reviews/2026-11-13-design-gap-survey.md:271`, `:102` "사용자 질문 대기"), CP-20~CP-27의 질문 목록에 있었다(`docs/pm-status.md:1058`, `:995`, `:942`). 정한 기록은 없다. 다만 검토 R-22는 "사용자에게 물을 질문은 없다"고 적었다(`docs/reviews/2026-11-12-r22-review-openai-adapter.md:118`).
-- **근거:** R-22 I-2(`:94–97`): 제공자가 이미 낸 값이므로 새로 알리는 것은 없다. 로컬의 원문(도구 결과, 파일 내용)은 여전히 가린 뒤 보낸다(`docs/privacy.md:288`). 추론 항목은 암호문이라 가리거나 검사할 수 없다(`:364`).
-
-**선택지**
-
-- 가. 한계로 받아들인다. 문서는 이미 맞다. 남는 문제: 모델이 쓴 등록 값이 같은 제공자에게 다시 간다.
-- 나. 다시 보내는 항목도 가린다. 조사의 메모대로 "가리면 실제 API가 그 항목을 받는지 확인해야 한다"(`docs/reviews/2026-11-13-design-gap-survey.md:271`). 추론 항목은 가릴 수 없어 남는다.
-
-**기록의 권고:** 검토 R-22는 이것을 설계의 결과로 보고 문서에 적으라고 했다(`docs/reviews/2026-11-12-r22-review-openai-adapter.md:94`, 적혀 있다). PM 권고는 없다.
-
-**결정 뒤 크기와 검증:** 가는 기록 한 줄이다. 나는 OpenAI 어댑터와 시험 [추정]에 더해 실제 OpenAI API 확인이 필요하다(사용자 실행, 6번과 같은 종류).
+- 28번: 빠짐(PM 판단, 2026-12-23). OpenAI가 되돌려 보내는 앞 응답 항목의 가림은 검토 R-22가 "사용자에게 물을 질문은 없다"고 했고 남은 선택지(한계)가 바꾸는 것이 없어 사용자 결정 목록에서 뺐다. 까닭과 근거는 아래 "이 문서에 없는 것"에 옮겼다. 번호는 비워 두지 않고 그대로 둔다.
 
 ## 29. `--version --json`과 `--goal-file` (AXM-19)
 
-- **요약:** `codaryn --version --json`은 `invalid_arguments`(`version_no_json`)로 거부된다(`src/cli/help.ts:168`, `docs/cli-contract.md:314`). 목표는 위치 인자나 `--goal`로만 주고 파일이나 표준 입력으로 줄 수 없다(`src`·`gui/src`에 `goal-file` 0건). AX 점검 AXM-19는 다른 에이전트가 판과 기능을 미리 물을 수 없고, 긴 목표나 따옴표가 든 목표를 셸 인자로 주기 어렵다(Windows에서 특히)고 적었다(`docs/design/ax-midpoint-review.md:459–465`).
+- **요약:** `codaryn --version --json`은 `invalid_arguments`(`version_no_json`)로 거부된다(`src/app/input/args.ts:548`, `docs/cli-contract.md:314`). 간편 형식(위치 인자, `--workspace`와 `--goal`)에서는 목표만 담은 파일이나 표준 입력으로 목표를 줄 수 없다(`src`·`gui/src`에 `goal-file` 0건). 작업 파일(`run --task <task.json>`)의 `goal`로는 줄 수 있다(`docs/cli-contract.md:36`·`:66`, `src/app/input/args.ts:54`). AX 점검 AXM-19는 다른 에이전트가 판과 기능을 미리 물을 수 없고, 긴 목표나 따옴표가 든 목표를 셸 인자로 주기 어렵다(Windows에서 특히)고 적었다(`docs/design/ax-midpoint-review.md:459–465`).
 - **정할 것:** `--version --json`을 둘지, `--goal-file`을 둘지.
 - **왜 사용자 결정인가:** CP-22·CP-24가 "기존 JSON 필드를 바꾸는 종류의 AX 지적(AXM-12, AXM-19)"을 사용자 질문으로 모았다(`docs/pm-status.md:1026`, `:995`). AX 점검은 "기존 출력 변화 없음"이라 했지만(`docs/design/ax-midpoint-review.md:470`), 지금 그 조합은 계약의 오류 표에 있는 거부다(`docs/cli-contract.md:314`). 기존 JSON 계약을 깨는 변경은 사용자 결정 DR-48이 두 곳으로 한정했다(`docs/decision-register.md:582`).
 - **근거:** 개선안(`docs/design/ax-midpoint-review.md:467–468`): 버전 JSON의 꼴, 그리고 "`--goal-file <작업 공간 밖 파일>`. 표준 입력보다 기존 규칙(파일 위치 검사, 키 검사)에 맞는다".
 
 **선택지**
 
-- 가. 유지.
+- 가. 유지. 긴 목표는 지금처럼 작업 파일의 `goal`로 준다.
 - 나. `--version --json`을 더한다(개선안의 꼴). `version_no_json` 거부는 없어진다.
 - 다. `--goal-file`을 더한다. 나와 다는 함께 고를 수 있다.
 
@@ -719,15 +708,15 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **요약:** 30번과 같은 메모의 두 행이다.
   - (4) AXM-10: 시작 줄 아래에 권한 요약 한 줄(도구·보호 경로·명령 규칙·가릴 값·검증·한도의 개수)을 더하고, doctor에 `permissions` 항목(늘 ok, 개수만)을 더한다. 지금은 둘 다 없다: doctor 항목은 14개이고(`src/contracts/commands.ts:170–185`) 시작 줄은 제공자만 말한다(`src/i18n/en.ts:155`).
   - (10) C-11: doctor에 등록할 변수(`privacy.secretEnv`)가 다 있는지 보는 항목을 더하고 값은 싣지 않는다. 지금 doctor는 그 변수를 보지 않고(`src/app/doctor.ts`에 `secretEnv` 0건) `run`만 `secret_env_missing`으로 멈춘다(`src/app/prepare.ts:752`).
-- **정할 것:** 권한 요약(진행 줄과 doctor를 따로)과 doctor의 가릴 값 점검을 할지. 점검을 한다면 doctor가 변수 이름을 보여도 되는지(N-14 예외).
-- **왜 사용자 결정인가:** doctor 항목이 늘면 고정 시험 sp0와 `DOCTOR_CHECK_IDS`가 바뀐다(메모의 묶음 2). CP-26이 "권한 요약과 doctor 항목", "doctor의 가릴 값 점검"을 사용자 질문으로 모았다(`docs/pm-status.md:962`). N-14는 문구 매개변수를 숫자·고정 코드·스키마 필드 위치·고정 표시 문자열로 한정한다(`docs/decision-register.md:255`). 그 예외를 누가 정할지는 기록이 갈린다: 설계 대조 조사는 PM(`docs/reviews/2026-11-13-design-gap-survey.md:277`), 메모는 사용자에게 함께 묻자고 했다.
+- **정할 것:** 권한 요약(진행 줄과 doctor를 따로)을 할지, doctor에 가릴 값 점검 항목을 더할지(고정 `DOCTOR_CHECK_IDS`를 바꿈, `docs/cli-contract.md:794`).
+- **왜 사용자 결정인가:** doctor 항목이 늘면 고정 시험 sp0와 `DOCTOR_CHECK_IDS`가 바뀐다(메모의 묶음 2). CP-26이 "권한 요약과 doctor 항목", "doctor의 가릴 값 점검"을 사용자 질문으로 모았다(`docs/pm-status.md:962`). 점검이 변수 이름을 보여도 되는지(N-14 예외)는 여기서 묻지 않는다. N-14는 문구 매개변수를 숫자·고정 코드·스키마 필드 위치·고정 표시 문자열로 한정하고(`docs/decision-register.md:255`), 그 예외는 설계 대조 조사가 PM 몫으로 적었다(`docs/reviews/2026-11-13-design-gap-survey.md:277`). 메모는 사용자에게 함께 묻자고 했지만, PM 판단(2026-12-23)으로 이 항목은 점검 항목을 더하는 것만 묻는다.
 - **근거:** UX 설계의 제안 "가릴 값 N개: 이름 A, B — 모두 설정됨"(`docs/design/ux-design.md:93`). 조사의 "CLI doctor에 secretEnv 점검이 없다"(`docs/reviews/2026-11-13-design-gap-survey.md:117`).
 
 **선택지**
 
 - 가. 그대로 둔다.
-- 나. 메모의 권장대로 한다: (4)는 진행 줄 요약과 doctor 항목을 나눠 정하고, (10)은 doctor 항목을 더하되 "환경 변수 이름 꼴을 통과한 이름만" 싣는다.
-- 다. 고른 것만 한다. 메모가 견준 다른 안으로 이름 없이 개수만 싣는 가릴 값 점검이 있다(메모는 어느 변수가 없는지 알 수 없어 고치는 법이 되지 않는다고 적었다).
+- 나. 메모의 권장대로 한다: (4)는 진행 줄 요약과 doctor 항목을 나눠 정하고, (10)은 doctor 항목을 더한다. 이름을 싣는 꼴은 PM이 정한다(메모의 권장은 "환경 변수 이름 꼴을 통과한 이름만", 견준 다른 안은 이름 없이 개수만).
+- 다. 고른 것만 한다.
 
 **기록의 권고:** 작업자 메모: (4) "한다. 단, 진행 줄과 doctor를 나눠 묻는다", (10) "한다. 변수 이름을 싣는 N-14 예외를 함께 묻는다. 권장은 '환경 변수 이름 꼴을 통과한 이름만 싣는다'". AX 점검은 권한 요약 단위(AX-U8)를 "고정 값이 가장 넓게 바뀜"으로 적었다(`docs/design/ax-midpoint-review.md:629`). PM 권고는 없다.
 
@@ -769,7 +758,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 - **요약:** doctor의 `workspace` 항목은 폴더가 있는지만 본다(`src/app/doctor.ts:376–382`). GUI 설계의 경고 둘(막지 않음)인 "Git 저장소가 아님(파일 정리 작업에서는 반드시 보인다)"과 "넓은 폴더(드라이브 루트, 사용자 홈, "문서" 전체 등)"는 없다(`docs/design/standalone-gui.md:143`, `docs/reviews/2026-11-13-design-gap-survey.md:118` "없음"). UX 설계에서도 Git 아닌 작업 공간 경고는 "[제안]이며 결정 전"이다(`docs/design/ux-design.md:283`).
 - **정할 것:** 넓은 폴더 경고를 둘지와 그 기준, Git 아닌 작업 공간 경고를 둘지.
-- **왜 사용자 결정인가:** CP-26이 "넓은 폴더 경고의 기준"을 사용자 질문으로 모았다(`docs/pm-status.md:962`). 그러나 그 기준을 낸 작업자 메모(U-275, Git 밖 `.worktrees/claude-general/.codaryn/report-c14-wide-folder.md`)는 "사용자 결정은 필요 없다. 기준(1절 표)은 PM이 정하면 된다"고 적었다(`:76`). Git 아닌 작업 공간 경고를 모든 폴더에 띄우면 고정 시험 sp0의 `workspace`가 `warn`이 된다(메모 `:64`).
+- **왜 사용자 결정인가:** CP-26이 "넓은 폴더 경고의 기준"을 사용자 질문으로 모았다(`docs/pm-status.md:962`). 그러나 그 기준을 낸 작업자 메모(U-275, Git 밖 `.worktrees/claude-general/.codaryn/report-c14-wide-folder.md`)는 "사용자 결정은 필요 없다. 기준(1절 표)은 PM이 정하면 된다"고 적었다(`:76`). 메모에 따르면 넓은 폴더 절반은 고정 출력에 닿지 않는다: sp0의 `workspace`는 `ok` 그대로이고 점검 id도 14개 그대로이며, 카탈로그 id 넷이 는다(메모 `:57–61`). 다만 넓은 폴더에서 doctor는 `warn`이라 종료 코드 3을 내므로 doctor를 부르는 스크립트에는 결과가 달라진다(메모 `:44`, `DOCTOR_EXIT_CODES` `src/contracts/commands.ts:216`). 이 둘을 보고 사용자 질문으로 둘지는 PM이 나중에 판단한다. Git 아닌 작업 공간 경고를 모든 폴더에 띄우면 고정 시험 sp0의 `workspace`가 `warn`이 된다(메모 `:64`).
 
 **선택지**
 
@@ -780,6 +769,24 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 **기록의 권고:** 작업자 메모: 경로만으로 정하고(`:11`) 파일 수 기준은 넣지 않으며(`:24`), 이행 뒤에 하고(`:38`, 이행은 끝났다), Git 절반은 정리 작업일 때만 따로 정한다(`:64–67`). PM 권고는 없다.
 
 **결정 뒤 크기와 검증:** 메모 어림으로 합계 약 250줄이다(`:76`). 검증은 doctor unit과 sp0이고, GUI 작업 공간 화면에도 보이면 GUI 시험(25번)이 따른다 [추정]. 실제 API는 필요 없다.
+
+## 35. 쓰기 도중 강제 종료 뒤 남는 임시 파일
+
+- **요약:** 작업 공간 쓰기는 대상 옆에 임시 파일 `.<이름>.<16진>.codaryn-tmp`를 만들어 다 쓴 뒤 바꿔 넣는다(`src/workspace/workspace.ts:296–312`). 그래서 쓰기 도중 프로세스가 강제로 끝나도 대상은 전·후·없음(새 파일) 가운데 하나이고 반쯤 쓴 내용은 없다(시험 `tests/integration/s03-t7-kill-during-write.test.ts`, main 병합 `d83ffee8`). 그러나 그 임시 파일은 대상 옆에 남고 지우는 코드가 없다(`codaryn-tmp`는 `src/workspace/workspace.ts:298`과 `src/app/workspace-text.ts:505`에만 있다). 남은 파일은 새 내용 일부를 담은 작업 공간 파일이라 다음 실행이나 도구(목록·읽기·검색)에 보일 수 있다.
+- **정할 것:** 남는 임시 파일을 한계로 둘지, 치우거나 감출지, 만드는 자리를 바꿀지.
+- **왜 사용자 결정인가:** 고치는 안은 보안에 민감한 쓰기 길(파일을 지우는 새 쓰기 동작, 임시 파일의 자리)이나 도구 출력을 앞선 기록 없이 바꾼다. 그래서 1번(IR21) 선례를 따른다. 시험 단위도 처리 방법을 "사용자 결정 대기"로 넘겼다(`s03` 머리 주석, main `713aa33a`의 `docs/testing.md:130` T7 행).
+- **근거:** codex-worker-4의 탐침(Git 밖 `.worktrees/claude-store/.codaryn/session-comms/security-gaps-codex4-01/report.md`): main에서 64 MiB 쓰기를 8회 강제 종료했더니 대상은 전 6·없음 1·후 1이고 반쯤 쓴 내용은 0이었지만, 8회 중 6회 임시 파일이 남았다. T7 시험(`t7-atomic-codex4-01`)은 잔여를 단언하지 않고 시도 폴더째 지운다.
+
+**선택지**
+
+- 가. 한계로 둔다. 문서에만 적는다. 남는 문제: 임시 파일이 작업 공간에 남아 다음 실행·도구에 보인다.
+- 나. 실행 시작 때 오래된 `.codaryn-tmp`를 치운다. 파일을 지우는 새 쓰기 동작이 생긴다.
+- 다. 도구(목록·읽기·검색)가 그 임시 파일을 무시한다. 도구 출력이 바뀐다.
+- 라. 임시 파일을 같은 볼륨의 `.codaryn/` 아래에 만든다. 쓰기 길이 바뀌고 상태 폴더 검사와 맞물린다.
+
+**기록의 권고:** 권고 없음.
+
+**결정 뒤 크기와 검증:** 가는 문서 몇 줄이다. 나·다·라는 쓰기 길이나 도구 코드와 시험이 따르고, 크기 어림은 기록에 없다. 고치면 `s03`이 잔여도 단언하게 할 수 있다 [추정]. 실제 API는 필요 없다.
 
 ## 이 문서에 없는 것
 
@@ -794,3 +801,6 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
   - 보고서 언어(Q-1~5, Q-7): 사용자 결정 DR-77(`docs/decision-register.md:621`).
   - macOS·Linux 지원 범위는 4번, 수동 점검의 시점은 7번, GUI 패키징은 9번에 있다.
   - AXM-13의 기계용 진행 이벤트(`--events jsonl`) 연결: PM 판단 DR-46이 DR-20에 따라 하지 않기로 했다(`docs/decision-register.md:580`). 최소안(시작 줄의 실행 id)은 30번의 (9)다.
+- 28번(OpenAI가 되돌려 보내는 앞 응답 항목의 가림): PM 판단으로 뺐다(2026-12-23, 작업 지시 `decisions-fix-codex2-01`).
+  - 사실: OpenAI 경로는 앞 응답의 항목(모델 문장, 도구 호출 인자 포함)을 제공자가 보낸 그대로 다시 보내 가림 게이트를 지나지 않는다(`src/model/openai/index.ts:364`). 모델이 등록 값을 스스로 쓰면 그 값이 같은 제공자에게 다시 간다. 민감정보 문서 10절과 13절에 한계로 적혀 있다(`docs/privacy.md:288`, `:364`).
+  - 까닭: 검토 R-22는 이를 설계의 결과로 보고 문서에 적으라 했고(`docs/reviews/2026-11-12-r22-review-openai-adapter.md:94`·`:99`, 적혀 있다) "사용자에게 물을 질문은 없다"고 했다(`:118`). 설계 대조 조사는 사용자 결정으로 넘겼지만(`docs/reviews/2026-11-13-design-gap-survey.md:271`), 남은 선택지인 한계는 바꾸는 것이 없다. 가리는 안은 실제 OpenAI API가 그 항목을 받는지 먼저 확인해야 한다(같은 줄).

@@ -52,7 +52,7 @@ import type { CliEnvironment } from "./run.js";
 import { runRuns } from "./runs.js";
 import { locateInWorkspace, relateRealPaths } from "../app/input/security/index.js";
 import { envValue, knownKeyValues } from "../app/input/settings.js";
-import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
 import { askLine as readLine } from "./terminal.js";
 // N-D 4.4: the explained error with the lock hint (kept apart from the command imports above).
 import { explainedErrorText } from "./error-text.js";
@@ -237,7 +237,9 @@ async function dispatch(): Promise<{ readonly outcome: CommandOutcome; readonly 
       // U-220 (U-201): a lock this revert could not release is told after its lists.
       if (outcome.output.kind === "revert") writeHuman(human.output.revertSummary(outcome.output, outcome.lockLeft === true ? { lockLeft: true } : undefined));
       if (outcome.hint !== undefined) writeHuman(outcome.hint);
-      return plain(outcome);
+      // R-103 M-1 (PM, current-key-gaps): the JSON line with the key values set now hidden in every
+      // string (the reverted and skipped paths), as the summary above; one without is as before.
+      return plain({ ...outcome, output: hideKeysInStrings(outcome.output, currentKey()) });
     }
     case "report":
       return plain(await runReport({ argv, cwd: process.cwd(), env: process.env, language: language(null), listRuns, announceLatest }));

@@ -379,7 +379,9 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
   }, args, value, hooks);
   if (questionFailed) throw questionError;
   if (end.kind === "error") return end.outcome;
-  if (end.kind === "applied") return { output: end.result, exitCode: end.result.exitCode };
+  // R-103 M-1 (PM, current-key-gaps): the ApplyResult line with the key values set now hidden in every
+  // string (the applied actions' paths, the notices), as the text hides them; one without is as before.
+  if (end.kind === "applied") return { output: hideKeysInStrings(end.result, knownKeyValues(io.env)), exitCode: end.result.exitCode };
   // carried means approval succeeded, even if runLife refused before runReady (e.g. a lock).
   // The old CLI wrote this notice before trying the run; failed approval must not write it.
   announceRun();

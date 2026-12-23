@@ -40,6 +40,15 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-116, 2026-12-23) — 가림 틈 고침 묶음, 시험 건너뜀 정리, 결정 23번
+
+- **가림 고침(모두 PM 범위: privacy.md·계약이 이미 약속한 가림, 작성자가 아닌 세션 검토, 보드 뒤 푸시):** 검증기 id(`d62cb053`), 검증기가 규칙 글·마크다운 항목·`data_checks` 열 이름을 가린 뒤 자름(`9bd4c1fe`, 긴 등록 값 앞부분이 재수정 요청으로 모델까지 가던 길을 막음), `plan --json`·앱 `plan()`·`checkApply`(`ce96334a`·`8a2426d7`·`ff1b9aee`, 손상된 계획 실행은 셋 다 `invalid_run_record`), `run`·`apply`·`review` JSON의 글 필드와 run의 사람 줄에서 등록되지 않은 지금 키(`cbbfe3ec`·`f259366c`; **PM 판단:** JSON의 경로는 R-49·사용자 결정 DR-48에 따라 저장된 그대로이고 한계로 13절에 적음), 잠금 문구의 실행 id는 생성 꼴만, `models --json`은 문자열마다 가림(`09c154f5`).
+- **시험:** 보드의 건너뜀 15건 점검(정당 13), 맨 `catch`로 아무 오류나 건너뛰던 시험 35곳을 권한·지원 오류만 건너뛰게(`3cddca25`, `e784878d`), 4 GiB 경계 상시 시험. 건너뜀 수는 그대로다.
+- **문서:** 결정 문서 23번(task id에 든 등록 값, 권고 없음, `4d6241a3`·`efbb8df9`), 오늘 변경에 맞춘 계약·privacy·usage(`f259366c`·`5ce6a703`, 드리프트 고침은 검토 중).
+- **보드(판 `5ce6a703`, 설정 폴더 가둠, GUI 생략):** build 통과, unit 5,050건 5,036 통과·실패 0·취소 0·건너뜀 14·TODO 0, integration 692건 691 통과·실패 0·건너뜀 1.
+- **멈춘 것:** codex-worker의 읽기 전용 점검(자르기·바꾸기 뒤 가림 전수)이 10:0x부터 Workflow 도구의 승인 화면("Run a dynamic workflow?")에서 멈춰 있다. 승인 화면은 사용자 몫이라 PM은 답하지 않고 기다린다(다른 길로 돌리면 같은 조사가 겹침). 작업 지시에는 "하위 에이전트는 Agent 도구, Workflow 도구는 쓰지 않음"을 넣었다.
+- **사용자 결정 대기:** [결정 문서](operations/pending-user-decisions.md) 1~23번, GUI 의존성 설치 승인(GUI 시험 발견 — 단언을 삼키는 `u123-review-lows` 등 — 은 그 뒤 단위).
+
 ## 진행 요약 (CP-115, 2026-12-23) — 설계·구조 문서 사실 맞춤, R-36, 가림 틈 고침
 
 - **문서(모두 작성자가 아닌 세션 검토, 검토 반영 뒤 PM 차이 확인):** architecture.md·implementation-map.md·.env.example·general-tasks.md(`fb58cd4d`), adapter-contract.md(`00e18e72`, 만들지 않은 프로세스 밖 어댑터에 DR-20 표시, 단계 5 줄은 결정 22번 대기, AC-D16 결정 줄 그대로 + PM 주석), standalone-gui.md(`d3275a46`), 결정 문서 20~22번·testing·development-workflow를 사용자 결정 Q-1에 맞춤·R-36 문서·등록부 DR-63·DR-72 PM 주석(상태 칸, `9de365b6`·`95a87ace`). DR-67은 승인의 한계(작업 공간 한 곳 설치, Electron 내려받지 않음, 로컬 꾸러미)와 그 밖의 GUI 의존성 설치·서명·설치 파일·게시가 승인 전임을 적었다.

@@ -18,7 +18,9 @@ import { FAKE_SECRET, SECRET_ENV, WRITE_NOTES, appEnvironment, runDir, setupRun,
 const TAB_VALUE = ["fake-note-value-with", "tab-0042"].join("\t");
 const LF_VALUE = ["fake-note-line-one", "fake-note-line-two"].join("\n");
 const SPLIT_VALUE = "fake-secret-note-value-0042";
-const VALUES = { NOTE_TAB: TAB_VALUE, NOTE_LF: LF_VALUE, NOTE_SPLIT: SPLIT_VALUE };
+/** note-remask (review note-numbers-review-codex4-01 L1): a registered value with a `?` in it. */
+const QMARK_VALUE = ["fake", "note-value-0042-long"].join("?");
+const VALUES = { NOTE_TAB: TAB_VALUE, NOTE_LF: LF_VALUE, NOTE_SPLIT: SPLIT_VALUE, NOTE_QMARK: QMARK_VALUE };
 const TOKENS = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
 
 /** Every 8-character piece of `value` (TAB and LF left out of it) found in `text`. */
@@ -28,7 +30,7 @@ function pieces(text: string, value: string): number {
   return found;
 }
 
-/** A run awaiting review with the three values registered, then a review with `note`; the stored note. */
+/** A run awaiting review with the values registered, then a review with `note`; the stored note. */
 async function storedNote(note: string): Promise<string> {
   const base = await setupRun({}, { workflowRef: "analyze", privacy: { secretEnv: [SECRET_ENV, ...Object.keys(VALUES)] } }, [WRITE_NOTES, { text: "done" }]);
   const app = createCodarynApp(await appEnvironment(base, { env: { [SECRET_ENV]: FAKE_SECRET, ...VALUES } }));
@@ -53,6 +55,18 @@ describe("review note: registered values are masked before control characters ar
     );
     assert.equal(note.startsWith("checked: "), true, note);
     assert.equal(/[\u0000-\u001f]/.test(note), false, note);
+  });
+
+  test("a control character where a registered value has a ?: the cleaned note is masked again, a token, no piece", async () => {
+    // Masking first finds nothing (a TAB is not the value's `?`); cleaning then turns the TAB into
+    // "?" and writes the registered value itself, so the cleaned note is masked once more.
+    const note = await storedNote(`checked: ${QMARK_VALUE.replace("?", "\t")} done`);
+    assert.deepEqual(
+      { tokens: (note.match(TOKENS) ?? []).length, whole: note.includes(QMARK_VALUE), pieces: pieces(note, QMARK_VALUE.split("?")[1] as string) },
+      { tokens: 1, whole: false, pieces: 0 },
+      note,
+    );
+    assert.match(note, new RegExp(`^checked: ${PRIVACY_TOKEN_PATTERN_SOURCE} done$`), note);
   });
 
   test("a control character outside a value is still replaced by ?, beside the token", async () => {

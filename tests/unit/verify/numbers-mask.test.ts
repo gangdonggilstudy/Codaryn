@@ -131,6 +131,30 @@ describe("data_checks: no number made from a cell holding a registered value", (
   });
 });
 
+describe("data_checks: a registered value the JSON literal's escapes write is masked before the cut", () => {
+  // note-remask: a name with `\`, `"` or a LF becomes `\\`, `\"` or `\n` in its literal, which can be a
+  // registered value the raw name did not hold. The engine masks the evidence again (run-verify.ts),
+  // but not a value the 76-unit cut has already cut: so the literal is masked again before the cut.
+  const ESCAPES = [
+    ["a backslash", ["fake", "note-value-0042-long"].join("\\\\"), "\\"],
+    ["a quote", ["fake", "note-value-0042-quote"].join('\\"'), '"'],
+    ["a LF", ["fake", "note-value-0042-lines"].join("\\n"), "\n"],
+  ] as const;
+  const escMask = gatewayMask(ESCAPES.map(([, value]) => value));
+  for (const [label, value, raw] of ESCAPES) {
+    test(`${label}: no piece of the value, after the engine's mask too`, async () => {
+      const name = `${"c".repeat(60)}${value.replace(raw === "\n" ? "\\n" : raw === '"' ? '\\"' : "\\\\", raw)}`;
+      const run = await withWorkspace({ "t.csv": "id,acct\n1,2\n" }, async (workspace) => {
+        const runner = createVerifierRunner({ workspace, commandRunner: noCommands, mask: escMask });
+        return runner.run({ id: "data", kind: "data_checks", rules: [{ type: "table_shape", table: csv("t.csv"), columns: ["id", name] }] }, new AbortController().signal);
+      });
+      const texts = [run.evidence, ...run.checked, ...run.limits].map((text) => escMask(text) ?? "(not masked)");
+      const found = texts.reduce((sum, text) => sum + [...Array(value.length - 7).keys()].filter((i) => text.includes(value.slice(i, i + 8))).length, 0);
+      assert.equal(found, 0, JSON.stringify(texts));
+    });
+  }
+});
+
 describe("data_checks: a column name is masked before it becomes a JSON literal", () => {
   for (const [label, separator] of [["LF", "\n"], ["TAB", "\t"]] as const) {
     test(`a registered value split by a ${label} in a rule's column name: a token, no piece`, async () => {

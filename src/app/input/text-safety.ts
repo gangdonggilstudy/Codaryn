@@ -145,8 +145,20 @@ const CUT_MARKS: readonly { readonly pattern: RegExp; readonly after: boolean }[
  */
 export interface KeyCutMarks {
   readonly atEnd?: boolean;
+  /**
+   * mask-fp-cost (PM, output-key-pieces review L-2): `false` for a text shown as written (the GUI file
+   * view, a listed name), which no cut and no key-shape step made: neither the shape step's form nor a
+   * key's piece next to a cut mark is looked for there (`…` is the person's own text, and a match would
+   * make the file read-only). Whole keys and key shapes are hidden as before.
+   */
+  readonly pieces?: false;
 }
 
+/**
+ * mask-fp-cost (output-key-pieces review L-4): at most this many keys' shape forms are kept, the oldest
+ * dropped first, so a long-lived process (the GUI host) does not keep every key value it has seen.
+ */
+const MAX_SHAPED_FORMS = 8;
 const shapedForms = new Map<string, string | null>();
 
 /**
@@ -159,6 +171,10 @@ function shapedForm(key: string): string | null {
   if (form === undefined) {
     const shaped = safeModelText(key, (text) => ({ ok: true, text: text as MaskedText }));
     form = shaped === null || shaped === key || shaped === HIDDEN_KEY_MARKER ? null : shaped;
+    if (shapedForms.size >= MAX_SHAPED_FORMS) {
+      const oldest = shapedForms.keys().next();
+      if (oldest.done !== true) shapedForms.delete(oldest.value);
+    }
     shapedForms.set(key, form);
   }
   return form;
@@ -272,7 +288,7 @@ function keySpans(text: string, currentKey: KnownKeys, cut: KeyCutMarks): [numbe
     for (let at = forSkeletons.stripped.indexOf(skeleton); at !== -1; at = forSkeletons.stripped.indexOf(skeleton, at + skeleton.length)) addSkeleton(at, skeleton.length);
   }
   // key-pieces-tail (review L-4, X-2): no spread of an array of unknown size into a call.
-  for (const span of keyPieceSpans(text, keys, cut)) spans.push(span);
+  if (cut.pieces !== false) for (const span of keyPieceSpans(text, keys, cut)) spans.push(span);
   return spans;
 }
 
@@ -331,14 +347,8 @@ export function gatewayPlaces(privacy: PrivacyGateway): RegisteredPlaces {
         const last = text.length - after.length;
         if (last > at && text.endsWith(after) && maskOf(text.slice(at, last)) === token) end = last;
       } else {
-        for (let candidate = text.indexOf(after, at + 1); candidate !== -1; ) {
-          if (maskOf(text.slice(at, candidate)) === token) {
-            end = candidate;
-            break;
-          }
-          const next = text.indexOf(after, candidate + 1);
-          candidate = next > candidate ? next : -1;
-        }
+        end = tokenEnd(text, at, token, maskOf);
+        if (end >= 0 && !text.startsWith(after, end)) end = -1;
       }
       if (end < 0) return null;
       places.push({ start: at, end, mark: token });
@@ -346,6 +356,44 @@ export function gatewayPlaces(privacy: PrivacyGateway): RegisteredPlaces {
     }
     return text.slice(at) === masked.slice(cursor) ? places : null;
   };
+}
+
+/**
+ * mask-fp-cost (shared-mask-spans review): where the stretch `token` stands for ends, when it starts at
+ * `at`: the shortest window from `at` whose masked form begins with `token`. Shorter windows hold only part
+ * of the matched string, longer ones begin with the same token, so the window is doubled until it does and
+ * then halved back. Its cost follows the stretch, not the text: trying each place the next raw text appears
+ * took a mask of a growing slice each time and reached the end of the text when nothing matched. -1 when
+ * no window does (or the gateway cannot mask).
+ */
+function tokenEnd(text: string, at: number, token: string, maskOf: (text: string) => string | null): number {
+  const room = text.length - at;
+  const begins = (width: number): boolean | null => {
+    const masked = maskOf(text.slice(at, at + width));
+    return masked === null ? null : masked.startsWith(token);
+  };
+  let low = 0;
+  let high = 1;
+  for (;;) {
+    const width = Math.min(high, room);
+    const found = begins(width);
+    if (found === null) return -1;
+    if (found) {
+      high = width;
+      break;
+    }
+    if (width >= room) return -1;
+    low = width;
+    high = width * 2;
+  }
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    const found = begins(middle);
+    if (found === null) return -1;
+    if (found) high = middle;
+    else low = middle;
+  }
+  return at + high;
 }
 
 /**

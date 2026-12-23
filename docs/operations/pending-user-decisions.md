@@ -554,9 +554,9 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 ## 23. task id에 쓴 가릴 값
 
-- **요약:** task의 `id`(패턴 `^[A-Za-z0-9._-]{1,64}$`, `src/contracts/task.ts:19`)가 등록한 가릴 값이거나 그 값을 담으면, id는 원문 그대로 남는다. 실행 기록의 `run_started.taskId`(`src/engine/run-converse.ts:117`), 실행 결과의 `taskId`(`src/engine/index.ts:222`), 적용 기록 `apply_started`와 `ApplyResult`(`src/engine/apply.ts:359, 576`), `report`의 Markdown 머리(`src/presentation/report-core.ts:135, 260`)와 `--json`이다. GUI의 기록·보고서는 제어 문자와 키 모양만 거른다(`gui/src/engine-host/history.ts:75`, `gui/src/engine-host/report.ts:87`). 실행 목록이 키 모양 id를 가리는 규칙(N-24 (b), `docs/cli-contract.md:1127`)은 등록 값을 다루지 않는다. 민감정보 문서의 "journal, result.json | 가림본 필드만 받는다"(`docs/privacy.md:122`)의 예외인데, 지금 문서에는 적혀 있지 않다.
+- **요약:** task의 `id`(패턴 `^[A-Za-z0-9._-]{1,64}$`, `src/contracts/task.ts:19`)가 등록한 가릴 값이거나 그 값을 담으면, id는 원문 그대로 남는다. 실행 기록의 `run_started.taskId`(`src/engine/run-converse.ts:117`), 실행 결과의 `taskId`(`src/engine/index.ts:222`), 적용 기록 `apply_started`와 `ApplyResult`(`src/engine/apply.ts:359, 576`), `report`의 Markdown 머리(`src/presentation/report-core.ts:135, 260`)와 `--json`이다. GUI의 기록·보고서는 제어 문자와 키(키 모양·지금 설정된 API 키 값)만 거르고 등록 값은 거르지 않는다(`gui/src/engine-host/history.ts:75`, `gui/src/engine-host/report.ts:87`). 실행 목록이 키 모양 id를 가리는 규칙(N-24 (b), `docs/cli-contract.md:1127`)은 등록 값을 다루지 않는다. 민감정보 문서의 "journal, result.json | 가림본 필드만 받는다"(`docs/privacy.md:122`)의 예외인데, main `d62cb053`에서 13절(`docs/privacy.md:329`)에 한계로 적혔다.
 - **정할 것:** 한계로 둘지, 준비 단계에서 그런 id를 거부할지, 보이는 곳만 가리고 실행 사이 비교는 다른 값으로 할지.
-- **왜 사용자 결정인가:** 기록에서 그 실행의 가림 게이트로 가리면 토큰이 실행마다 달라진다(`src/contracts/text.ts:38–39`). 그러면 계획 실행과 적용 실행의 task id 비교가 늘 "다른 task"가 된다. 적용은 거부되지 않지만 알림 `plan_task_differs`와 적용 질문의 다른 task 줄이 거짓으로 나온다(`src/app/apply-life.ts:315–317`, `src/engine/apply.ts:382–386` "told, not refused"). 실행 목록은 기록의 `taskId`를 패턴으로 검사하므로(`src/store/runs.ts:220`) 토큰이 든 실행을 손상으로 본다. 한 실행 안의 대조(`src/app/report-read.ts:361, 609`, `src/store/apply-revert.ts:564`)는 같은 게이트의 같은 토큰이라 맞는다[추정]. 그래서 가리기만으로는 안 되고, 막는 안은 입력 규칙(새 거부)이나 기록 형식·고정 출력을 바꾼다. 앞선 기록 없이 이것들이 바뀌므로 1번(IR21)·15·16번 선례를 따른다. 검증기 id는 이런 실행 사이 비교가 없어 PM이 가리기로 했다(진행 중 단위 `verifier-mask-fix-codex1-01`. main `213bae41`의 `src/engine/run-verify.ts:104`는 아직 `raw.id`).
+- **왜 사용자 결정인가:** 기록에서 그 실행의 가림 게이트로 가리면 토큰이 실행마다 달라진다(`src/contracts/text.ts:38–39`). 그러면 계획 실행과 적용 실행의 task id 비교가 늘 "다른 task"가 된다. 적용은 거부되지 않지만 알림 `plan_task_differs`와 적용 질문의 다른 task 줄이 거짓으로 나온다(`src/app/apply-life.ts:315–317`, `src/engine/apply.ts:382–386` "told, not refused"). 실행 목록은 기록의 `taskId`를 패턴으로 검사하므로(`src/store/runs.ts:220`) 토큰이 든 실행을 손상으로 본다. 한 실행 안의 대조(`src/app/report-read.ts:361, 609`, `src/store/apply-revert.ts:564`)는 같은 게이트의 같은 토큰이라 맞는다[추정]. 그래서 가리기만으로는 안 되고, 막는 안은 입력 규칙(새 거부)이나 기록 형식·고정 출력을 바꾼다. 앞선 기록 없이 이것들이 바뀌므로 1번(IR21)·15·16번 선례를 따른다. 검증기 id는 이런 실행 사이 비교가 없어 PM이 가리기로 했다(검증기 id는 main `d62cb053`에서 가린다: `src/engine/run-verify.ts:97`, `src/engine/apply.ts:262`).
 - **근거:** 검증기 가림 고침 단위가 재현하고 정리했다(Git 밖 보고 `.worktrees/claude-general/.codaryn/session-comms/verifier-mask-fix-codex1-01/report.md` 3절). 거부 쪽 선례로 키 값의 거부가 있다. 목표의 `key_in_goal`(`src/app/prepare.ts:478–479`)과 task·설정 파일의 `key_in_task`·`key_in_config`(`:523, 545`)인데, 대상은 API 키 값뿐이다. 등록 값 자체를 거부하는 것은 GUI 저장의 `text_refused`(`src/app/workspace-text.ts:476`, PM 결정 `docs/design/standalone-gui.md:492`)다. 기록에서 빼는 선례는 가림이 바꾸는 프로필 이름이다(DR-37 (d), `src/engine/run-converse.ts:108–111`).
 - **이 결정에 따라 함께 바뀌는 문서 줄**(main `213bae41`):
   - 가: `docs/privacy.md:122`(예외)와 13절(`:324` 아래 새 항목).
@@ -565,7 +565,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 **선택지**
 
-- 가. 유지(한계). 민감정보 문서 13절에 "task id에 가릴 값을 쓰지 않는다"는 한계를 적고 `:122`에 예외를 단다. 진행 중 단위가 13절에 같은 뜻의 한 줄을 더할 예정이다. 코드·기록·출력·시험은 그대로다. 남는 문제: 그런 id는 기록·`--json`·보고서 머리·GUI에 원문으로 남는다.
+- 가. 유지(한계). 민감정보 문서 13절에 "task id에 가릴 값을 쓰지 않는다"는 한계를 적고 `:122`에 예외를 단다. 13절에는 이미 그 한 줄이 있다(`docs/privacy.md:329`). 코드·기록·출력·시험은 그대로다. 남는 문제: 그런 id는 기록·`--json`·보고서 머리·GUI에 원문으로 남는다.
 - 나. 준비 단계(`src/app/prepare.ts`의 가릴 값을 모은 뒤)에서 등록 값이거나 등록 값을 담은 task id를 거부한다. 새 오류 코드(종료 코드·범주·두 언어 글·GUI 글·계약 표)를 만들거나 `invalid_task`에 새 hint만 단다.
   - 걸리는 명령: `run`, `apply`, `plan`, 메모가 있는 `review`, 앱의 읽기 명령과 적용 전 점검. `report`·`runs`·`revert`·`cleanup`은 준비 단계를 지나지 않아 걸리지 않는다[추정].
   - 남는 문제: 이미 기록된 실행은 그대로다. 가릴 값이 `quick`이면 간편 형식(고정 id `quick`, `src/contracts/config.ts:278`)이 모두 거부된다.
@@ -583,7 +583,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 ## 이 문서에 없는 것
 
-- 검증기 id에 등록한 가릴 값을 쓰는 경우는 실행 사이 비교가 없어 PM이 가리기로 정했다. 단위 `verifier-mask-fix-codex1-01`에서 진행 중이고 main `213bae41`에는 아직 없다. 그래서 넣지 않았다(23번의 task id와 다른 점).
+- 검증기 id에 등록한 가릴 값을 쓰는 경우는 실행 사이 비교가 없어 PM이 가리기로 정했다. 단위 `verifier-mask-fix-codex1-01`에서 main `d62cb053`(병합)에서 가린다. 그래서 넣지 않았다(23번의 task id와 다른 점).
 
 - 기준 뒤 main `56f0fdf3`의 CP-108 낮음 항목 점검이 "결정 필요로 넘길 것"으로 적은 R-33 L1, R-36 L-2, R-12 L-1, 14.1절 10행, R-13 L-2 동작안과 T-3 계약 문장(`docs/cli-contract.md:1344`)은 분류함(20·21번, R-36 L-2는 PM 단위로 닫힘(merge `f2e6d677`), 나머지 할 것 없음; CP-113, `docs/pm-status.md:49`).
 - 문서 정확성 점검의 N1·N2는 사용자 결정 기록과 어긋나지 않는 정리로 풀려 넣지 않았다(main `98ec25a9`에서 다시 확인).

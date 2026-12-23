@@ -446,7 +446,9 @@ export async function runReview(io: PlanCommandEnvironment): Promise<CommandOutc
   // the CLI's. The revert line is asked for only when the text is shown, as before.
   const recorded = await recordReview(io, { form: args.form, run: args.runId, verdict: args.verdict, note: args.note, revertLine: !args.json });
   if (!recorded.ok) return recorded.outcome;
-  if (args.json) return { output: recorded.output, exitCode: recorded.output.exitCode };
+  // R-103 M-1 (PM, current-key-gaps): the checklist as recorded may hold a value a key variable has
+  // only now; the JSON line hides the key values set now in every string, as the text does.
+  if (args.json) return { output: hideKeysInStrings(recorded.output, currentKey), exitCode: recorded.output.exitCode };
   return { text: renderReview(recorded.output, currentKey, io.messages, recorded.revert), exitCode: recorded.output.exitCode };
 }
 

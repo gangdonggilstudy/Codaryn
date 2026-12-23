@@ -57,15 +57,26 @@ function eachString<T>(value: T, change: (text: string) => string): T {
 }
 
 /**
+ * The models output with registered values scrubbed and keys hidden in each string, before it is
+ * written as JSON or drawn as text. Each value is compared while it is still whole, so a registered
+ * value or a current key with a key-shaped part is hidden as one (`[secret]`), never cut around a
+ * `[key]` (models-mask-order, review models-text-mask-review-codex3-01 L1). An output without keys
+ * or registered values comes back as it was.
+ */
+export function maskEach(output: ModelsOutput, secrets: readonly string[], currentKey: readonly string[]): ModelsOutput {
+  return hideKeysInStrings(eachString(output, (text) => scrub(text, secrets)), currentKey);
+}
+
+/**
  * echo-fixes D2 (N-27 (c); cli-contract: the output's names and ids have keys and values from the
  * variables file hidden): the models output as its JSON line, with registered values scrubbed and
- * keys hidden in each string first, where an invisible character in a key is still itself and
- * non-ASCII text is not yet a `\uXXXX` escape. The whole-text pass after it is kept as it was (U332:
- * a key that is JSON structure text still breaks the line into the internal error). An output
- * without keys or registered values is written as before. The CLI's `models --json` uses it too.
+ * keys hidden in each string first (`maskEach`), where an invisible character in a key is still
+ * itself and non-ASCII text is not yet a `\uXXXX` escape. The whole-text pass after it is kept as it
+ * was (U332: a key that is JSON structure text still breaks the line into the internal error). An
+ * output without keys or registered values is written as before. The CLI's `models --json` uses it too.
  */
 export function modelsJsonText(output: ModelsOutput, secrets: readonly string[], currentKey: readonly string[]): string {
-  const printed = jsonLine(hideKeysInStrings(eachString(output, (text) => scrub(text, secrets)), currentKey));
+  const printed = jsonLine(maskEach(output, secrets, currentKey));
   return hideKeys(scrub(printed, secrets), currentKey);
 }
 

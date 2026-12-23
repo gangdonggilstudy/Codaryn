@@ -29,7 +29,7 @@ import { hideKeys } from "../app/input/text-safety.js";
 import { finalLine } from "../app/input/format.js";
 import { LF } from "../app/config-write.js";
 import { runModelsIn, scrub } from "../app/models-command.js";
-import { modelsJsonText } from "../app/settings-commands.js";
+import { maskEach, modelsJsonText } from "../app/settings-commands.js";
 import type { ModelsCommandEnvironment } from "../app/models-command.js";
 
 export { withModel, writeConfigAtomic } from "../app/config-write.js";
@@ -153,6 +153,9 @@ const ANTHROPIC_PLACES: ModelsTextPlaces = { modelEnv: CODARYN_MODEL_ENV, field:
  * models-text-mask (N-23(h)): each id and name passes `finalLine`, so a key shape split by a control
  * character is hidden before the control characters become "?" (the caller's whole-text masking can
  * no longer see it as one key afterwards). A value without a key is shown as cleanText showed it.
+ * models-mask-order: `runModels` passes the output with registered values and keys already hidden in
+ * each string (`maskEach`, as the JSON line), so a whole value is hidden before finalLine could hide
+ * only a key-shaped part of it, and the table is measured on the values as shown.
  */
 export function renderModels(output: ModelsOutput, withTable: boolean, places: ModelsTextPlaces = ANTHROPIC_PLACES, messages?: MessageCatalog): string {
   const words = wordsOf(messages);
@@ -185,7 +188,7 @@ export function runModels(io: ModelsEnvironment): Promise<CommandOutcome> {
     const args = parsed.args;
     return runModelsIn(io, args, {
       ask(before, places, secrets, currentKey) {
-        const shown = hideKeys(scrub(renderModels(before, true, places, io.messages), secrets), currentKey);
+        const shown = hideKeys(scrub(renderModels(maskEach(before, secrets, currentKey), true, places, io.messages), secrets), currentKey);
         return io.ask!(`${shown}${wordsOf(io.messages).usePrompt(places.field)}: `);
       },
       choice(answer) {
@@ -195,7 +198,7 @@ export function runModels(io: ModelsEnvironment): Promise<CommandOutcome> {
         // echo-fixes D2: the JSON line masks each string before it is written, as the text does.
         const text = args.json
           ? modelsJsonText(output, secrets, currentKey)
-          : hideKeys(scrub(renderModels(output, !prompted, places, io.messages), secrets), currentKey);
+          : hideKeys(scrub(renderModels(maskEach(output, secrets, currentKey), !prompted, places, io.messages), secrets), currentKey);
         return { text, exitCode: output.exitCode };
       },
     });

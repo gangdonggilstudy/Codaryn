@@ -312,11 +312,16 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
               return masked.ok ? masked.text : null;
             };
             const maskedResult = maskedStrings(result, gate);
-            // human-lines-judged (review L1): the changed files counted by their paths as recorded, before a
-            // key hidden in two paths makes them one.
-            const changedFiles = new Set((Array.isArray(result.changes) ? result.changes : []).map((change) => String(change.path))).size;
-            const maskedContext = maskedStrings({ ...summaryContext(args, notes), changedFiles }, gate);
-            summary = maskedResult === null || maskedContext === null ? "" : shown.output.runSummary(keysHiddenStrings(maskedResult, lineKeys), keysHiddenStrings(maskedContext, lineKeys));
+            const maskedContext = maskedStrings(summaryContext(args, notes), gate);
+            if (maskedResult !== null && maskedContext !== null) {
+              const shownResult = keysHiddenStrings(maskedResult, lineKeys);
+              // human-lines-judged (review L1): the changed files counted by their paths as recorded, given
+              // only when hiding made two of them look the same (otherwise the context is as before).
+              const paths = (value: EngineResult): number => new Set((Array.isArray(value.changes) ? value.changes : []).map((change) => String(change.path))).size;
+              const recorded = paths(result);
+              const context = { ...keysHiddenStrings(maskedContext, lineKeys), ...(paths(shownResult) < recorded ? { changedFiles: recorded } : {}) };
+              summary = shown.output.runSummary(shownResult, context);
+            }
           } catch {
             summary = "";
           }

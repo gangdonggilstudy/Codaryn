@@ -91,17 +91,21 @@ export function createRunVerify(
           limits: [],
         };
       }
+      // verifier-mask-fix: the id is text a person wrote (task, config, profile, task type), so it is
+      // masked like the rest before it is recorded or returned (privacy.md 5). A plain id is unchanged,
+      // and one value gets one token within the run, so the failure signature stays.
+      const id = mask(raw.id);
       const masked = mask(raw.evidence);
       const checked = raw.checked.map(mask);
       const limitNotes = raw.limits.map(mask);
-      if (masked === null || checked.includes(null) || limitNotes.includes(null)) {
+      if (id === null || masked === null || checked.includes(null) || limitNotes.includes(null)) {
         return MASKING_FAILED;
       }
       // T-6: masked first, then the runner's slack dropped and the text cut. A cut of masked text
       // plus a fixed note holds nothing that was not already masked.
       const prepared = prepareEvidence(masked, raw.evidenceTruncated === true);
       const result: VerifierResult = {
-        id: raw.id,
+        id,
         kind: raw.kind,
         outcome: raw.outcome,
         evidence: prepared.text as MaskedText,

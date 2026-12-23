@@ -147,6 +147,40 @@ describe("U-218: applyPlan carries out a run plan through the CLI's way", () => 
     assert.deepEqual([done.output.status, done.output.reason], ["cancelled", "cancelled"]);
   });
 
+  // manual-check-pins (docs/manual-checks.md M-7.3, "코드 기준" rows): the plan is marked carried out before
+  // the carrying run's first model request (U-187), so a run cancelled after its first write leaves the plan
+  // applied by that run; a second apply is refused and revert undoes what the cancelled run wrote.
+  test("M-7.3: cancelled after its first write, the plan stays applied by that run, a second apply is refused, revert undoes the write", async () => {
+    const made = await runPlanMade({}, [WRITE_NOTES, WAIT]);
+    let handle: ApplyHandle | undefined;
+    handle = await started(made.app, made, {
+      onRunEvent: (event) => {
+        if (event.kind === "record" && event.record.type === "file_changed") handle?.cancel();
+      },
+    });
+    const done = (await handle.done) as unknown as Done;
+    assert.ok(done.ok, JSON.stringify(done));
+    assert.deepEqual([done.output.status, done.output.reason], ["cancelled", "cancelled"]);
+    assert.equal(await exists(path.join(made.base, "work", "NOTES.md")), true, "the first write happened before the cancel");
+
+    const shown = await made.app.plan({ settings: made.form, runId: made.planRunId });
+    assert.ok(shown.ok, JSON.stringify(shown));
+    const plan = shown.output as unknown as { status?: string; appliedBy?: { runId: string } | null };
+    assert.deepEqual([plan.status, plan.appliedBy?.runId], ["applied", handle.runId], "applied, by the cancelled run");
+
+    // A second apply is refused before anything runs: refused at once, or by its handle's end.
+    const again = await made.app.applyPlan(request(made));
+    const refusal = again.ok ? ((await again.handle.done) as unknown as Done) : again;
+    assert.equal(refusal.ok, false, JSON.stringify(refusal));
+    assert.equal(failed(refusal), "plan_already_applied");
+
+    const reverted = await made.app.revert({ workspace: path.join(made.base, "work"), runId: handle.runId });
+    assert.ok(reverted.ok, JSON.stringify(reverted));
+    const output = (reverted as unknown as { output: { status: string; reverted: unknown } }).output;
+    assert.deepEqual([output.status, output.reverted], ["complete", [{ path: "NOTES.md", action: "deleted" }]]);
+    assert.equal(await exists(path.join(made.base, "work", "NOTES.md")), false, "the cancelled run's write is undone");
+  });
+
   test("DR-4: the carrying run's command verifier gets the variables file's LANG from the apply's own environment copy", async () => {
     // Short enough not to be registered as a secret (S-4), so it reaches the child, as in U-71.
     const lang = "u218ko";

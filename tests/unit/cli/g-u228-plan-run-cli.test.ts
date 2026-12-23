@@ -19,7 +19,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, test } from "node:test";
@@ -32,7 +32,7 @@ import { runGuarded } from "../../support/fake-anthropic.js";
 import { writeConfigFile } from "../../fixtures/anthropic.js";
 import { createSandbox, nodeCommand, writeWorkspaceFile } from "../../fixtures/builders.js";
 import type { Sandbox } from "../../fixtures/builders.js";
-import { proposePlanArgs, textStep, toolStep, writeGeneralTask } from "../../fixtures/general-tasks.js";
+import { createFileArgs, proposePlanArgs, replaceTextArgs, textStep, toolStep, writeGeneralTask } from "../../fixtures/general-tasks.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MAIN = path.resolve(here, "..", "..", "..", "src", "cli", "main.js");
@@ -224,5 +224,60 @@ describe("U-228: a plan mode without its plan tool (U-224) is told to a person a
     };
     assert.deepEqual(await doctorFor("run-no-tool"), { status: "fail", textId: "doctor.config_file.plan_tool_missing" });
     assert.equal((await doctorFor("rewrite")).status, "ok");
+  });
+});
+
+// manual-check-pins (docs/manual-checks.md M-7.1, "코드 기준" rows): the apply question at a terminal for a plan
+// of files to write, answered with Enter, Ctrl+C and y, and a second apply after the plan was carried out.
+describe("M-7.1: apply's question at a terminal, then the carrying run and a second apply", () => {
+  test("Enter is no; Ctrl+C stops with exit 5; y carries the plan out with the summary's lines; a second apply asks nothing", { timeout: 120_000 }, async (t) => {
+    const p = await planned(t);
+    const guide = path.join(p.sb.workspace, "docs", "guide.md");
+    const added = path.join(p.sb.workspace, "docs", "new.md");
+    const notes = path.join(p.sb.workspace, "notes.txt");
+    const files = (): string => JSON.stringify([readFileSync(guide, "utf8"), existsSync(added), existsSync(notes)]);
+    const before = files();
+
+    const enter = applyAtTerminal(p, p.rewrite, p.changes.runId, "\n");
+    assert.deepEqual([enter.status, json({ stdout: enter.stdout } as CliRun)["code"]], [2, "plan_not_approved"], enter.stderr);
+    assert.ok(enter.stderr.includes(`${text("apply.changes_question")} ${text("prompt.yes_no_default_no")}`), enter.stderr);
+    assert.equal(files(), before, "Enter changes nothing");
+
+    const stopped = applyAtTerminal(p, p.rewrite, p.changes.runId, "\u0003");
+    assert.equal(stopped.status, 5, stopped.stderr);
+    assert.ok(stopped.stderr.includes(text("prompt.interrupted")), stopped.stderr);
+    assert.equal(files(), before, "Ctrl+C changes nothing");
+
+    // The carrying run's script: the two planned writes and one write the plan does not name.
+    writeFileSync(
+      p.sb.scriptPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        steps: [
+          toolStep("write_file", createFileArgs("notes.txt", "not in the plan\n")),
+          toolStep("write_file", replaceTextArgs("docs/guide.md", "old guide\n", "old guide", "new guide")),
+          toolStep("write_file", createFileArgs("docs/new.md", "# New\n")),
+          textStep("done"),
+        ],
+      }),
+    );
+    const carried = applyAtTerminal(p, p.rewrite, p.changes.runId, "y\n");
+    // This task has no check (M-7.1's own set-up has one and ends done/verified, exit 0): needs input, exit 3.
+    assert.deepEqual([carried.status, json({ stdout: carried.stdout } as CliRun)["reason"]], [3, "no_verifier"], carried.stderr);
+    assert.ok(carried.stderr.includes("write file — denied (path/path_not_writable)"), carried.stderr);
+    for (const line of [
+      text("summary.apply_plan_run", { runId: p.changes.runId }),
+      text("summary.denied", { count: 1 }),
+      text("summary.denied_not_planned", { count: 1 }),
+      text("summary.denied_not_planned_hint"),
+    ]) {
+      assert.ok(carried.stderr.includes(line), `${line}\n${carried.stderr}`);
+    }
+    assert.equal(carried.stderr.includes(text("summary.denied_not_writable", { count: 1 })), false, "not the line about widening writablePaths");
+    assert.deepEqual([readFileSync(guide, "utf8"), existsSync(added), existsSync(notes)], ["new guide\n", true, false]);
+
+    const again = applyAtTerminal(p, p.rewrite, p.changes.runId, "y\n");
+    assert.deepEqual([again.status, json({ stdout: again.stdout } as CliRun)["code"]], [2, "plan_already_applied"], again.stderr);
+    assert.equal(again.stderr.includes(text("apply.changes_question")), false, "no question the second time");
   });
 });

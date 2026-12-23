@@ -57,14 +57,23 @@ function keySides(piece: string): boolean {
 }
 
 /**
+ * report-runs-fix (review L-1): a key's public head, the same as text-safety's PUBLIC_KEY_HEAD (keyPieceSpans
+ * counts a piece before a mark only past it). Many keys begin so, and ordinary text ends so (`task-`): the
+ * head alone before a token is not the key's, and the characters before a token count only past it.
+ */
+const PUBLIC_KEY_HEAD = /^sk-(?:ant-(?:[a-z]{2,8}[0-9]{2}-)?|proj-|svcacct-|admin-)?/;
+
+/**
  * report-runs-spans (shared-spans review, the outputs past its four): the registered places of a run's
  * own records for maskAndHide, as `report` and `runs` show them. The records are masked already: a
  * registered value stands as the run's token, and nothing read now knows the value. So:
  * - each token the text holds is a place shown as it is, so a key shape or a current key touching it
- *   is one `[key]` with it, not `[key]` beside the token;
+ *   is one `[key]` with it, not `[key]` beside the token; a token whose own text holds a current key
+ *   (hideKeys would change it) is shown as `[key]` (report-runs-fix, review M-1);
  * - a key the text runs through a token is one place shown as `[key]`: a current key whose first
  *   characters stand right before the token and its last right after (MIN_KEY_SIDES or more together,
- *   fewer than the whole key), or a key shape found on the text with its tokens taken out that reaches
+ *   counting those before only past the key's public head, fewer than the whole key; report-runs-fix,
+ *   review L-1), or a key shape found on the text with its tokens taken out that reaches
  *   across one. maskAndHide's key search (hideKeys's) does not look through a token, and without the
  *   value it cannot tell which part of a current key a token stands for.
  * Never null: a record's text lines up with itself.
@@ -83,12 +92,16 @@ export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
     for (const token of tokens) {
       const start = token.index;
       const end = start + token[0].length;
-      places.push({ start, end, mark: token[0] });
+      // report-runs-fix (review M-1): a token whose own text holds a current key (an allowed command wrote
+      // the key in a token's form) is the key's: shown as it is, the key would show whole inside it.
+      places.push({ start, end, mark: hideKeys(token[0], currentKey) === token[0] ? token[0] : HIDDEN_KEY_MARKER });
       for (const key of keys) {
+        const head = PUBLIC_KEY_HEAD.exec(key)?.[0].length ?? 0;
         let before = 0;
         for (let length = Math.min(key.length - 1, start); length > 0; length -= 1) {
           if (text.startsWith(key.slice(0, length), start - length)) {
-            before = length;
+            // L-1: only what stands past the key's public head counts; the head alone is not taken.
+            before = length > head ? length : 0;
             break;
           }
         }
@@ -99,7 +112,7 @@ export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
             break;
           }
         }
-        if (keySides(key.slice(0, before) + key.slice(key.length - after))) places.push({ start: start - before, end: end + after, mark: HIDDEN_KEY_MARKER });
+        if (keySides(key.slice(Math.min(head, before), before) + key.slice(key.length - after))) places.push({ start: start - before, end: end + after, mark: HIDDEN_KEY_MARKER });
       }
       view += text.slice(cursor, start);
       for (; cursor < start; cursor += 1) at.push(cursor);

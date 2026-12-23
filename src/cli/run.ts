@@ -34,13 +34,13 @@ import type {
   VerifierResult,
 } from "../contracts/index.js";
 import { knownKeyValues } from "../app/input/settings.js";
-import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { cleanText, hideKeys } from "../app/input/text-safety.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
 import { parseArgs } from "./args.js";
 import type { Assemble } from "../app/assembly.js";
-import { PROGRESS_PREFIX, englishProgressLines, maskedStrings, onDrawnPart, writeProgressLines } from "./progress.js";
+import { PROGRESS_PREFIX, englishProgressLines, keysHiddenStrings, maskedStrings, onDrawnPart, writeProgressLines } from "./progress.js";
 import { journalWithEvents } from "../app/events.js";
 import { MODEL_NOT_FOUND_HINT, defaultConfigNotice, runLife } from "../app/run-life.js";
 import type { ApprovedRunPlan, RunLifeEnd, RunLifeEnvironment } from "../app/run-life.js";
@@ -246,7 +246,7 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
     const lineKeys = knownKeyValues(io.env);
     const draw = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
     // human-lines-fix (review L-5): on the part of the record a line can be drawn from (onDrawnPart).
-    const render = (event: JournalEvent) => draw(onDrawnPart(event, (part) => hideKeysInStrings(part, lineKeys)) ?? event);
+    const render = (event: JournalEvent) => draw(onDrawnPart(event, (part) => keysHiddenStrings(part, lineKeys)) ?? event);
     let announced = defaultDisplay === null;
     const drawing: RunObserver =
       write === undefined
@@ -277,7 +277,7 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
         questions = undefined;
       }
     }
-    confirm = args.quiet || io.ask === undefined ? undefined : terminalConfirm(io.ask, questions ?? createMessageCatalog("en"));
+    confirm = args.quiet || io.ask === undefined ? undefined : terminalConfirm(io.ask, questions ?? createMessageCatalog("en"), knownKeyValues(io.env));
     notes.couldAsk = confirm !== undefined;
     stored = drawing.onStoredRecord;
   };
@@ -312,8 +312,11 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
               return masked.ok ? masked.text : null;
             };
             const maskedResult = maskedStrings(result, gate);
-            const maskedContext = maskedStrings(summaryContext(args, notes), gate);
-            summary = maskedResult === null || maskedContext === null ? "" : shown.output.runSummary(hideKeysInStrings(maskedResult, lineKeys), hideKeysInStrings(maskedContext, lineKeys));
+            // human-lines-judged (review L1): the changed files counted by their paths as recorded, before a
+            // key hidden in two paths makes them one.
+            const changedFiles = new Set((Array.isArray(result.changes) ? result.changes : []).map((change) => String(change.path))).size;
+            const maskedContext = maskedStrings({ ...summaryContext(args, notes), changedFiles }, gate);
+            summary = maskedResult === null || maskedContext === null ? "" : shown.output.runSummary(keysHiddenStrings(maskedResult, lineKeys), keysHiddenStrings(maskedContext, lineKeys));
           } catch {
             summary = "";
           }

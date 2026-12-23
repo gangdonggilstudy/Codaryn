@@ -148,12 +148,16 @@ export function createSummaryOutput(catalog: MessageCatalog, integritySummary: (
         const key = String(change.path);
         if (!files.has(key)) files.set(key, change.created === true);
       }
-      out.push(catalog.format("summary.changes", { count: files.size }));
+      // human-lines-judged (review L1): the count by the paths as recorded (context.changedFiles) when the
+      // caller hid keys in them first, so two files that differ only in a key are still two.
+      const total = isCount(context.changedFiles) && context.changedFiles >= files.size ? context.changedFiles : files.size;
+      out.push(catalog.format("summary.changes", { count: total }));
       for (const [file, created] of [...files].slice(0, SUMMARY_MAX_PATHS)) {
         const word = catalog.format(created ? "progress.file_created" : "progress.file_changed");
         out.push(`  ${shownPath(file)} (${word})`);
       }
-      if (files.size > SUMMARY_MAX_PATHS) out.push(moreLine(files.size - SUMMARY_MAX_PATHS));
+      const listed = Math.min(files.size, SUMMARY_MAX_PATHS);
+      if (total > listed) out.push(moreLine(total - listed));
 
       const denied = isCount(context.deniedToolCalls) ? context.deniedToolCalls : 0;
       if (denied > 0) out.push(catalog.format("summary.denied", { count: denied }));

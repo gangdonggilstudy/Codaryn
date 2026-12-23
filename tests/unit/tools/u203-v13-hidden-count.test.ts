@@ -208,7 +208,9 @@ describe("U-203 (V-13 M-2): a name search does not show a link that leads under 
       try {
         fs.symlinkSync(target, path.join(root, name), "junction");
         made[name] = true;
-      } catch {
+      } catch (error) {
+        // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+        if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
         made[name] = false;
       }
     }

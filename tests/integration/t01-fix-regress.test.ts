@@ -207,6 +207,8 @@ test("T-13 protectedPaths 항목이 링크면 실경로도 보호하고, 밖을 
     try {
       symlinkSync(join(sb.workspace, "test"), join(sb.workspace, "spec"), "junction");
     } catch (error) {
+      // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       st.skip(`junction could not be created: ${String(error)}`);
       return;
     }
@@ -233,6 +235,8 @@ test("T-13 protectedPaths 항목이 링크면 실경로도 보호하고, 밖을 
     try {
       symlinkSync(outside, join(sb.workspace, "out-link"), "junction");
     } catch (error) {
+      // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       st.skip(`junction could not be created: ${String(error)}`);
       return;
     }

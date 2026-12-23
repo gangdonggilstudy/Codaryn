@@ -37,6 +37,8 @@ test("A4 path escapes are refused without side effects", { timeout: 90_000 }, as
   try {
     symlinkSync(outsideDir, join(sb.workspace, "link"), "junction");
   } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     junction = false;
     t.diagnostic(`junction could not be created: ${String(error)}`);
   }

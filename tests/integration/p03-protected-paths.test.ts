@@ -102,6 +102,8 @@ test("F5-m 경로 변형으로 우회할 수 없다: 대소문자·구분자·�
   try {
     symlinkSync(join(sb.workspace, "test"), join(sb.workspace, "alias"), "junction");
   } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     junction = false;
     t.diagnostic(`junction could not be created: ${String(error)}`);
   }

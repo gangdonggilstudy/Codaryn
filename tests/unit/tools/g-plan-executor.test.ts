@@ -393,7 +393,9 @@ test("G-C executor: a discarded directory that is a link is not used", async (t)
   try {
     try {
       await fs.symlink(outside, path.join(fx.root, ".codaryn", "discarded"), "junction");
-    } catch {
+    } catch (error) {
+      // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       t.skip("directory links cannot be created here");
       return;
     }

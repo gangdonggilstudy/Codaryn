@@ -162,7 +162,9 @@ let junctions = true;
 function junction(target: string, at: string): void {
   try {
     fs.symlinkSync(target, at, "junction");
-  } catch {
+  } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     junctions = false;
   }
 }
@@ -340,7 +342,9 @@ describe("U-242: the same errors", () => {
         fs.renameSync(path.join(swapRoot, "vis", "sub"), path.join(swapRoot, "vis", "sub-old"));
         try {
           fs.symlinkSync(path.join(swapRoot, "elsewhere"), path.join(swapRoot, "vis", "sub"), "junction");
-        } catch {
+        } catch (error) {
+          // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+          if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
           fs.mkdirSync(path.join(swapRoot, "vis", "sub"));
         }
       };

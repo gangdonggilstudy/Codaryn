@@ -32,7 +32,9 @@ before(async () => {
   fs.writeFileSync(path.join(root, "docs", "readme.md"), `about ${CANARY.slice(0, 4)} things\n`);
   try {
     fs.symlinkSync(path.join(root, "data"), path.join(root, "alias"), "junction");
-  } catch {
+  } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     // without junctions the link case simply has no link to follow
   }
   workspace = await createWorkspace({ root });

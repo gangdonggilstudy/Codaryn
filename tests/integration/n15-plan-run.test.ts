@@ -369,6 +369,8 @@ test("U-217: approved files changed after approval end the run as plan_stale bef
   try {
     symlinkSync(path.join(linked.sb.workspace, "docs-real"), path.join(linked.sb.workspace, "docs"), process.platform === "win32" ? "junction" : "dir");
   } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     t.diagnostic(`a link could not be made, the link case is left out: ${String(error)}`);
     return;
   }

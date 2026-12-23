@@ -49,7 +49,9 @@ before(() => {
   fs.writeFileSync(path.join(root, "vis-target", "t.txt"), "target\n");
   try {
     fs.symlinkSync(path.join(root, "vis-target"), path.join(root, "vis", "link"), "junction");
-  } catch {
+  } catch (error) {
+    // Only an OS or user that cannot make the link gets here (as IR2-D1); any other error fails the test.
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     junctions = false;
   }
 });

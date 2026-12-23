@@ -194,8 +194,9 @@ function renderReportText(text: ReportWords, fixedLimits: readonly string[], rep
   // (report.final_message, summary.final_message_truncated), quoted as the end summary quotes it.
   const final = result?.reason === "plan_pending" ? undefined : result?.finalMessage;
   // display-mask-order: the current key hidden on the recorded text first, before the rows fold it or a
-  // key shape takes part of it.
-  const quoted = final === undefined ? [] : quoteModelText(hideKeys(final.text, renderingKey), FINAL_MESSAGE_MAX_LINES);
+  // key shape takes part of it. key-pieces-tail (output-key-pieces review M-1): told the text was cut, so a
+  // key's first characters at the cut end are hidden too when the rows show that end.
+  const quoted = final === undefined ? [] : quoteModelText(hideKeys(final.text, renderingKey, { atEnd: final.truncated === true }), FINAL_MESSAGE_MAX_LINES);
   if (final !== undefined && quoted.length > 0) {
     out.push("", text`## The agent's last message`, "");
     out.push(text`The agent's last message. These are the agent's own words, not a verified fact.`, "");

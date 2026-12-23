@@ -10,7 +10,7 @@ import { MAX_KEY_SCAN_DEPTH, findKeyInJson, goalHoldsKey, inputFileTooLarge, inp
 import { envValue, knownKeyValues, providerSettingsOf, realModel, resolveListSettings } from "./input/settings.js";
 import type { SettingsEnvironment } from "./input/settings.js";
 import { isApiProviderName, localPathProblem, quickProvider, quotedChoices } from "./input/task.js";
-import { cleanText } from "./input/text-safety.js";
+import { cleanText, exactPlaces, markRegistered } from "./input/text-safety.js";
 import { BOM, LF, withModel, writeConfigAtomic } from "./config-write.js";
 import type { ConfigWriteOptions } from "./config-write.js";
 
@@ -66,9 +66,14 @@ function isMissing(error: unknown): boolean {
   return code === "ENOENT" || code === "ENOTDIR";
 }
 
-/** Removes secret values from text that is printed (error messages from the provider, the output). */
+/**
+ * Removes secret values from text that is printed (error messages from the provider, the output): each
+ * value of 8 or more characters, exactly, as `[secret]`. key-pieces-tail (cli-lows L2): the values'
+ * places are found first and those that overlap are one `[secret]` (markRegistered); replaced one by one,
+ * the part of one value the other did not cover stayed, in either order.
+ */
 export function scrub(text: string, secrets: readonly string[]): string {
-  return secrets.reduce((current, secret) => (secret.length >= 8 ? current.split(secret).join("[secret]") : current), text);
+  return markRegistered(text, exactPlaces(secrets, "[secret]")) ?? text;
 }
 
 export async function runModelsIn(io: ModelsCommandEnvironment, args: ModelsArgs, adapter: ModelsCommandAdapter): Promise<CommandOutcome> {

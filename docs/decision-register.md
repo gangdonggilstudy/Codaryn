@@ -369,7 +369,7 @@
 | 기록 변조 감지 | 실행이 끝난 뒤의 기록 변조는 감지되지 않는다 | R-33 (R33-L1) | 결정 필요 |
 | 기록 변조 감지 | 기록 변경 표시가 사람용 출력에서 보고서에만 나온다 | CP-19 (R33-L2) | 닫힘: `changes` `src/cli/changes.ts:254`(U-43), `revert` `src/cli/human/output-history.ts:66`(U-139), `runs` 같은 파일 :157·:178(U-157), `plan` `src/cli/plan-commands.ts:156-158` |
 | 기록 변조 감지 | `apply`가 변경 표시가 있는 계획을 말없이 적용한다 | CP-19 (R33-L3) | 닫힘: 묻기 전에 `plan_records_changed`로 거부 `src/app/apply-life.ts:286-295`·:491-496(U-1), 엔진이 잠금 아래 다시 확인 `src/engine/apply.ts:363-376` |
-| 정책과 작업 종류 | 실행 시작 줄의 알림이 실제 출력에 나오지 않는다. 적용 실행의 기록에 빠진 검증기의 알림이 없다 | R-36 L-1, L-2 (DR-43 (b)) | L-1 닫힘: 실행 시작 줄에 붙음 `src/cli/human/output.ts:152-157`, 영어 기본 `src/cli/progress.ts:106-108`. L-2 결정 필요 |
+| 정책과 작업 종류 | 실행 시작 줄의 알림이 실제 출력에 나오지 않는다. 적용 실행의 기록에 빠진 검증기의 알림이 없다 | R-36 L-1, L-2 (DR-43 (b)) | L-1 닫힘: 실행 시작 줄에 붙음 `src/cli/human/output.ts:152-157`, 영어 기본 `src/cli/progress.ts:106-108`. L-2 닫힘(PM 판단 안 A): `apply_started.policyNarrowings` `src/engine/apply.ts:354–365`, 적용 시작 줄 `src/cli/human/output.ts:285–288` |
 | 상태 정리 | 정리의 계약과 store가 어긋난다: 손상 실행의 표시, 표지 파일 이름, 표지 없는 폴더가 보이지 않음 | R-34c | 닫힘: 손상 실행은 계약의 `cleanupRecordWarnings` `src/store/cleanup.ts:491-500`, 표지는 계약 이름과 `isCleanupLeftoverMark` 같은 파일 :159(옛 `.codaryn-cleanup`은 읽기만 :172-186), 표지 없는 폴더는 `src/cli/cleanup.ts:367-370` |
 | 시험 | todo로 표시된 시험 9건 | CP-19 | 열림: 지금 todo 표시는 2건(`tests/integration/n20-c6a-run-pins.test.ts:191`, `tests/unit/engine/g-real-combination.test.ts:373`). T-1·T-2, 단위 `todo-markers-codex2-01` |
 
@@ -386,7 +386,7 @@
 
 - CP-14~CP-17에 적힌 그 전의 낮음 항목(R-10b 2건, R-12 4건, R-13 3건, R-14 3건, R-15 1건, R-29 1건, R-30 1건)은 뒤의 병합(`ea54e3d`, `7504f21`, `13474e3`, `4bbbbc2` 등)에서 일부 다뤄졌다고 커밋 제목이 말한다. 건별로 닫혔는지는 이 문서에서 대조하지 않았다.
   - CP-108 점검(codex-worker-2, 판 `74f6412f`): 대부분 닫혔다. 그때 열림이던 R-12 L-3(T-3, changes의 토큰 겹침)은 병합 `42a04e9d`로 고쳤다(CP-109, PM 범위의 가림 결함 고침). R-12 L-1(계획 보기의 이름 표시)은 사용자 결정 대기 21번이고, R-13 L-2는 PM이 유지로 정한 대로 둔다(`a0bf411a`, 할 것 없음). 그 밖의 건별 닫힘은 점검 판정(CP-108)이며, 문서 갱신 때 재확인하지 못했다.
-- CP-108 점검이 결정 필요로 넘긴 것은 R-33 L1(14.2 첫 행), R-36 L-2(14.2 넷째 행), R-12 L-1, 14.1절의 10행(N-28을 뺀 행들, 작업 공간 글 읽기·쓰기 포함), R-13 L-2 동작안이다. 다시 분류한 결과(CP-113): R-33 L1의 동작안과 R-12 L-1의 이름 표시는 사용자 결정([결정 대기](operations/pending-user-decisions.md) 20·21번), R-36 L-2는 PM이 맡을 단위, 14.1절의 행들과 R-13 L-2·T-3 계약 문장은 할 것 없음이다. 낡은 문서(T-4)는 단위 `t4-stale-docs-codex3-01`이 고친다.
+- CP-108 점검이 결정 필요로 넘긴 것은 R-33 L1(14.2 첫 행), R-36 L-2(14.2 넷째 행), R-12 L-1, 14.1절의 10행(N-28을 뺀 행들, 작업 공간 글 읽기·쓰기 포함), R-13 L-2 동작안이다. 다시 분류한 결과(CP-113): R-33 L1의 동작안과 R-12 L-1의 이름 표시는 사용자 결정([결정 대기](operations/pending-user-decisions.md) 20·21번), R-36 L-2는 PM 단위로 닫힘(merge `f2e6d677`), 14.1절의 행들과 R-13 L-2·T-3 계약 문장은 할 것 없음이다. 낡은 문서(T-4)는 단위 `t4-stale-docs-codex3-01`이 고친다.
 
 ---
 

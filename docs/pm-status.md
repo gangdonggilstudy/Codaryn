@@ -40,6 +40,14 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-115, 2026-12-23) — 설계·구조 문서 사실 맞춤, R-36, 가림 틈 고침
+
+- **문서(모두 작성자가 아닌 세션 검토, 검토 반영 뒤 PM 차이 확인):** architecture.md·implementation-map.md·.env.example·general-tasks.md(`fb58cd4d`), adapter-contract.md(`00e18e72`, 만들지 않은 프로세스 밖 어댑터에 DR-20 표시, 단계 5 줄은 결정 22번 대기, AC-D16 결정 줄 그대로 + PM 주석), standalone-gui.md(`d3275a46`), 결정 문서 20~22번·testing·development-workflow를 사용자 결정 Q-1에 맞춤·R-36 문서·등록부 DR-63·DR-72 PM 주석(상태 칸, `9de365b6`·`95a87ace`). DR-67은 승인의 한계(작업 공간 한 곳 설치, Electron 내려받지 않음, 로컬 꾸러미)와 그 밖의 GUI 의존성 설치·서명·설치 파일·게시가 승인 전임을 적었다.
+- **코드(PM 범위, 비작성자 검토·보드 뒤 푸시):** R-36 L-2 적용 시작의 빠진 검증기 알림(`f2e6d677`, 안 A, 기존 문구만)과 거름 시험·낡은 주석 9파일(`d5994bdd`). 보안: `plan --json` 실행 계획 요약이 지금 키를 가림(`ce96334a`, R-49·R-103 M-1), 앱 `plan()`도 공통 showPlan(`8a2426d7`, AC-D16 (가); 손상된 계획 실행은 `invalid_run_record`, task 형식 + workflow는 `invalid_arguments`로 CLI와 같아짐 — PM이 받아들임).
+- **보드(판 `8a2426d7`, 설정 폴더 가둠, GUI 생략):** build 통과, unit 4,993건 4,979 통과·실패 0·취소 0·건너뜀 14·TODO 0, integration 692건 691 통과·실패 0·건너뜀 1.
+- **진행 중 보안 고침(PM 범위, 문서가 이미 약속한 가림):** 검증기 id에 든 등록 값이 기록·JSON에 원문으로 남음(고침 검토 중), 검증기가 규칙 글을 자른 뒤 가려 긴 등록 값 앞부분이 재수정 요청으로 모델까지 감(고치는 중, 마크다운 근거·자료 열 이름 같은 종류 포함), `run`·`apply`·`revert` JSON과 stderr의 지금 키(같은 실행의 `report`는 이미 가림, 고치는 중).
+- **사용자 결정 후보:** task id에 등록 값을 쓰면 기록에 원문이 남는다. 기록에서 가리면 계획 실행과 적용의 task id 비교가 깨지므로 안(준비 단계 거부 / 표시만 가림)이 입력 규칙이나 출력을 바꾼다 — 결정 문서 23번으로 올린다. 그 밖의 대기는 [결정 문서](operations/pending-user-decisions.md) 1~22번과 GUI 의존성 설치 승인.
+
 ## 진행 요약 (CP-114, 2026-12-23) — 지휘관 D07 전속 재개(08:4x)
 
 - **재개 순서 1 끝:** 공용 env-file 검사와 모든 명령 표 시험 병합(`d3cd5d3d`, codex-worker-4 작성·codex-worker-3 검토). 검토 낮음 L1(표 시험 주석)·L3(`--help`가 함께 있으면 도움말이 먼저, cli-contract.md:57)은 PM이 고쳤다(`fd7415fc`). 보드(판 `fd7415fc`, 설정 폴더 가둠, GUI 생략): build 통과, unit 4,983건 4,969 통과·실패 0·취소 0·건너뜀 14·TODO 0, integration 692건 691 통과·실패 0·건너뜀 1.

@@ -314,6 +314,11 @@ test("T-14 키 검사: 이스케이프한 키의 중복 필드, 위치에 모르
     try {
       writeFileSync(stream, JSON.stringify({ schemaVersion: 1 }));
     } catch (error) {
+      // A volume without streams (FAT, exFAT, some shares) refuses the colon name as an invalid name, which
+      // Node gives as ENOENT although the folder is there, or says ENOTSUP. Any other error, or ENOENT for a
+      // folder that is not there, fails the test.
+      const code = (error as NodeJS.ErrnoException).code ?? "";
+      if (!(code === "ENOTSUP" || (code === "ENOENT" && existsSync(sb.workspace)))) throw error;
       st.skip(`an alternate data stream could not be written: ${String(error)}`);
       return;
     }

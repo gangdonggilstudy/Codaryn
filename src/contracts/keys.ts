@@ -12,6 +12,7 @@ import {
   OPENAI_PREFIXED_KEY_PATTERN_SOURCE,
 } from "./config.js";
 import type { MaskOutcome } from "./privacy.js";
+import { PRIVACY_TOKEN_PATTERN_SOURCE } from "./text.js";
 
 /**
  * The run ANTHROPIC_KEY_REFUSAL_PATTERN_SOURCE needs: the prefix at a word start and 32 or more key
@@ -154,6 +155,13 @@ export const HIDDEN_KEY_MARKER = "[key]";
 const KEY_MASK_SHAPES = API_KEY_MASK_PATTERN_SOURCES.map((source) => `(?:${source})`).join("|");
 /** One control or invisible character (KEY_INVISIBLE_PATTERN_SOURCE), for a single code point. */
 const INVISIBLE_ONE = new RegExp(`^${KEY_INVISIBLE_PATTERN_SOURCE}$`, "u");
+const TOKENS = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
+/**
+ * final-shape-token: what one privacy token is in the view the key shapes are looked for in. A key
+ * character of every mask shape (`[A-Za-z0-9_-]`), so a shape runs across a token, and not a word
+ * character, so a `\bsk-` shape right after a token still starts there.
+ */
+const TOKEN_CELL = "-";
 
 /**
  * Key shapes (API_KEY_MASK_PATTERN_SOURCES) as HIDDEN_KEY_MARKER, found also across LF and TAB:
@@ -162,23 +170,57 @@ const INVISIBLE_ONE = new RegExp(`^${KEY_INVISIBLE_PATTERN_SOURCE}$`, "u");
  * skipped: a key glued to the next word would hide that word as well. A word right after a key
  * across a LF or a TAB is hidden with it, since it cannot be told from the key's rest (more is
  * hidden, never less).
+ *
+ * final-shape-token: the text is masked before this step, so a registered value inside a key shape
+ * is a token here. Each well-formed token counts as one key character (TOKEN_CELL): a shape that
+ * runs across tokens, ends at one or starts right after one (with only LF or TAB between) is hidden
+ * with them as one HIDDEN_KEY_MARKER, never as `[key][token]` and the key's tail. A token is never
+ * the hyphen of a shape's `sk-` (the word `sk` before a token starts nothing). A token away from key
+ * shapes, and a text without tokens, give what they gave before.
  */
 function hideKeyShapes(text: string): string {
-  const kept: number[] = [];
-  let stripped = "";
-  let index = 0;
-  for (const char of text) {
-    if (!INVISIBLE_ONE.test(char)) {
-      stripped += char;
-      for (let unit = 0; unit < char.length; unit += 1) kept.push(index + unit);
+  // For each unit of the view: where its character (or token) starts and ends in `text`.
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const tokenAt = new Set<number>();
+  let view = "";
+  const add = (shown: string, start: number, end: number): void => {
+    view += shown;
+    for (let unit = 0; unit < shown.length; unit += 1) {
+      starts.push(start);
+      ends.push(end);
     }
-    index += char.length;
+  };
+  const addText = (from: number, to: number): void => {
+    let index = from;
+    for (const char of text.slice(from, to)) {
+      if (!INVISIBLE_ONE.test(char)) add(char, index, index + char.length);
+      index += char.length;
+    }
+  };
+  let done = 0;
+  for (const token of text.matchAll(TOKENS)) {
+    addText(done, token.index);
+    tokenAt.add(view.length);
+    done = token.index + token[0].length;
+    add(TOKEN_CELL, token.index, done);
   }
+  addText(done, text.length);
   const spans: [number, number][] = [];
-  for (const match of stripped.matchAll(new RegExp(KEY_MASK_SHAPES, "g"))) {
-    const from = kept[match.index];
-    const to = kept[match.index + match[0].length - 1];
-    if (from !== undefined && to !== undefined) spans.push([from, to + 1]);
+  const shapes = new RegExp(KEY_MASK_SHAPES, "g");
+  for (let match = shapes.exec(view); match !== null; match = shapes.exec(view)) {
+    // Every shape starts with `sk-`. A token standing for that hyphen (the word `sk` right before
+    // a token) makes no shape: look again from the next unit, so a real key further on is found.
+    if (tokenAt.has(match.index + 2)) {
+      shapes.lastIndex = match.index + 1;
+      continue;
+    }
+    // A token just before the shape is taken in here.
+    let first = match.index;
+    while (tokenAt.has(first - 1)) first -= 1;
+    const from = starts[first];
+    const to = ends[match.index + match[0].length - 1];
+    if (from !== undefined && to !== undefined) spans.push([from, to]);
   }
   let out = "";
   let cursor = 0;
@@ -197,7 +239,8 @@ function hideKeyShapes(text: string): string {
  * 2. masked by the run's gateway (`mask`): a registered value those characters split is whole now
  *    and found as the gateway finds any (exactly, and split by key separators from
  *    MIN_SPLIT_MATCH_LENGTH code points, compactKeyText's rule); tokens already there stay;
- * 3. key shapes hidden, also across LF and TAB (hideKeyShapes).
+ * 3. key shapes hidden, also across LF and TAB, and with the tokens step 2 left inside or next to
+ *    them as one marker (hideKeyShapes; final-shape-token).
  * Null when masking fails (fail closed: show nothing). EngineResult.finalMessage is made with it.
  */
 export function safeModelText(text: string, mask: (text: string) => MaskOutcome): string | null {

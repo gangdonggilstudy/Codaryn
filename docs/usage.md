@@ -2538,7 +2538,7 @@ Report: codaryn report --workspace <workspace> --run 20261113T141029Z-58b21c7e
 개인정보가 든 표는 읽기 제외 경로(13절) 아래에 둔다. 그러면 모델은 그 표를 읽지도, 목록으로 보지도, 바꾸지도 못하고 `query_table`의 집계만 받는다(DR-69, DR-70, DR-74 (1)). 모델에게 가는 것은 열 이름, 5행 이상인 묶음의 키와 행 수, 5칸 이상으로 만든 count·sum·mean 값, 숨긴 묶음의 개수뿐이다. 가는 것과 가지 않는 것의 전체 표는 [민감정보 처리](privacy.md) 15절에 있다.
 
 - **작업 종류:** `analyze-private`는 `read_file`, `search_files`, `query_table`, `write_file`을 주고 명령을 허용하지 않는다. 끝은 사람 확인이고, 확인 항목은 셋이다. 실행의 읽기 제외가 비면 시작하지 않는다.
-- **`analyze`와 다른 점:** `analyze`도 `query_table`을 준다. 그러나 읽기 제외 밖의 표는 `read_file`로도 읽히므로 숨기는 것이 없다(아래 6).
+- **`analyze`와 다른 점:** `analyze`도 `query_table`을 준다. 그러나 읽기 제외 밖의 표는 `read_file`로도 읽히므로 숨기는 것이 없다(아래 6). 다만 등록 값을 품은 칸에서 만든 값은 `null`이다.
 - **보장:** 행을 보내지 않는다는 것뿐이다. 여러 질의의 차로 작은 묶음의 값을 알아낼 수 있다(아래 10).
 - **확인:** 아래 출력은 모두 main `ddd4401`의 실제 CLI로 낸 것이다. [예시](../examples/analyze-private-demo/README.md)를 저장소 밖에 복사해 대본 모델로 돌렸다(키 없음, `CODARYN_LANG=en`).
   - 읽기 제외가 걸린 확인은 대본 모델과 127.0.0.1의 모의 API(Anthropic, OpenAI)뿐이고, 실제 API로는 확인하지 않았다.
@@ -2701,7 +2701,7 @@ codaryn: error — the task file cannot be read or has an invalid value (invalid
   - `doctor`의 허용 명령 항목: `[failed]  allowed commands          command rules and command checks while unreadablePaths is set: 1; a run refuses them, since a command can read any file, the ones kept from the agent too`.
 - k를 5 아래로 두면 "policy.minGroupSize must be a whole number from 5 to 1000"이다(`hint`: "min_group_size_range").
 
-**6. `analyze`의 `query_table`(읽을 수 있는 표).** 읽기 제외 밖의 표에서는 k가 1이고 연산 다섯을 모두 받는다. 1행 묶음과 min·max도 그대로 간다.
+**6. `analyze`의 `query_table`(읽을 수 있는 표).** 읽기 제외 밖의 표에서는 k가 1이고 연산 다섯을 모두 받는다. 1행 묶음과 min·max도 그대로 간다. 다만 등록 값을 품은 칸에서 만든 값은 `null`이다.
 
 ```
 {"kind":"groups","groupBy":["region"],"operations":[{"op":"min","column":"amount"},{"op":"max","column":"amount"},{"op":"sum","column":"amount"}],"groups":[{"keys":["east"],"rows":1,"values":[60,60,60]},{"keys":["north"],"rows":2,"values":[30,120,150]},{"keys":["south"],"rows":1,"values":[80,80,80]}],"suppressedGroups":0,"next":null,"minGroupSize":1}
@@ -2738,7 +2738,7 @@ error (policy_denied): denied by policy: path/unreadable_path. Files here may no
 **10. 알려진 한계.**
 
 - **여러 질의의 차(제안서 Q-8):** 위 3의 결과만으로도 north의 합 800에서 north·team-alpha의 합 500을 빼면, north·team-beta 한 사람의 금액 300이 나온다. 질의 횟수에는 한도가 없다. 막으려면 잡음이 필요하고 범위 밖이다. k는 작은 묶음이 실수로 드러나는 것을 줄이는 완화책이다.
-- **빠졌다는 사실은 간다:** `null`과 `fewCells`, `suppressedGroups`는 값을 만든 칸이나 묶음의 행이 k 미만이라는 것과 숨긴 묶음의 수를 알린다.
+- **빠졌다는 사실은 간다:** `null`과 `fewCells`, `suppressedGroups`는 값을 만든 칸이나 묶음의 행이 k 미만이라는 것과 숨긴 묶음의 수를 알린다. 여기서는 수가 없는 묶음에도 `fewCells:[0]`이 붙으므로, `fewCells` 없는 `null`은 합·평균이 double 범위를 넘었거나 등록 값을 품은 칸에서 만든 값이라는 뜻이다.
 - **수가 아닌 칸(U-277):** 합 ÷ 평균은 묶음의 수의 개수다. 그래서 count와 비교하면 수가 아닌 칸의 수가 나온다. `describe`의 칸 수에서 보인 묶음의 몫을 빼면 나머지 행들의 칸 종류가 나오고, 나머지가 한 행이면 그 칸이 비었는지, 수인지, 둘 다 아닌지가 나온다. 확인(main `8fc49df`의 실제 CLI, 대본 모델: 예시 표의 north 한 칸을 `n/a`로 바꾸자 north의 합은 720(80이 빠짐), 개수는 6, 평균은 144였고 거부는 없었다. `describe`의 `amount`는 비지 않은 칸 18, 수로 읽히는 칸 17이었다). 자세한 것은 [민감정보 처리](privacy.md) 13절이다.
 - **키와 열 이름:** 5행 이상이 함께 가진 키(예: 지역 이름)는 칸 값이지만 모델에게 간다(DR-70). 열 이름은 늘 간다. 사람마다 열이 하나인 교차표처럼 열 이름이 개인정보인 표는 행과 열을 바꿔 둔다.
 - **목표와 결과 파일:** 목표와 작업 종류의 지시문은 그대로 모델에 간다. 목표에 개인정보를 적지 않는다. 모델이 쓴 결과 표와 보고서는 사람 확인의 셋째 항목으로 사람이 본다.

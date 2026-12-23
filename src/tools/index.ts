@@ -600,6 +600,9 @@ export function createToolRunner(options: ToolRunnerOptions): ToolRunner {
                 ...(unreadable === null ? {} : { unreadable }),
                 minGroupSize: effectiveMinGroupSize(options.minGroupSize, []),
                 ...(options.maxTableBytes === undefined ? {} : { maxTableBytes: options.maxTableBytes }),
+                // query-table-mask: the run's mask, so a value made from a cell holding a registered
+                // value is null (the engine's later mask does not know its digits).
+                mask: maskText,
               },
               call.args,
               signal,

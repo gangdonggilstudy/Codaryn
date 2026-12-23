@@ -23,7 +23,9 @@
  *   (QUERY_CURSOR_PATTERN_SOURCE), never a key.
  * - A failure's message names a code and a row, line or argument index, never a cell's text or a
  *   path, then the problem's hint (U-261). On a table under unreadable paths it names no row and no
- *   line (and there is no not_number, U-277). Numbers are given as computed, not rounded (Q-9).
+ *   line (and there is no not_number, U-277). Numbers are given as computed, not rounded (Q-9),
+ *   but a value made from a cell holding a registered value is null (the run's mask, `deps.mask`,
+ *   which the tool runner gives: note-numbers-mask, query-table-mask).
  * - Raw local text like every tool payload: the engine masks it before it is recorded or sent.
  */
 
@@ -47,6 +49,7 @@ import {
 import type { QueryGroup, QueryOperation, QueryTableArgs, QueryTableProblem, RawWorkflowToolOutcome, TableFormat, ToolErrorCode, Workspace } from "../contracts/index.js";
 import type { PathSet } from "../policy/path-set.js";
 import { queryTable, tableShape } from "../tabular/index.js";
+import { rememberedSecretCell } from "../tabular/aggregate.js";
 import type { QueryTally, TableQueryOutcome, TableReadFailure, TableShapeOutcome } from "../tabular/index.js";
 import { nodeFileLayer } from "../workspace/file-layer.js";
 import { retried, sameChain, sameId, walkChain } from "../workspace/guard.js";
@@ -237,7 +240,8 @@ export async function queryTableTool(deps: QueryTableDeps, args: QueryTableArgs,
 
   const limits = { maxBytes: deps.maxTableBytes ?? MAX_QUERY_TABLE_BYTES, chunkBytes: deps.chunkBytes ?? CHUNK_BYTES };
   const mask = deps.mask;
-  const secretCell = mask === undefined ? {} : { secretCell: (cell: string) => mask(cell) !== cell };
+  // query-table-mask (review L4): one remembered answer per cell text while this table is read.
+  const secretCell = mask === undefined ? {} : { secretCell: rememberedSecretCell((cell: string) => mask(cell) !== cell) };
   let outcome: TableQueryOutcome | TableShapeOutcome | "changed" | "not_found" | "not_file" | "too_large" | "io_error";
   try {
     outcome = await retried(() =>

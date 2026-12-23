@@ -83,7 +83,8 @@ export interface VerifierRunnerOptions {
    * shortens for its evidence or checks is masked first and cut after, never inside a privacy token.
    * Null when the text cannot be masked; the text is then not shown. The CLI's and the app's assembly
    * and the apply pass the run's gateway (`verifierMaskOf`), as they pass its unreadable paths.
-   * Absent: texts are cut as they are (no secrets registered).
+   * Absent (tests and callers outside a run; a real run always passes one): texts are cut as they
+   * are and table cells are not asked about.
    */
   readonly mask?: VerifierTextMask;
 }

@@ -792,7 +792,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 - **예시**(`maxRepairAttempts` 2, `maxSameFailures` 2). 어느 회차든 모두 통과하면 `done`이다.
   - 1회차 실패 A → 재수정 1. 2회차도 실패 A → `failed`/`repeated_failure`.
   - 2회차가 다른 실패 B → 재수정 2. 3회차가 실패 → 재수정 횟수를 다 써서 `failed`/`verifier_failed`.
-- 재수정 메시지에는 실패한 검증기의 id, 결과, 가린 근거가 들어간다. 근거는 기록할 때 검증기마다 8192바이트 안으로, 메시지에서는 실패한 검증기들이 8192바이트를 똑같이 나눈 몫 안으로(둘이면 4096바이트씩) 앞뒤를 남기고 가운데를 생략한다. 고정 머리말, 회차 줄, 검증기마다의 머리 줄은 이 몫 밖이다.
+- 재수정 메시지에는 실패한 검증기의 id, 결과, 근거가 들어간다. id와 근거는 가린 뒤의 것이다. 근거는 기록할 때 검증기마다 8192바이트 안으로, 메시지에서는 실패한 검증기들이 8192바이트를 똑같이 나눈 몫 안으로(둘이면 4096바이트씩) 앞뒤를 남기고 가운데를 생략한다. 고정 머리말, 회차 줄, 검증기마다의 머리 줄은 이 몫 밖이다.
 - 재수정 전에 다음 모델 호출이 예산 한도 안인지 확인하고, 아니면 그 한도로 `budget-exhausted`다. 검증 도중 실행 시간 한도가 지나도 `budget-exhausted`/`max_duration`이다. 기록에는 `repair_started`(`attempt`, `failedVerifiers`, `feedbackTruncated`)가 남는다. 결과의 `verifiers`는 마지막 회차, `usage.repairAttempts`는 시작한 재수정 수다.
 - **주의:** 명령형 검증기는 모델이 고친 코드를 실행한다(예: `node --test`). 재수정을 켜면 그 출력(가린 뒤)이 모델에 돌아간다. 명령 허용 목록이 비어 있어도 마찬가지다. 모델이 쓴 코드를 실행해도 되는 작업 공간에서만 켠다. `file_rules`만 쓰는 문서 작업은 코드를 실행하지 않는다.
 
@@ -800,7 +800,7 @@ codaryn: 오류 — 설정 파일을 읽을 수 없거나 값이 올바르지 �
 
 `run`의 stdout에는 JSON 한 줄만 나온다(콘솔에서는 아래 "터미널에서"). 비 ASCII 문자는 `\uXXXX`로 나오므로 어느 코드 페이지에서도 JSON으로 읽힌다.
 
-- **실행이 시작되었으면 `kind:"run"`:** `runId`, `status`, `reason`, `exitCode`, `journalPath`, `notices`, `verifiers`(검증기별 `outcome`, `evidence`, `checked`, `limits`), `changes`(적용한 파일 변경과 해시), `usage`(턴, 도구 호출, 토큰, 시간, 재수정 수). 보호 대상이 있으면 `protectedChanged`(바뀐 보호 대상 목록)도 있다. 에이전트의 마지막 답이 있으면 `finalMessage`(`text`, `truncated`)도 있다(8절). `text`는 끝 요약과 같은 처리를 거친 글이고, 줄바꿈은 LF, 탭은 그대로다. 가릴 값을 등록한 실행이면 `masking`(`registeredValues`, `maskedPlaces`: 정수 둘, 8절 "가림 개수")도 있다. 등록한 값이 없으면 필드가 없고, 등록했지만 가린 곳이 없으면 `maskedPlaces`가 0이다. 실행 폴더의 `result.json`에도 같은 필드가 있다. DR-47 전의 판이 쓴 `result.json`에는 `finalMessage`가, DR-52 전의 판이 쓴 것에는 `masking`이 없다. `report --json`의 `result`에도 같은 두 개수가 있고, `report`의 Markdown 본문에는 가림 개수가 없다.
+- **실행이 시작되었으면 `kind:"run"`:** `runId`, `status`, `reason`, `exitCode`, `journalPath`, `notices`, `verifiers`(검증기별 `id`(가린 것), `kind`, `outcome`, `evidence`, `checked`, `limits`), `changes`(적용한 파일 변경과 해시), `usage`(턴, 도구 호출, 토큰, 시간, 재수정 수). 보호 대상이 있으면 `protectedChanged`(바뀐 보호 대상 목록)도 있다. 에이전트의 마지막 답이 있으면 `finalMessage`(`text`, `truncated`)도 있다(8절). `text`는 끝 요약과 같은 처리를 거친 글이고, 줄바꿈은 LF, 탭은 그대로다. 가릴 값을 등록한 실행이면 `masking`(`registeredValues`, `maskedPlaces`: 정수 둘, 8절 "가림 개수")도 있다. 등록한 값이 없으면 필드가 없고, 등록했지만 가린 곳이 없으면 `maskedPlaces`가 0이다. 실행 폴더의 `result.json`에도 같은 필드가 있다. DR-47 전의 판이 쓴 `result.json`에는 `finalMessage`가, DR-52 전의 판이 쓴 것에는 `masking`이 없다. `report --json`의 `result`에도 같은 두 개수가 있고, `report`의 Markdown 본문에는 가림 개수가 없다.
   - **모델 오류로 끝났으면 `modelError`**(U-55, U-82): `{kind, turn, retryable?}`. `kind`는 모델 오류 종류, `turn`은 실패한 요청의 턴(1부터)이다. `retryable`은 나중에 다시 하면 될 수 있는지다(아래 "다시 해도 되는지"). `result.json`과 `report --json`의 `result`에도 같다. 키, 요청 본문, 제공자의 응답은 들어가지 않는다. 사람용 끝 요약과 진행 줄은 바뀌지 않았다(진행 줄은 전처럼 `turn 1 — model request failed (api_error)`, 끝 요약은 `Check with codaryn doctor and codaryn models, then try again later.`).
   - **실행 계획을 수행한 실행이면 `planRunId`와 `planDigest`**(U-195, 18.11절): 그 계획을 만든 실행의 id와 승인한 다이제스트다. 실행 계획의 `apply`는 이 `kind:"run"` 결과를 낸다.
   - **계획 실행이면 `plan`과 `planSummary`**(U-59): `plan`은 `{digest, actions}`이고(실행 계획이면 `kind: "changes"`가 더 붙는다, 18.11절), `planSummary`는 에이전트가 `propose_plan`에 쓴 계획 설명이다. 가린 뒤 마지막 답과 같은 처리를 거친 글이다. 다이제스트와 `plan.json`에 들지 않으므로 승인하는 대상이 아니다(18.3절 "에이전트의 설명"과 같은 글). `result.json`에도 같다. 설명이 비었으면 필드가 없다. 확인(main `bc3305d`): 2절의 정리 체험(18.2절)에서 `"planSummary":"사진과 영수증을 연도 폴더로 옮기고 임시 파일을 폐기한다"`(JSON에서는 `\uXXXX`)였고 `finalMessage`는 없었다.
@@ -1041,7 +1041,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - 실행이 쓰는 제공자의 키(길이와 관계없이)
   - 다른 제공자의 키 변수 값 중 20자 이상인 것. 예: openai 실행에서 `ANTHROPIC_API_KEY` 값이 작업 공간 파일에 있으면 모델에 가려져 간다. 20자 미만이면 등록하지 않는다(`x` 같은 자리표시자가 흔한 글자를 가리지 않게)
   - 변수 파일이 새로 설정한 값(4절)
-- **가리는 범위:** 모델에 보내는 내용과 실행 기록 전체. 목표, 파일 내용, 경로, 명령 출력, 검증 근거, 오류 문구가 모두 해당한다.
+- **가리는 범위:** 모델에 보내는 내용과 실행 기록 전체. 목표, 파일 내용, 경로, 명령 출력, 검증기 id와 근거·확인 항목, 오류 문구가 모두 해당한다. 검증기가 줄여 보이는 규칙 글·Markdown 항목·`data_checks` 열 이름은 가린 뒤 자르므로, 잘린 자리에 가릴 값의 일부가 남지 않는다.
 - **가리는 형태:** 원문, Base64(패딩 유무, URL 문자 집합), URL 인코딩(대·소문자), JSON 이스케이프, 16진(대·소문자), 여러 줄로 된 가릴 값의 LF와 CRLF 표기. 가려진 자리는 토큰으로 보이고, 대응표는 실행 중 메모리에만 있다. 공백, 줄바꿈, 영폭 공백 같은 보이지 않는 문자로 끊긴 가릴 값도 가린다. 키 같은 값(4절 "키")이면 `.`이나 이체 선택자 같은 다른 문자로 끊긴 것도 가린다. 키 같지 않은 값이 그런 문자로 끊긴 것은 가리지 않는다(16절 "키 거부와 가림의 빈틈").
 - 가릴 값이 든 줄을 모델이 고치거나 옮기는 변경은 전체가 거부된다(`protected_span_violation`). 다른 줄은 고칠 수 있다.
 - 실행하는 명령의 환경에는 `PATH`, `PATHEXT`, `SYSTEMROOT`, `WINDIR`, `COMSPEC`, `TEMP`, `TMP`, `TMPDIR`, `HOME`, `USERPROFILE`, `LANG`만 넘어간다. 키는 넘어가지 않고, 값에 등록된 가릴 값이 든 변수도 넘기지 않는다. 그래서 변수 파일로 설정한 8자 이상의 값(예: 긴 `PATH`)은 명령에 전달되지 않는다.
@@ -1475,7 +1475,7 @@ node --test dist/tests/live/openai-live.js
 | `budget-exhausted`/`usage_unknown` | 제공자가 토큰 사용량을 알려 주지 않았다. scripted 대본이면 단계마다 `usage`를 적는다(3절) |
 | `run_not_found` | 그 작업 공간에 그 runId의 기록이 없거나, `--run latest`로 고를 실행이 없다. `runs`로 실행 목록을 본다 |
 | `run_in_progress`(종료 6) | `--run latest`가 고를 가장 새 실행이 아직 돈다. 끝난 뒤 다시 하거나, 앞선 실행의 id를 준다(10절 "`--run latest`"). 도는 실행이 없는데도 계속되면 이 절 아래 "멈춘 실행의 잠금이 남아 막힐 때" |
-| `invalid_run_record` | 기록을 읽을 수 없다. `runs`에서는 `.codaryn`이나 `runs`가 링크이거나 나열할 수 없을 때다. 파일 정리의 적용 실행을 되돌릴 때는 계획 실행의 `plan.json`이 승인한 다이제스트와 다르게 바뀐 경우도 여기다(18.4절) |
+| `invalid_run_record` | 기록을 읽을 수 없다. `runs`에서는 `.codaryn`이나 `runs`가 링크이거나 나열할 수 없을 때다. 파일 정리의 적용 실행을 되돌릴 때는 계획 실행의 `plan.json`이 승인한 다이제스트와 다르게 바뀐 경우도 여기다(18.4절). `plan`·`apply`·`review`(와 GUI의 계획 화면)는 `runs`가 손상으로 보는 실행을 이 code로 거부하고 아무것도 보이거나 바꾸지 않는다. GUI의 적용 전 점검도 계획을 읽을 수 있으면 같은 code로 거부하고 아무것도 점검하지 않는다(읽을 수 없으면 저장소의 code가, 작업이 그 계획 종류로 풀리지 않으면 `run_not_plan`이 먼저다) |
 | `state_dir_not_plain` | 작업 공간의 `.codaryn`이나 그 안의 `runs`가 링크·junction이거나 일반 폴더가 아니다(IR-E1). 잠금을 잡는 명령(`run`·`apply`·`review`·`revert`, GUI의 적용 전 점검과 글 저장)은 아무것도 쓰지 않고 멈춘다. 링크를 지우거나 일반 폴더로 바꾼 뒤 다시 실행한다. `cleanup`도 요약·미리보기·확인 적용 모두 이 code로 멈춘다. 같은 배치를 기록을 읽는 명령(`runs`·`report`)은 `invalid_run_record`로 거부한다 |
 | `plan_run_missing` | 되돌리려는 적용 실행의 계획 실행 폴더나 `plan.json`이 없다. 그 폴더를 지웠다면 되살린다. 없으면 그 적용은 되돌릴 수 없다(18.4절, 18.8절) |
 | `plan_secrets_differ` | 지금 등록한 가릴 값이 계획 실행 때와 다르게 계획의 경로를 가린다. 아무것도 보이거나 옮기지 않았다. 계획 실행에 쓴 task로 다시 하거나, 계획을 새로 만든다(18.3절) |
@@ -1570,7 +1570,7 @@ node --test dist/tests/live/openai-live.js
   - 계획 동작(`planActions`): 설정 정책이 적었을 때만 양쪽에 다 있는 것으로 줄인다. 적지 않았으면 작업 종류의 것을 그대로 쓴다.
   - 경로 토큰 되살리기(`restorePathTokens`): 양쪽이 모두 허용할 때만 켜진다.
   - 쓰기 허용 경로(`writablePaths`): 합치지 않는다. 설정, 프로필, 작업 종류 정의, task 파일의 목록이 각각 남고 쓰기는 모두가 덮어야 한다(13절).
-  - 빠진 것은 `doctor`가 알리고(7절의 예), 실행 시작 줄에 이어 붙으며, 실행 기록의 `run_started`에 종류와 개수만 남는다. 확인(main `23daf6b`): 위 7절의 설정으로 `run --workspace … --workflow organize`를 하면 기록에 `commands_dropped` 1과 `restore_path_tokens_off` 1이 남았다.
+  - 빠진 것은 `doctor`가 알리고(7절의 예), 실행 시작 줄(적용 실행이면 적용 시작 줄)에 이어 붙으며, 실행 기록의 `run_started`(적용 실행이면 `apply_started`)에 종류와 개수만 남는다. 빠진 것이 없으면 그 필드는 없다. 확인(main `23daf6b`): 위 7절의 설정으로 `run --workspace … --workflow organize`를 하면 기록에 `commands_dropped` 1과 `restore_path_tokens_off` 1이 남았다.
   - 실행 시작 줄의 실제 출력(U-24 문구 브랜치 `f2ed116`(main `266c46d` 위)). task 파일이 `workflowRef`로 고른 설정의 작업 종류가 경로 토큰 되살리기를 끄고 같은 id의 검증기 하나를 뺀 경우다:
 
     ```
@@ -2351,7 +2351,7 @@ To have a run make these changes: codaryn apply <the same task form> --run 20261
 The digest names exactly these files, the contents the files to modify had when the plan was made, and the summary above. The run that makes the changes stops before its first model request if the plan or one of these files changed since, and its file tools can write only these files.
 ```
 
-- `--json`은 `planKind: "changes"`, 파일마다 `path`·`change`·`sha256`(만들 파일은 `null`), `summary`, `appliedBy`를 담는다. 예: `"files":[{"path":"docs/guide.md","change":"modify","sha256":"919baa8f37690aee6bf6b6b9aea7976dc97c216e7048172f11db9f46d0c99cf2"},{"path":"docs/new.md","change":"create","sha256":null}]`. 이동 계획의 `plan --json`에는 `planKind`가 없다.
+- `--json`은 `planKind: "changes"`, 파일마다 `path`·`change`·`sha256`(만들 파일은 `null`), `summary`, `appliedBy`를 담는다. 예: `"files":[{"path":"docs/guide.md","change":"modify","sha256":"919baa8f37690aee6bf6b6b9aea7976dc97c216e7048172f11db9f46d0c99cf2"},{"path":"docs/new.md","change":"create","sha256":null}]`. 이동 계획의 `plan --json`에는 `planKind`가 없다. `summary`는 글 보기와 같이 지금 가릴 값으로 다시 가리고, 키 모양과 지금 키를 숨기고, 제어 문자를 `?`로 바꾸고 앞뒤 공백을 자른 글이다(이동 계획의 요약과 같은 처리이나, 이동 계획과 달리 줄바꿈(LF)과 탭은 남는다. CR은 늘 `?`가 된다). 경로는 기계가 읽는 자료라 지금 키를 숨기지 않는다.
 - 계획의 경로가 지금 등록한 가릴 값으로 다르게 가려지면 `plan_secrets_differ`, 실행 기록이 바뀐 표시가 있으면 경고와 `plan_records_changed`인 것은 이동 계획과 같다(18.3절. 실행 계획에서는 이 둘을 돌려 보지 않았고 [계약](cli-contract.md) 18.3·18.4 기준이다). `plan_records_changed`는 계획을 수행할 실행이 작업 공간 잠금을 잡은 뒤 엔진이 시작하기 전에 한 번 더 본다.
 
 **3. 승인과 수행(`apply`).** 다이제스트 없이 파이프로 `apply`하면 아무것도 하지 않는다(종료 2).
@@ -2521,7 +2521,7 @@ Report: codaryn report --workspace <workspace> --run 20261113T141029Z-58b21c7e
 
 - 확인: `run_command`를 더한 정의에 `node -e`로 `docs/by-command.txt`를 쓰는 명령 규칙을 두고, 계획을 수행하는 대본이 그 명령을 부르게 했다. 명령은 허용되어 계획에 없는 그 파일을 썼다. 끝 요약의 `Files changed: 2`에는 들지 않았고, 그 실행을 되돌려도 그 파일은 남았다(명령이 바꾼 파일은 되돌리지 않는다, 11절).
 
-**9. GUI.** 계획 화면은 실행 계획의 파일 목록(만들기·고치기)과 요약을 보이고, 점검으로 계획을 수행할 실행이 쓸 수 없는 파일을 표시한다(U-196·U-206). 적용하면 메인 프로세스의 OS 대화상자가 파일 수와 다이제스트를 묻는다(`Apply this changes plan? {files} files (digest {digest})`). 그 설명은 CLI의 승인 글과 같은 것을 말한다: 파일 도구가 이 파일들에만 쓰는 실행이 시작된다는 것, 요약은 모델이 쓴 작업 설명으로 계획과 함께 승인되며 강제되지 않는다는 것, 명령은 이 파일들에 묶이지 않는다는 것. 승인하면 앱 계층이 CLI와 같은 길로 계획을 수행한다(사건, 권한 질문, 취소. U-218·U-226, 병합 `eb042d9`). 코드 기준이고, 화면을 띄우거나 실제 OS 대화상자를 누르지는 않았다.
+**9. GUI.** 계획 화면은 CLI `plan`과 같은 보기(공통 `showPlan`)로 실행 계획의 파일 목록(만들기·고치기)과 요약을 보인다. 요약은 `plan --json`과 같이 지금 키를 숨긴 글이다. 적용 전 점검은 계획을 수행할 실행이 쓸 수 없는 파일을 표시하고(U-196·U-206), `runs`가 손상으로 보는 계획 실행은 계획을 읽을 수 있으면 아무것도 점검하지 않고 `invalid_run_record`로 거부한다(CLI의 `plan`·`apply`와 같은 판정. 읽을 수 없으면 저장소의 code가, 작업이 그 계획 종류로 풀리지 않으면 `run_not_plan`이 먼저다). 적용하면 메인 프로세스의 OS 대화상자가 파일 수와 다이제스트를 묻는다(`Apply this changes plan? {files} files (digest {digest})`). 그 설명은 CLI의 승인 글과 같은 것을 말한다: 파일 도구가 이 파일들에만 쓰는 실행이 시작된다는 것, 요약은 모델이 쓴 작업 설명으로 계획과 함께 승인되며 강제되지 않는다는 것, 명령은 이 파일들에 묶이지 않는다는 것. 승인하면 앱 계층이 CLI와 같은 길로 계획을 수행한다(사건, 권한 질문, 취소. U-218·U-226, 병합 `eb042d9`). 코드 기준이고, 화면을 띄우거나 실제 OS 대화상자를 누르지는 않았다.
 
 **10. 알려진 한계.**
 

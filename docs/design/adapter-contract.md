@@ -373,7 +373,7 @@ interface ApplyObserver {
   - 실행 계획 보기는 nc-human의 `changesPlanOutput`(U-191, `src/app/changes-plan-output.ts`)을 쓴다(`src/app/plan-view.ts`의 `changesView`. checkApply는 `src/app/changes-plan.ts`).
     - 계획 파일마다 지금 등록한 비밀로 다시 가리고, 계획 실행 때의 보이는 조각과 다르면 `plan_secrets_differ`이며 아무것도 보이지 않는다(DR-28).
     - 요약, 다이제스트, `pending`·`applied`(`applied.json`), 기록 변경 표시를 준다.
-    - R-103 M-1: 요약은 출력 객체 자체에 가린 꼴로 든다. 앱은 지금 설정된 모든 API 키 값(`knownKeyValues`, 앱의 환경 사본에서)을 `changesPlanOutput`의 `currentKey`로 넘긴다. 그래서 등록 비밀에 더해 현재 키·키 모양·제어 문자가 가려지고 앞뒤 공백이 잘린다. 적용 계획의 요약(R-49 R49-M1)과 같고, GUI와 승인 화면이 같은 글을 받는다. 시험은 `tests/unit/app/u196-r103-summary-keys.test.ts`다.
+    - R-103 M-1: 요약은 출력 객체 자체에 가린 꼴로 든다. 공통 `changesView`(`src/app/plan-view.ts`: 앱·CLI의 `plan`, `plan --json`, `apply`의 질문)와 `checkApply`의 `changesPlanViewIn`이 지금 설정된 모든 API 키 값(`knownKeyValues`, 그 호출의 환경에서: 앱은 호출마다 만든 사본, CLI는 `--vars-file`을 읽어 들인 `process.env`)을 `changesPlanOutput`의 `currentKey`로 넘긴다. 그래서 등록 비밀에 더해 현재 키·키 모양·제어 문자가 가려지고 앞뒤 공백이 잘린다. 적용 계획의 요약(R-49 R49-M1)과 같고, GUI, CLI의 `--json`, 승인 화면이 같은 글을 받는다. 시험은 `tests/unit/app/u196-r103-summary-keys.test.ts`, `tests/unit/cli/plan-json-current-key.test.ts`다.
   - 계획 모드는 묻지 않는다(보기는 비밀과 작업 공간만 정한다, DR-17). `latest`도 다른 계획처럼 푼다.
   - PM (가), AC-D16: CLI의 `plan`·`apply`가 종류로 나누는 것은 na-core의 U-195다. CLI의 `plan`이 실행 계획을 보이게 되면 앱은 그것을 받아 쓰고 이 보기는 없앤다.
     - (PM 주석 2026-12-23: 조건 채워짐 — CLI `plan`은 U-306부터 공통 `showPlan`이다. 공통 `changesView`도 지금 키를 가리게 된 뒤(`fix/plan-json-key`, R-103 M-1) 앱 `plan`도 공통 `showPlan`을 쓴다(단위 `app-plan-showplan`). 앱의 자기 보기(`changesPlanViewIn`)는 `checkApply`의 실행 계획 점검에만 남는다.)
@@ -420,7 +420,7 @@ interface ApplyObserver {
      - `plan_item_started`(R-9 I-4)는 저장되지만 이벤트로 보내지 않는다. 그 번호는 비어 있다.
 6. 실행이 `needs-input`/`awaiting_review`로 끝나면 어댑터는 확인 목록과 승인·반려를 보여 주고 `review`를 부른다(GT-D6). 판정은 `review.json`에 남고 결과의 끝 상태는 바꾸지 않는다.
 
-- `plan`·`review`(`64ecaee`): CLI의 `runPlan`·`runReview`를 task 형식과 `--json`으로 불렀다. C-7a(U-306)가 그 규칙을 `src/app/plan-view.ts`(`showPlan`, `recordReview`)로 옮긴 뒤 U-308부터 앱은 그것을 바로 부른다. 요청은 CLI와 같은 해석기(`planArguments`·`reviewArguments`의 인자를 `src/app/input/args.ts`의 `parsePlanArgs`·`parseReviewArgs`로)가 판정하고, 오류는 CLI의 오류 출력 그대로다(`fromCliError`).
+- `plan`·`review`(`64ecaee`): CLI의 `runPlan`·`runReview`를 task 형식과 `--json`으로 불렀다. C-7a(U-306)가 그 규칙을 `src/app/plan-view.ts`(`showPlan`, `recordReview`)로 옮긴 뒤 U-308부터 앱은 그것을 바로 부른다. 실행 계획도 app-plan-showplan부터 같은 `showPlan`이다. 요청은 CLI와 같은 해석기(`planArguments`·`reviewArguments`의 인자를 `src/app/input/args.ts`의 `parsePlanArgs`·`parseReviewArgs`로)가 판정하고, 오류는 CLI의 오류 출력 그대로다(`fromCliError`).
   - 계획은 그 task 형식이 등록하는 비밀로 다시 가려 보인다.
   - 사람 확인의 메모는 저장 전에 가린다(R-4 L-4).
   - 메모가 `--`로 시작하면 CLI 인자로 읽힐 수 없어 앱 계층이 따로 거부한다. 빈 메모는 메모 없음이다.

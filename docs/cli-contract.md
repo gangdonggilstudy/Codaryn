@@ -173,7 +173,7 @@ stdout에는 출력 하나만 쓴다. `run`과 `revert`는 JSON 한 줄이다(`r
   - DR-47(U-21, AXM-1): 선택 `finalMessage`(`{text, truncated}`): 에이전트의 마지막 답. 실행의 마지막 모델 응답이 도구 호출 없는 마지막 답(`stop: "final"`)일 때만 있다. `run`의 stdout과 `result.json`에서 자리는 `stateChanged`(있으면) 다음이고, 그 뒤에 사유에 따라 `review`·`modelError`, 승인된 계획을 수행한 실행이면 `planRunId`·`planDigest`가 올 수 있다. `report --json`의 `result`에서는 `review` 다음, `masking` 앞이다. 등록된 가릴 값은 가려지고 키 모양은 `[key]`(stdout의 JSON 줄에서는 등록되지 않은 지금 키 값도 `[key]`, 17.4. `result.json`은 그대로), 줄 바꿈은 LF, 탭 말고 제어·보이지 않는 문자는 빠진다. `MAX_FINAL_MESSAGE_CHARS`(2000자)를 넘으면 잘리고 `truncated`가 true다. 계획 실행(`plan_pending`)과 답 없이 끝난 실행, DR-47 전에 쓴 결과에는 없다. 모델의 말이지 검증된 사실이 아니며, 사람용 끝 요약은 `summary.final_message` 머리말 뒤에 인용 줄로 보인다. 필드를 더하기만 한다(DR-48).
   - U-59(AXM-15): 계획 실행이면 선택 `plan`(`{digest, actions}`)과 `planSummary`가 있다. `planSummary`는 계획을 저장한 `propose_plan` 호출의 `summary`이고, 실행의 가림을 거쳐 `finalMessage`와 같이 다듬은 글이다. 모델의 말이며 검증되지 않았고, `plan.json`과 다이제스트에 들지 않아 사람이 승인하는 대상이 아니다. 비었거나 U-59 전의 결과에는 없다(`src/contracts/engine.ts`).
     - U-152: 사람용 끝 요약은 계획 실행의 `planSummary`를 계획 보기와 같은 머리말 `plan.summary_label` 뒤에 인용 줄로 보인다(최대 20줄, `FINAL_MESSAGE_MAX_LINES`). 다른 실행이 마지막 답을 보이는 자리다. JSON은 그대로다. 실제 출력은 사용 안내 18.2절에 있다.
-  - `verifiers`는 마지막 검증 회차의 결과다. 재수정 뒤 검증 전에 한도로 끝나면 직전 회차의 결과가 남는다. 회차마다의 결과는 기록의 `verifier_result`에 모두 있다.
+  - `verifiers`는 마지막 검증 회차의 결과다. 재수정 뒤 검증 전에 한도로 끝나면 직전 회차의 결과가 남는다. 회차마다의 결과는 기록의 `verifier_result`에 모두 있다. 검증기의 `id`도 근거·`checked`·`limits`처럼 실행의 가릴 값으로 가린 뒤 기록하고 돌려준다. 가릴 수 없으면 실행은 `failed`/`model_error`다.
   - `usage.repairAttempts`는 시작한 재수정 수다. 단계 2 엔진은 항상 채운다(단계 1 기록에는 없다).
   - 선택 필드
     - `protectedChanged`: 바뀐 보호 대상(15절 U-1)
@@ -651,7 +651,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - 실행: 게이트(`PolicyGateOptions.unreadablePaths`), 도구 실행기(`search_files`와 `inspect_files`가 그 아래 항목을 이름째 빼고 `withheld: true`; `query_table`은 그 아래 표에 count·sum·mean만 허용하고 k 미만 묶음을 뺀다), 무결성 확인(`integrityPathsOf`, 보호 경로와 함께), 검증기 실행기(`VerifierRunnerOptions.unreadablePaths`와, U-258부터 실행의 k `minGroupSize`. 아래의 `data_checks` 항목).
   - 이동 계획의 적용: 적용 task의 목록을 게이트, 무결성 확인, 이동 뒤 검증기 실행기에 건다.
   - 승인된 계획을 수행하는 실행: 엔진이 계획 파일 목록을 더해 만드는 게이트(`ApprovedPlanParts.policyFor`)도 실행의 목록을 받는다(검토 R-108 H-1). 전에는 그 게이트만 목록 없이 만들어져, task 파일 아래에서 설정·프로필이 준 항목 밑의 `read_file`이 계획 수행 중에 허용되었다.
-  - **한 곳에서(R-108 H-1):** 위의 넷(게이트, 도구 실행기, 검증기 실행기, 무결성 대상)은 모두 `runGuards(task, workspace)`(`src/app/input/unreadable.ts`)가 준다. 실행의 조립(`src/app/assembly.ts`, 이행 C-4부터 앱 계층의 것)과 이동 계획의 적용이 이것만 쓴다. revert는 이 가운데 어느 것도 만들지 않는다. 목록도 k도 없으면 각 부분은 전과 같다.
+  - **한 곳에서(R-108 H-1):** 위의 넷(게이트, 도구 실행기, 검증기 실행기, 무결성 대상)은 모두 `runGuards(task, workspace)`(`src/app/input/unreadable.ts`)가 준다. 실행의 조립(`src/app/assembly.ts`, 이행 C-4부터 앱 계층의 것)과 이동 계획의 적용이 이것만 쓴다. revert는 이 가운데 어느 것도 만들지 않는다. 목록도 k도 없으면 각 부분은 전과 같다. 검증기 실행기는 그 밖에 실행의 가림(`mask`, `verifierMaskOf`)을 조립과 적용에서 받아, 규칙 글·마크다운 항목·`data_checks` 열 이름을 가린 뒤 자른다([개인정보 처리](privacy.md) 6절).
   - 그 아래의 읽기, 목록의 시작, 쓰기는 `path`/`unreadable_path`로 거부된다(U-203). 모델에게는 `REFUSAL_HINTS.unreadable_path`가 간다.
 - **명령 금지(R-5)**
   - 실행에 읽기 제외가 하나라도 있으면 명령 규칙도 `command` 검증기도 둘 수 없다. 명령은 어떤 파일이든 읽을 수 있고, 명령 검증기의 출력은 재수정 때 모델로 가기 때문이다.
@@ -671,7 +671,7 @@ node dist/src/cli/main.js revert --workspace D:\work\notes --run 20261112T031500
   - 진행 줄은 무엇을 물었는지만 말한다(`progress.query_table`, `_whole`, `_describe`와 연산 코드, U-207). 경로, 열 이름, 묶음 키, 행 수, 집계 값은 없다.
 - **카나리(ne-verify U-232의 틀):** `g-u210-canary-cli`가 그 틀의 작업 공간(세 형식의 표, 칸마다 표지, 묶음 키 표지, 줄마다 표지인 메모, 이름이 표지인 파일과 폴더)에서 analyze-private를 대본 모델과 모의 Anthropic API로 돌린다. 행·이름·k 미만 묶음 키가 모델로 간 것, 기록, 사람용 출력 어디에도 없고(`leaksOf`가 빔), 한 열로 묶은 k 이상 묶음의 키는 모두 모델에게 간다(양성 대조).
 - **끝에서 끝까지(U-210 둘째 몫의 시험):** 실제 CLI를 대본 모델과 127.0.0.1의 모의 Anthropic API로 돌린다. 표의 칸마다 실행 때 만든 표지를 두고, 행의 표지와 k 미만 묶음의 키가 도구 결과, 기록(`.codaryn` 아래 전부), 모델 요청 본문, 사람용 출력(stdout, stderr) 어디에도 없음을 확인한다. k 이상 묶음의 키, 열 이름, 수는 모델에게 간다.
-- **앱 계층:** 같은 `prepareTask`로 같은 목록과 k를 받는다. 앱의 실행 조립은 CLI와 같은 `createAssemble`이고(조립은 `src/app/assembly.ts`, 앱의 감싸개는 `src/app/assemble.ts`, U-237·U-285), 적용 점검(`src/app/check-apply.ts`)과 run 계획 보기(`src/app/changes-plan.ts`)는 `runGuards`의 게이트를 쓴다. 그래서 GUI에서 시작한 실행도 같은 게이트·도구 실행기·검증기·무결성 대상을 받는다. 설정 변경의 넓히기 판정(항목 빼기, k 낮추기, R-7)은 [어댑터 계약](design/adapter-contract.md) 5.11이다(U-204, U-212).
+- **앱 계층:** 같은 `prepareTask`로 같은 목록과 k를 받는다. 앱의 실행 조립은 CLI와 같은 `createAssemble`이고(조립은 `src/app/assembly.ts`, 앱의 감싸개는 `src/app/assemble.ts`, U-237·U-285), 적용 점검(`src/app/check-apply.ts`, run 계획이면 `src/app/changes-plan.ts`의 `checkChangesPlanFiles`)은 `runGuards`의 게이트를 쓴다. run 계획 보기는 앱도 CLI와 같은 `showPlan`(`src/app/plan-view.ts`)이다. 그래서 GUI에서 시작한 실행도 같은 게이트·도구 실행기·검증기·무결성 대상을 받는다. 설정 변경의 넓히기 판정(항목 빼기, k 낮추기, R-7)은 [어댑터 계약](design/adapter-contract.md) 5.11이다(U-204, U-212).
 - **작업 종류(U-210 둘째 몫, P-1~P-3):** `analyze-private`가 내장이고 `analyze`도 `query_table`을 준다(18.1).
 - **`data_checks`의 근거와 판정(R-6, U-223, U-258).** 사람에게 하는 설명은 [개인정보 문서](privacy.md) 13절의 "검증기가 알려 주는 것"과 15절의 표다. 재수정이 작은 묶음의 참값이나 자리, 모델이 추측한 값의 맞음·틀림을 모델에게 실어 가지 못하게 한다.
   - 원본이나 대상이 읽기 제외 아래면 근거에 그 표에서 읽은 수(다시 계산한 값, 칸 수, 행 수)를 쓰지 않는다. "대상 데이터 행 N, 열 X가 맞지 않음"과 그 까닭(`UNREADABLE_SOURCE_NOTE`)만 쓴다(U-223).
@@ -1282,7 +1282,7 @@ codaryn apply <task 형식> --run <runId> --digest <앞 12자 이상의 16진수
   - 어느 쪽도 아니면 `plan_not_approved`(종료 2)다.
 - 적용
   - 잠금을 잡고 적용 실행을 새로 만든다. 첫 기록은 `apply_started`다. 적용할 task의 정의가 주어진 정책·검증기에서 뺀 것이 있으면 `run_started`와 같은 선택 `policyNarrowings`(종류와 수만)를 싣고, 없으면 그 필드를 두지 않는다(R-36 L-2, 18.1). 사람용 적용 시작 줄은 그때 끝에 기존 글 `progress.workflow_policy.*`를 ` · `로 붙인다.
-  - 지금 task의 정책·검증기·가릴 값으로 적용한다(DR-5).
+  - 지금 task의 정책·검증기·가릴 값으로 적용한다(DR-5). 이동 뒤 검증기 결과(`id` 포함)는 그 가릴 값으로 가려 기록과 결과에 싣는다. 가릴 수 없는 글이 있으면 그 결과는 `inconclusive`와 고정 근거이고, `id`를 가릴 수 없으면 고정 id `unmaskable-verifier-id`다.
   - 폐기한 파일은 `.codaryn/discarded/<적용 runId>/`에 동작 번호 이름으로 남는다(DR-9).
   - stdout에는 `ApplyResult` 한 줄이 나오고, 같은 내용이 적용 실행의 `result.json`이 된다.
   - U-155·U-158(GT-D14): `ApplyResult`의 선택 `foldersLeftEmpty`는 동작이 파일을 모두 비운 폴더의 수다. 폴더는 지우지 않고 그 자리에 남는다(폴더 지우기는 동작이 아니다). 0이면, 동작 뒤 목록 전에 멈췄으면, 목록이 `MAX_INVENTORY_FILES`에 닿았으면 없다. 수만 담고 경로는 담지 않는다(`src/contracts/plan.ts`).

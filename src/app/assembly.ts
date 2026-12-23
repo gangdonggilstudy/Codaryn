@@ -11,7 +11,7 @@ import { createPrivacyGateway } from "../privacy/index.js";
 import { STATE_DIR_NOT_PLAIN_MESSAGE, acquireLock, createRunRecorders, hasRecordsChangedMark, releaseLock, stateUncheckedSince, writeResult } from "../store/index.js";
 import type { LockInfo } from "../store/index.js";
 import { createCommandRunner, createPlannedFileProbe, createToolRunner, envValueFreeOfSecrets } from "../tools/index.js";
-import { createIntegrityChecker, createVerifierRunner } from "../verify/index.js";
+import { createIntegrityChecker, createVerifierRunner, verifierMaskOf } from "../verify/index.js";
 import { createWorkspace } from "../workspace/index.js";
 import type {
   CliErrorCode,
@@ -153,7 +153,7 @@ async function assembleWith(input: AssemblyInput, hooks: AssembleHooks): Promise
     const tools = createToolRunner({ workspace, privacy, commandRunner, changeRecorder, planRecorder, ...guards.tools });
     // U-210 (bundle A, A-7, R-6; U-223): data_checks writes no number read from a table under the
     // run's unreadable paths, so a repair cannot carry a small group's value to the model.
-    const verifiers = createVerifierRunner({ workspace, commandRunner, ...guards.verifiers });
+    const verifiers = createVerifierRunner({ workspace, commandRunner, ...guards.verifiers, mask: verifierMaskOf(privacy) });
     // U-1 (K1 connection): only when something is protected, so runs without protection keep
     // the phase 2 journal. The engine checks at run start and around each verification round.
     // U-203 (R-3): the unreadable paths are watched as the protected ones are.

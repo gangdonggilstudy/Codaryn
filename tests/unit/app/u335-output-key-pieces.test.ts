@@ -122,7 +122,11 @@ describe("hideKeys: pieces of a current key next to a cut marker", () => {
     for (const text of ["keys look like `sk-ant-…`", "or `sk-ant-api03-…`", "short `sk-…` text", 'the literal "sk-ant-..."']) {
       assert.equal(hideKeys(text, [anthropic, plain]), text);
     }
-    assert.equal(hideKeys(`cut at ${anthropic.slice(0, 16)}…`, [anthropic]), "cut at [key]…");
+    // key-pieces-tail (review L-1): a piece the key shapes do not catch (`sk-proj-` needs 20 more), so
+    // only the piece rule hides it; the Anthropic piece of 16 was a key shape already.
+    const proj = ["sk", "-proj-", "Ab3Cd4Ef5Gh6Ij7Kl8Mn9Op0Qr"].join("");
+    assert.equal(hideKeys(`cut at ${proj.slice(0, 11)}…`, []), `cut at ${proj.slice(0, 11)}…`, "no key shape");
+    assert.equal(hideKeys(`cut at ${proj.slice(0, 11)}…`, [proj]), "cut at [key]…");
     assert.equal(hideKeys(`cut at ${plain.slice(0, 6)}…`, [plain]), "cut at [key]…");
   });
 });

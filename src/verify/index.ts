@@ -232,11 +232,16 @@ const TEXT_NOT_MASKED = "(a text that could not be masked)";
  * leaves the text as it is, and the cut is today's (77 units, except that it no longer splits a
  * surrogate pair). command-evidence-mask (L1): the text is masked as written and only then made a
  * JSON literal, so a value split by LF or TAB is still found (in the literal it reads `\n` or `\t`).
+ * evidence-lows (Low-2): the literal is masked once more before the cut, for a value that holds written
+ * escapes (a key file stored with `\n` as two characters): only the literal of the unescaped text holds
+ * it. The tokens of the first masking read the same in the literal and stay as they are.
  */
 function describeText(text: string, mask: VerifierTextMask | undefined): string {
   const masked = mask === undefined ? text : mask(text);
   if (masked === null) return TEXT_NOT_MASKED;
-  const shown = JSON.stringify(masked);
+  const literal = JSON.stringify(masked);
+  const shown = mask === undefined ? literal : mask(literal);
+  if (shown === null) return TEXT_NOT_MASKED;
   return shown.length <= DESCRIBED_TEXT_MAX ? shown : `${safeTextHead(shown, DESCRIBED_TEXT_HEAD)}..."`;
 }
 

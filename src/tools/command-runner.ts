@@ -194,9 +194,12 @@ export function dropUnfinishedLine(text: string, secretFree?: EnvValueCheck): st
  * mark, since the gate merges touching matches into one token; two values that touch at the point are
  * each whole on their side. The latest start whose window still differs is found by narrowing and
  * becomes the cut, until no value crosses it: a value that started earlier and crossed the old cut
- * crosses the new one too. More than MAX_CROSSING_STEPS such steps, or a text the mask cannot mask,
- * keep nothing past the search start. A value that starts more than CROSSING_SEARCH_UNITS before the
- * cut is not looked for. Without registered values masking changes nothing and the cut stays.
+ * crosses the new one too. A value that starts more than CROSSING_SEARCH_UNITS before the cut is not
+ * looked for. Without registered values masking changes nothing and the cut stays.
+ * evidence-lows (Low-3): when the search cannot finish (more than MAX_CROSSING_STEPS steps, or a text the
+ * mask cannot mask), the cut falls back: a failed mask keeps nothing; else the search start, moved off
+ * the low half of a surrogate pair, and to its line's start when a value crosses it (to the text's start
+ * when a value crosses that too), so the fallback splits neither a value nor a character.
  */
 function maskedCrossingCut(text: string, cut: number, mask: (text: string) => string | null): number {
   const from = Math.max(0, cut - CROSSING_SEARCH_UNITS);
@@ -207,12 +210,24 @@ function maskedCrossingCut(text: string, cut: number, mask: (text: string) => st
     if (one === null) failed = true;
     return one ?? "";
   };
+  /** Whether a value whole in text[windowStart, end) crosses `point`; `after` is text[point, end) masked. */
+  const crossesAt = (windowStart: number, point: number, after: string = masked(text.slice(point))): boolean =>
+    shape(masked(text.slice(windowStart))) !== shape(masked(text.slice(windowStart, point)) + after);
+  const fallback = (): number => {
+    if (failed) return 0;
+    let at = from;
+    if (at > 0 && isLowSurrogate(text.charCodeAt(at)) && isHighSurrogate(text.charCodeAt(at - 1))) at -= 1;
+    if (!crossesAt(Math.max(0, at - CROSSING_SEARCH_UNITS), at)) return failed ? 0 : at;
+    const lineStart = text.lastIndexOf("\n", at - 1) + 1;
+    if (!failed && lineStart < at && !crossesAt(Math.max(0, lineStart - CROSSING_SEARCH_UNITS), lineStart)) return failed ? 0 : lineStart;
+    return 0;
+  };
   let current = cut;
   for (let step = 0; current > from; step += 1) {
     const after = masked(text.slice(current));
-    const crosses = (start: number): boolean => shape(masked(text.slice(start))) !== shape(masked(text.slice(start, current)) + after);
-    if (!crosses(from)) return failed ? from : current;
-    if (failed || step >= MAX_CROSSING_STEPS) return from;
+    const crosses = (start: number): boolean => crossesAt(start, current, after);
+    if (!crosses(from)) return failed ? fallback() : current;
+    if (failed || step >= MAX_CROSSING_STEPS) return fallback();
     // Largest start in [from, current - 1] whose window still holds a value across `current`.
     let low = from;
     let high = current - 1;
@@ -221,7 +236,7 @@ function maskedCrossingCut(text: string, cut: number, mask: (text: string) => st
       if (crosses(mid)) low = mid;
       else high = mid - 1;
     }
-    if (failed) return from;
+    if (failed) return fallback();
     current = low;
   }
   return current;

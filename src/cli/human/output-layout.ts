@@ -81,7 +81,10 @@ export function lockReleaseFailedLine(lockLeft: unknown, messages: MessageCatalo
 /**
  * U-207 (P-3): a review checklist entry that a built-in task type records in English, in the chosen
  * language: analyze-private's item (PRIVATE_REVIEW_ITEM, `review.item.no_identifying_values`). Null
- * for any other entry, which is shown as recorded. For `codaryn review` and the GUI as well.
+ * for any other entry, which is shown as recorded. Used by the CLI's end summary (output-summary.ts) and
+ * `codaryn review` (plan-commands.ts) only: the report Markdown (presentation/report-core.ts) and the GUI
+ * (run and report screens) show the item as recorded, in English, until the user decides its language
+ * (DR-57, pending-user-decisions item 26).
  */
 export function builtinReviewItemText(entry: unknown, messages: MessageCatalog): string | null {
   return entry === PRIVATE_REVIEW_ITEM ? messages.format("review.item.no_identifying_values") : null;

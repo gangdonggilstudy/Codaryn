@@ -3,11 +3,13 @@
  * junction or a POSIX directory symlink) or not a directory is refused before anything is written
  * through it: the lock answers state_dir_not_plain, the journal, the result and the change
  * recorder reject, and the place the link points at stays empty. A plain layout works as before.
- * Junction cases run on Windows; directory symlink cases run elsewhere (on Windows a directory
- * symlink needs administrator rights or developer mode, so those cases are skipped there).
+ * Junction cases run on Windows; directory symlink cases run wherever this user can make one (on
+ * Windows that needs administrator rights or developer mode: a probe at load decides, and only a
+ * refusal of that kind skips them).
  */
 
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,9 +23,28 @@ const RUN = "20261127T010203Z-0000e1e1";
 const clock = { now: () => Date.now() };
 
 type Place = "state" | "runs";
+
+/**
+ * Whether this OS and user can make a directory symlink: tried once in a folder of its own. Only a
+ * refusal for privileges or support skips the cases (as IR2-D1); any other error fails the file.
+ */
+function dirSymlinkSkip(): string | false {
+  const base = mkdtempSync(join(tmpdir(), "codaryn-ir-e1-probe-"));
+  try {
+    mkdirSync(join(base, "target"));
+    symlinkSync(join(base, "target"), join(base, "link"), "dir");
+    return false;
+  } catch (error) {
+    if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    return "a directory symlink needs administrator rights or developer mode on Windows";
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+}
+
 const LINKS = [
   { kind: "junction" as const, skip: process.platform === "win32" ? false : "junctions exist on Windows only" },
-  { kind: "dir" as const, skip: process.platform === "win32" ? "a directory symlink needs administrator rights or developer mode on Windows" : false },
+  { kind: "dir" as const, skip: dirSymlinkSkip() },
 ];
 
 async function listed(dir: string): Promise<string[]> {

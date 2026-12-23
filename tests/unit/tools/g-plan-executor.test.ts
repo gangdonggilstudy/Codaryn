@@ -411,7 +411,9 @@ test("G-C executor: a source replaced by a link after the plan is not moved", as
   try {
     try {
       await fs.symlink(path.join(fx.root, "target.txt"), path.join(fx.root, "a.txt"), "file");
-    } catch {
+    } catch (error) {
+      // Only an OS or user that cannot make a file link skips (as IR2-D1); any other error fails the test.
+      if (!["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
       t.skip("file links cannot be created here (needs a privilege on Windows)");
       return;
     }

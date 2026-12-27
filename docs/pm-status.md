@@ -40,6 +40,15 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-120, 2026-12-27) — PC 재부팅 일시정지
+
+- **지시:** 지휘관(MAE 요청, 사용자 지시) 12-27 15:2x: 사용자가 PC를 재부팅하므로 새 배정·HEAVY 시작을 멈추고, 진행 중 단위는 안전한 지점에서 멈추며, 미푸시 0·체크포인트 갱신 뒤 함대 알림 파일에 `PAUSE-READY <main SHA>`를 남긴다. 승인 화면에는 응답하지 않는다.
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋. 그 앞 제품 판은 `a73fb10e`(board ar 통과: unit 5,330건 5,316 통과·실패 0·건너뜀 14, integration 716건 715 통과·실패 0·건너뜀 1).
+- **진행 중 단위:** 없음. CP-119 뒤 새 배정 없음. 네 작업자(codex-worker w3:pJ, codex-worker-2 w3:pK, codex-worker-3 w3:pM, codex-worker-4 w3:pN) 모두 idle이고 worktree는 깨끗하다. 각 브랜치는 원격에 있거나 main에 포함된다(fix/shape-token-lows `d6256a48`, docs/decisions-status `795a0d06`, fix/small-followups-2 `d7b6022e`는 원격과 같고, review/shape-token-lows `aedeb083`는 main에 포함). 12-22 이후 커밋을 끝으로 둔 로컬 전용·main 밖 브랜치는 0이다(그보다 옛 로컬 unit·claude 브랜치는 전부터 그대로).
+- **작업자 공지:** 네 작업자에게 일시정지 공지를 보냈다(`.codaryn/pm-tools/notice-pause-reboot-20261227.txt`, 4/4 SENT): 새 일·하위 에이전트·빌드·시험 시작 금지, 승인·선택·한도 화면 무응답, 재부팅 뒤 PM 재개 공지까지 대기.
+- **감시기:** `watch/stop.json`으로 PID 16388(`scriptSHA` 2e8656ed, 디스크 소스 8c37da83)을 멈췄다. 재부팅 뒤 Maestryn `docs/runbooks/restart-recovery.md` 순서(신원 확인 → 옛 `watch/` 보존·이름 바꿈 → terminal이 바뀌었으면 감시기·`config.json`·`accepted.json`·`native-dispatch-20261128.mjs` 재결속과 자체 시험 → 저장소 루트에서 `node .codaryn/pm-tools/continuous-20261127/start-watch.mjs`)로 다시 켠다.
+- **다음 행동(재부팅 뒤):** ① PM 신원(`docs/pm-control.json` 위임 `pm-20261128-claude-01`, w3:pP, cdr-claude05)과 작업자 네 pane의 이름·terminal 확인, ② 감시기 재기동(위)과 함대 알림 `WATCHER_START`·`RESUME`, ③ 작업자 재개 공지. 남은 일은 CP-119와 같다: 사용자 결정 1~27·29~35번과 GUI 의존성 설치 승인(25번) 뒤 GUI 마지막 답 잘림 표시·GUI engine-host 가림·GUI 시험 발견·내장 확인 항목 번역(26번)·T7 임시 파일 처리(35번).
+
 ## 진행 요약 (CP-119, 2026-12-23) — 오프라인 남은 일 조사, 시험 메우기, 결정 문서 25~35번, report·엔진의 토큰 옆 키
 
 - **조사:** codex-worker의 읽기 전용 조사(roadmap·acceptance·work-orders·결정·리뷰·수동 점검)는 남은 제품 코드가 대부분 사용자 결정·실제 API·다른 OS·설치·실제 TTY에 걸리고, 오프라인 일은 시험 메우기와 문서 바로잡기라고 결론지었다. 그 후보를 차례로 배정했다.

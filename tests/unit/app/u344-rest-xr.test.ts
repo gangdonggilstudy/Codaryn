@@ -109,15 +109,29 @@ function failingLister(message: string): ListAnthropicModels {
   return async () => ({ ok: false, kind: "api_error", message, httpStatus: 500, retryable: true });
 }
 
-async function cliFailure(message: string): Promise<Record<string, unknown>> {
+/** The name a variables file sets in the RX-1 tests (a plain variable, not a key variable). */
+const VARS_NAME = "CODARYN_U344_PLAIN";
+
+/** A variables file in `base` that sets VARS_NAME to `value`; its path. */
+async function varsFile(base: string, value: string): Promise<string> {
+  const file = path.join(base, "vars.env");
+  await writeFile(file, `${VARS_NAME}=${value}\n`, "utf8");
+  return file;
+}
+
+/** The CLI's JSON error of a failed listing; with `vars`, a variables file sets VARS_NAME to it (registered). */
+async function cliFailure(message: string, vars?: string): Promise<Record<string, unknown>> {
   const base = await tempDir("codaryn-unit-u344-");
+  const env: Record<string, string> = { [ANTHROPIC_API_KEY_ENV]: CHOSEN_KEY, [OPENAI_API_KEY_ENV]: OTHER_KEY };
+  const file = vars === undefined ? null : await varsFile(base, vars);
   const outcome = await runModels({
-    argv: ["models", "--json"],
-    env: { [ANTHROPIC_API_KEY_ENV]: CHOSEN_KEY, [OPENAI_API_KEY_ENV]: OTHER_KEY },
+    argv: ["models", "--json", ...(file === null ? [] : ["--vars-file", file])],
+    env,
     cwd: base,
-    readFile: (file) => readFile(file, "utf8"),
+    readFile: (name) => readFile(name, "utf8"),
     loadEnvFile: () => {
-      throw new Error("no variables file in this test");
+      if (vars === undefined) throw new Error("no variables file in this test");
+      env[VARS_NAME] = vars;
     },
     listModels: failingLister(message),
   });
@@ -125,12 +139,14 @@ async function cliFailure(message: string): Promise<Record<string, unknown>> {
   return JSON.parse(renderOutcome(outcome)) as Record<string, unknown>;
 }
 
-async function appFailure(message: string): Promise<Record<string, unknown>> {
+/** The app's models() error of a failed listing; with `vars`, a variables file sets VARS_NAME to it (registered). */
+async function appFailure(message: string, vars?: string): Promise<Record<string, unknown>> {
   const base = await tempDir("codaryn-unit-u344-");
   const config = path.join(base, "config.json");
   await writeFile(config, `${JSON.stringify({ schemaVersion: 1, model: "fake-model-a" }, null, 2)}\n`, "utf8");
+  const file = vars === undefined ? null : await varsFile(base, vars);
   const app = createCodarynApp(await appEnvironment(base, { env: { [ANTHROPIC_API_KEY_ENV]: CHOSEN_KEY, [OPENAI_API_KEY_ENV]: OTHER_KEY } }), { listModels: failingLister(message) });
-  const failed = await app.listModels({ provider: "anthropic", configPath: config, varsFile: null });
+  const failed = await app.listModels({ provider: "anthropic", configPath: config, varsFile: file });
   if (failed.ok) assert.fail(JSON.stringify(failed));
   return { ...failed.error };
 }
@@ -165,6 +181,37 @@ describe("rest-xr XR-2: a failed listing's message is masked as the listed outpu
     assert.equal((await cliFailure("HTTP 500 upstream\u0007 error")).message, `${PREFIX}HTTP 500 upstream? error${SUFFIX}`);
     assert.equal((await cliFailure(`HTTP 500 for ${CHOSEN_KEY}`)).message, `${PREFIX}HTTP 500 for [secret]${SUFFIX}`);
     assert.equal((await appFailure(`HTTP 500 for ${CHOSEN_KEY}`)).message, `${PREFIX}HTTP 500 for [secret]${SUFFIX}`);
+  });
+});
+
+/** A plain registered value (a variables file's, not a key) with a `?` in it; 16 characters. */
+const QUESTION_VALUE = "plain?value-0344";
+/** The provider's text holds it with a control character where the `?` is; cleaning the text completes it. */
+const WITH_CONTROL = QUESTION_VALUE.replace("?", "\u0007");
+
+describe("rest-xr RX-1 (review review-rest-xr-codex06-09): masked again after the control characters are replaced", () => {
+  test("RED: a registered value with `?`, held with a control character there, is [secret] in the CLI's and the app's error alike", async () => {
+    const message = `rejected ${WITH_CONTROL} here`;
+    const expected = `${PREFIX}rejected [secret] here${SUFFIX}`;
+    const cli = await cliFailure(message, QUESTION_VALUE);
+    const app = await appFailure(message, QUESTION_VALUE);
+    assert.equal(cli.message, expected);
+    assert.equal(app.message, cli.message);
+    assert.equal(JSON.stringify([cli, app]).includes(QUESTION_VALUE), false);
+  });
+
+  test("RED: with another provider's key, a key shape and the chosen key too: each mark once and unchanged, the same in both", async () => {
+    const message = `for ${OTHER_KEY} (${CHOSEN_KEY}) echoed ${OPENAI_SHAPE}, then ${WITH_CONTROL}.`;
+    const expected = `${PREFIX}for ${K} ([secret]) echoed ${K}, then [secret].${SUFFIX}`;
+    const cli = await cliFailure(message, QUESTION_VALUE);
+    assert.equal(cli.message, expected);
+    assert.equal((await appFailure(message, QUESTION_VALUE)).message, expected);
+  });
+
+  test("stays: the registered value as written is [secret], and without it a control character is still `?`", async () => {
+    assert.equal((await cliFailure(`rejected ${QUESTION_VALUE} here`, QUESTION_VALUE)).message, `${PREFIX}rejected [secret] here${SUFFIX}`);
+    assert.equal((await cliFailure(`rejected ${WITH_CONTROL} here`)).message, `${PREFIX}rejected ${QUESTION_VALUE} here${SUFFIX}`, "not registered: as before");
+    assert.equal((await appFailure("HTTP 500 upstream\u0007 error", QUESTION_VALUE)).message, `${PREFIX}HTTP 500 upstream? error${SUFFIX}`);
   });
 });
 

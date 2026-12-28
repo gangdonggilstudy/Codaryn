@@ -23,8 +23,10 @@ import { parseApplyArgs, parsePlanArgs, parseReviewArgs } from "./args.js";
 import type { ApplyArgs } from "./args.js";
 import type { CommandOutcome } from "./guard.js";
 import { jsonLine } from "./guard.js";
-import { PROGRESS_PREFIX, changedStrings } from "./progress.js";
-import { createRunDisplay, hideKeysInVerifiers } from "./run.js";
+import { PROGRESS_PREFIX, changedStrings, gatedKeysHidden, heldKeyPass } from "./progress.js";
+import { createRunDisplay, hideKeysInVerifiers, jsonTextOf } from "./run.js";
+import { shownRecordText } from "../presentation/report-core.js";
+import { shownViewText } from "./human/changes-plan.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import type { CliEnvironment } from "./run.js";
 import { argumentsError, cliError, withHint } from "../app/prepare.js";
@@ -98,12 +100,11 @@ function catalogLine(messages: MessageCatalog | undefined, line: (catalog: Messa
  * type, approval and consent, kinds, problem, phase, outcome, status and reason, notice kind and cause, run
  * ids, digest: progress.ts JUDGED_FIELDS, shared with a run's lines) stay as recorded, and the last mask of
  * the drawn line (facts.mask) hides a registered value or a current key that passes, as before.
+ * fix-cli-held-key (XO-1): the gate and the key values in one pass (progress.ts gatedKeysHidden), as a run's
+ * lines take them, so a current key holding a registered value is one [key], not its ends beside a token.
  */
 function shownFirst<T>(value: T, mask: (text: string) => string | null, keys: KnownKeys): T | null {
-  return changedStrings(value, (text) => {
-    const masked = mask(text);
-    return masked === null ? null : hideKeys(masked, keys);
-  });
+  return changedStrings(value, gatedKeysHidden(mask, keys));
 }
 
 /** A run id for a message; not one throws, so catalogLine gives the English. */
@@ -131,7 +132,8 @@ function actionWords(messages: MessageCatalog | undefined): ActionWords {
  * widest kind's, in terminal columns, and two more (English as before: `move     `, `discard  `).
  */
 function actionLines(actions: readonly MaskedPlanAction[], currentKey: KnownKeys, messages?: MessageCatalog): string[] {
-  const shown = (text: string): string => cleanText(hideKeys(text, currentKey));
+  // fix-cli-held-key (review HK-2): a current key found around the plan's tokens too (changes-plan.ts shownViewText).
+  const shown = (text: string): string => cleanText(shownViewText(text, currentKey));
   const words = actionWords(messages);
   const width = Math.max(...PLAN_ACTION_KINDS.map((kind) => displayWidth(words[kind]))) + 2;
   const kind = (name: (typeof PLAN_ACTION_KINDS)[number]): string => words[name] + " ".repeat(width - displayWidth(words[name]));
@@ -185,7 +187,8 @@ export function renderPlan(output: PlanOutput, currentKey: KnownKeys, messages?:
   ];
   // U-21 (R-49 R49-L2, R-52 R52-L1): the model's words as the run summary draws them: the label on
   // its own line, then quoteModelText's rows (quote mark, single spaces, folded to the terminal).
-  const summaryRows = output.summary === undefined ? [] : quoteModelText(hideKeys(output.summary, currentKey), PLAN_SUMMARY_MAX_ROWS);
+  // fix-cli-held-key (review HK-2): the summary read from the plan run's journal holds its tokens remasked (shownViewText).
+  const summaryRows = output.summary === undefined ? [] : quoteModelText(shownViewText(output.summary, currentKey), PLAN_SUMMARY_MAX_ROWS);
   if (summaryRows.length > 0) lines.push(`${planViewText(messages, "plan.summary_label")}:`, ...summaryRows);
   if (output.inventoryLimitReached) {
     lines.push(
@@ -376,7 +379,8 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
         if (shownResult === null) return;
         const summary = io.human.applySummary(shownResult, {
           workspaceForm: input.kind === "task" ? "task" : "given",
-          ...(workspaceShown === null ? {} : { workspaceShown: hideKeys(workspaceShown, keys) as typeof workspaceShown }),
+          // fix-cli-held-key: the gate's places and the key values in one pass (heldKeyPass), hideKeys as before when null.
+          ...(workspaceShown === null ? {} : { workspaceShown: (heldKeyPass(facts.mask, keys)(workspaceShown) ?? hideKeys(workspaceShown, keys)) as typeof workspaceShown }),
           ...(lockLeft ? { lockLeft: true } : {}),
         });
         const masked = facts.mask(summary);
@@ -410,10 +414,14 @@ async function applyThroughApp(io: ApplyCommandEnvironment, args: ApplyArgs, val
   // display's (createRunDisplay's finish).
   if (end.kind === "applied") {
     const keys = knownKeyValues(io.env);
+    // fix-cli-held-key (XO-1): with the apply's gate, its places and the key values set now in one pass
+    // (run.ts jsonTextOf), as a run's JSON line; hideKeys as before without it.
+    const ready: ApplyFacts | null = facts;
+    const jsonText = jsonTextOf(ready === null ? null : ready.mask, keys);
     const output: ApplyResult = {
       ...end.result,
-      ...(Array.isArray(end.result.verifiers) ? { verifiers: hideKeysInVerifiers(end.result.verifiers, keys) } : {}),
-      ...(Array.isArray(end.result.notices) ? { notices: end.result.notices.map((notice) => hideKeys(notice, keys) as MaskedText) } : {}),
+      ...(Array.isArray(end.result.verifiers) ? { verifiers: hideKeysInVerifiers(end.result.verifiers, keys, (text) => jsonText(text)) } : {}),
+      ...(Array.isArray(end.result.notices) ? { notices: end.result.notices.map((notice) => jsonText(notice)) } : {}),
     };
     return { output, exitCode: end.result.exitCode };
   }
@@ -451,7 +459,8 @@ export function renderReview(
       () => `Review of run ${output.runId}: ${output.verdict}${output.replaced ? " (an earlier review was replaced)" : ""}.`,
     ),
     // U-210 (R-110 L-3): a built-in task type's item in the chosen language (analyze-private's), as the end summary shows it.
-    ...output.checklist.map((item, index) => `  ${index + 1}. ${(messages === undefined ? null : builtinReviewItemText(item, messages)) ?? cleanText(hideKeys(item, currentKey))}`),
+    // fix-cli-held-key: a recorded item with the key values set now found around the record's tokens too (shownRecordText).
+    ...output.checklist.map((item, index) => `  ${index + 1}. ${(messages === undefined ? null : builtinReviewItemText(item, messages)) ?? cleanText(shownRecordText(item, currentKey))}`),
     catalogLine(messages, (catalog) => catalog.format("review.unchanged"), () => "The run's result and records are unchanged; `codaryn report` shows the verdict."),
     ...(revert === undefined
       ? []
@@ -476,15 +485,19 @@ export async function runReview(io: PlanCommandEnvironment): Promise<CommandOutc
   const parsed = parseReviewArgs(io.argv);
   if (!parsed.ok) return argumentsError(parsed);
   const args = parsed.args;
-  const currentKey = knownKeyValues(io.env);
   // U-306 (C-7a): the review's rules are the app layer's (recordReview); the JSON line and the text are
   // the CLI's. The revert line is asked for only when the text is shown, as before.
   const recorded = await recordReview(io, { form: args.form, run: args.runId, verdict: args.verdict, note: args.note, revertLine: !args.json });
   if (!recorded.ok) return recorded.outcome;
+  // fix-cli-held-key (cross-model review HK-1): the key values set now are read after the review is recorded,
+  // as the app's review() reads them: its preparation loads --vars-file into the environment, and a key set
+  // only there was missed when they were read before.
+  const currentKey = knownKeyValues(io.env);
   // R-103 M-1 (PM, current-key-gaps): the checklist as recorded may hold a value a key variable has
-  // only now; the JSON line hides the key values set now in it, as the text does.
+  // only now; the JSON line hides the key values set now in it, as the text does. fix-cli-held-key (XO-1):
+  // also a key the record's token runs through (shownRecordText), as the app's review() gives it.
   if (args.json) {
-    const output: ReviewOutput = { ...recorded.output, checklist: recorded.output.checklist.map((item) => hideKeys(item, currentKey) as MaskedText) };
+    const output: ReviewOutput = { ...recorded.output, checklist: recorded.output.checklist.map((item) => shownRecordText(item, currentKey) as MaskedText) };
     return { output, exitCode: recorded.output.exitCode };
   }
   return { text: renderReview(recorded.output, currentKey, io.messages, recorded.revert), exitCode: recorded.output.exitCode };

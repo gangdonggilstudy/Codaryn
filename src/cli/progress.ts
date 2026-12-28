@@ -15,7 +15,9 @@
 import { ALL_TOOL_NAMES, PRIVATE_REVIEW_ITEM } from "../contracts/index.js";
 import type { Journal, JournalEvent, MaskedText, PrivacyGateway } from "../contracts/index.js";
 import { createFailedCalls } from "./failed-calls.js";
-import { hideKeys, safeToken } from "../app/input/text-safety.js";
+import { gatewayPlaces, hideKeys, maskAndHide, safeToken } from "../app/input/text-safety.js";
+import type { KeyCutMarks } from "../app/input/text-safety.js";
+import type { KnownKeys } from "../app/input/security/index.js";
 // N-23(h): a path is shown as the renderer shows it (format.ts shownPath): key shapes hidden across
 // control characters, control characters replaced, and only then cut at MAX_SHOWN_PATH characters, so
 // a cut cannot leave the start of a key shape too short to be found.
@@ -221,9 +223,50 @@ export function maskedStrings<T>(value: T, mask: (text: string) => MaskedText | 
   return changedStrings(value, mask);
 }
 
-/** human-lines-judged: every free-text string of `value` (as maskedStrings) with the key values set now hidden. */
-export function keysHiddenStrings<T>(value: T, keys: readonly string[]): T {
-  return changedStrings(value, (text) => hideKeys(text, keys)) as T;
+/**
+ * fix-cli-held-key: a gateway for gatewayPlaces made of a gate given as a function (an apply's
+ * ApplyFacts.mask, or a run's gateway wrapped as RunHandle.mask wraps it). gatewayPlaces reads `mask`
+ * only; the other two refuse, so this object can restore nothing.
+ */
+function maskOnlyGateway(mask: (text: string) => string | null): PrivacyGateway {
+  return {
+    mask: (text) => {
+      const masked = mask(text);
+      return masked === null ? { ok: false, code: "masking_failed" } : { ok: true, text: masked as MaskedText };
+    },
+    resolveToolArgs: () => ({ ok: false, code: "invalid_token", field: "" }),
+    rebuildDocument: () => ({ ok: false, code: "invalid_token" }),
+  };
+}
+
+/**
+ * fix-cli-held-key (cross-model review XO-1): a live run's or apply's text before people or the JSON line
+ * see it: the places the gate (`mask`) masks and the key values set now judged in one pass (maskAndHide on
+ * gatewayPlaces), as models and the GUI judge them. A current key that holds a registered value (one not
+ * registered itself, as another provider's key under 20 characters) is one `[key]`. Masked first, the value
+ * inside became a token, the key no longer matched and its other characters showed beside the token. A
+ * text where no key meets a registered value is as the gate and hideKeys made it. `cut` is hideKeys's
+ * (atEnd for a cut final message). Null when the gate cannot mask the text or the two cannot be lined up.
+ */
+export function heldKeyPass(mask: (text: string) => string | null, keys: KnownKeys): (text: string, cut?: KeyCutMarks) => string | null {
+  const places = gatewayPlaces(maskOnlyGateway(mask));
+  return (text, cut = {}) => maskAndHide(text, places, keys, cut);
+}
+
+/**
+ * fix-cli-held-key: heldKeyPass, and where it gives null the steps as before: the gate, then the key values
+ * set now hidden (hideKeys with `cut`); null when the gate cannot mask the text. A run's progress lines and
+ * end summary (run.ts) and an apply's (plan-commands.ts shownFirst) take each string so, before a line cuts
+ * a path, replaces a control character or hides a key shape.
+ */
+export function gatedKeysHidden(mask: (text: string) => string | null, keys: KnownKeys): (text: string, cut?: KeyCutMarks) => string | null {
+  const pass = heldKeyPass(mask, keys);
+  return (text, cut = {}) => {
+    const shown = pass(text, cut);
+    if (shown !== null) return shown;
+    const masked = mask(text);
+    return masked === null ? null : hideKeys(masked, keys, cut);
+  };
 }
 
 /**
@@ -276,10 +319,20 @@ export function onDrawnPart(event: JournalEvent, change: (part: JournalEvent) =>
   }
 }
 
-export function writeProgressLines(event: JournalEvent, mask: (text: string) => MaskedText | null, write: (line: string) => void, render: ProgressRender): void {
-  // The drawn part of the record (onDrawnPart) through the gate first (maskedStrings); the line is
-  // masked again below.
-  const shown = onDrawnPart(event, (part) => maskedStrings(part, mask));
+export function writeProgressLines(
+  event: JournalEvent,
+  mask: (text: string) => MaskedText | null,
+  write: (line: string) => void,
+  render: ProgressRender,
+  /**
+   * fix-cli-held-key: the step each string of the drawn part takes before the line is drawn (the CLI run's
+   * gatedKeysHidden: the gate and the key values set now in one pass); the gate alone when absent (withProgress).
+   */
+  strings?: (text: string) => string | null,
+): void {
+  // The drawn part of the record (onDrawnPart) through the gate first (maskedStrings, or `strings`); the
+  // line is masked again below.
+  const shown = onDrawnPart(event, (part) => (strings === undefined ? maskedStrings(part, mask) : changedStrings(part, strings)));
   if (shown === null) return;
   let lines: readonly string[];
   try {

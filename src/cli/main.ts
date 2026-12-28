@@ -52,7 +52,8 @@ import type { CliEnvironment } from "./run.js";
 import { runRuns } from "./runs.js";
 import { locateInWorkspace, relateRealPaths } from "../app/input/security/index.js";
 import { envValue, knownKeyValues } from "../app/input/settings.js";
-import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { shownRecordStrings } from "../presentation/report-core.js";
 import { askLine as readLine } from "./terminal.js";
 // N-D 4.4: the explained error with the lock hint (kept apart from the command imports above).
 import { explainedErrorText } from "./error-text.js";
@@ -149,9 +150,11 @@ function humanFor(configLanguage: MessageLanguage | null): { readonly output: Hu
  * latest, revert's summary, apply's progress and summary) get the key values set now hidden in each
  * string first, before a path is cut, a control character replaced or a key shape hidden; writeHuman
  * hides them again on the whole line. A line without such a value is drawn as before.
+ * fix-cli-held-key (XO-1): a current key the record's token runs through is found too (shownRecordStrings:
+ * the record's tokens and the key values set now in one pass), as report and runs find it.
  */
 function keysHiddenFirst(output: HumanOutput): HumanOutput {
-  const hidden = <T>(value: T): T => hideKeysInStrings(value, currentKey());
+  const hidden = <T>(value: T): T => shownRecordStrings(value, currentKey());
   const applyLine = output.applyProgressLine;
   const applySummary = output.applySummary;
   return {

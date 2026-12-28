@@ -3,8 +3,9 @@
  * shapes after (R-52). When the gateway turns a registered value inside a key shape into its token,
  * the key-shape search used to stop at the token, so the record kept `[key][token]tail`, or the
  * whole key around the token when the part before it was too short for a shape. Now a token counts
- * as one key character in that search: a key shape that runs across a token, or touches one, becomes
- * one `[key]` with the token. Tokens away from key shapes, and text without key shapes, stay.
+ * as key characters in that search (TOKEN_SHAPE_CELLS, eight since shape-token-lows; u340 pins it): a
+ * key shape that runs across a token, or touches one, becomes one `[key]` with the token. Tokens away
+ * from key shapes, and text without key shapes, stay.
  * Made-up values only; key-shaped text is assembled from parts.
  */
 

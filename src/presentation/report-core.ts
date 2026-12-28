@@ -116,10 +116,15 @@ export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
     }
     view += text.slice(cursor);
     for (; cursor < text.length; cursor += 1) at.push(cursor);
+    // xmodel-mask-lows XM-4: the shapes are found in order and the cuts are in order, so a cursor that only
+    // moves forward finds the first cut past each shape's start; checking every cut for every shape took
+    // time growing with tokens times shapes. Same answers: a shape reaches across a cut when that one does.
+    let next = 0;
     for (const match of view.matchAll(KEY_SHAPES)) {
       const from = match.index;
       const to = from + match[0].length;
-      if (cuts.some((cut) => cut > from && cut < to)) places.push({ start: at[from] as number, end: (at[to - 1] as number) + 1, mark: HIDDEN_KEY_MARKER });
+      while (next < cuts.length && (cuts[next] as number) <= from) next += 1;
+      if (next < cuts.length && (cuts[next] as number) < to) places.push({ start: at[from] as number, end: (at[to - 1] as number) + 1, mark: HIDDEN_KEY_MARKER });
     }
     return places.sort((a, b) => a.start - b.start);
   };

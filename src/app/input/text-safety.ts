@@ -164,13 +164,14 @@ const shapedForms = new Map<string, string | null>();
 /**
  * output-key-pieces: what a key-shape step (the engine's safeModelText, as in the final message and the
  * plan summary) leaves of `key`, such as `[key].Zq9` for a key whose first characters have a key shape;
- * null when it leaves the key as it is or hides all of it.
+ * null when it leaves the key as it is or hides all of it. xmodel-mask-lows XM-2: null too when it leaves
+ * nothing (a key of invisible characters only): an empty form would be found at the same place for ever.
  */
 function shapedForm(key: string): string | null {
   let form = shapedForms.get(key);
   if (form === undefined) {
     const shaped = safeModelText(key, (text) => ({ ok: true, text: text as MaskedText }));
-    form = shaped === null || shaped === key || shaped === HIDDEN_KEY_MARKER ? null : shaped;
+    form = shaped === null || shaped.length === 0 || shaped === key || shaped === HIDDEN_KEY_MARKER ? null : shaped;
     if (shapedForms.size >= MAX_SHAPED_FORMS) {
       const oldest = shapedForms.keys().next();
       if (oldest.done !== true) shapedForms.delete(oldest.value);
@@ -200,7 +201,9 @@ function keyPieceSpans(text: string, keys: readonly string[], cut: KeyCutMarks):
   for (const key of keys) {
     const shaped = shapedForm(key);
     if (shaped !== null) {
-      for (let at = text.indexOf(shaped); at !== -1; at = text.indexOf(shaped, at + shaped.length)) spans.push([at, at + shaped.length]);
+      // xmodel-mask-lows XM-1: each next look starts one past the last find, so a find that starts inside
+      // the one before (a form that ends as it begins) is taken too; the spans are united where they are used.
+      for (let at = text.indexOf(shaped); at !== -1; at = text.indexOf(shaped, at + 1)) spans.push([at, at + shaped.length]);
     }
     for (const form of shaped === null ? [key] : [key, shaped]) {
       const head = PUBLIC_KEY_HEAD.exec(form)?.[0].length ?? 0;
@@ -280,12 +283,19 @@ function keySpans(text: string, currentKey: KnownKeys, cut: KeyCutMarks): [numbe
   const forSkeletons = strippedOf(text, (cp) => !(cp < 0x80 && /[A-Za-z0-9]/.test(String.fromCharCode(cp))));
   const addSkeleton = adder(forSkeletons.kept);
   const keys = keyValuesOf(currentKey);
+  // xmodel-mask-lows XM-1: each next look starts one past the last find, so two finds of one value that
+  // share characters (a value that ends as it begins) are both hidden; hideKeys and maskAndHide unite them.
+  // XM-2: a value that is empty in a form (blank, control and format characters only) is not looked for in
+  // that form, as the refusal check skips it (contracts createKeyValueCheck); keyLikeSkeleton refuses an
+  // empty skeleton (fewer than MIN_KEY_SKELETON_LENGTH letters and digits).
   for (const key of keys) {
     const joined = compactKeyText(key);
-    for (let at = forValues.stripped.indexOf(joined); at !== -1; at = forValues.stripped.indexOf(joined, at + joined.length)) addValue(at, joined.length);
+    if (joined.length > 0) {
+      for (let at = forValues.stripped.indexOf(joined); at !== -1; at = forValues.stripped.indexOf(joined, at + 1)) addValue(at, joined.length);
+    }
     const skeleton = keyLettersAndDigits(key);
     if (!keyLikeSkeleton(skeleton)) continue;
-    for (let at = forSkeletons.stripped.indexOf(skeleton); at !== -1; at = forSkeletons.stripped.indexOf(skeleton, at + skeleton.length)) addSkeleton(at, skeleton.length);
+    for (let at = forSkeletons.stripped.indexOf(skeleton); at !== -1; at = forSkeletons.stripped.indexOf(skeleton, at + 1)) addSkeleton(at, skeleton.length);
   }
   // key-pieces-tail (review L-4, X-2): no spread of an array of unknown size into a call.
   if (cut.pieces !== false) for (const span of keyPieceSpans(text, keys, cut)) spans.push(span);
@@ -399,13 +409,15 @@ function tokenEnd(text: string, at: number, token: string, maskOf: (text: string
 /**
  * shared-mask-spans: the places of `values` of `minLength` or more characters, each standing as `mark`
  * (the models output's scrub: exact, `[secret]`). Overlapping values are united by maskAndHide.
+ * xmodel-mask-lows XM-1: two finds of one value that share characters are both places (one look per
+ * character, as the privacy gateway looks), so the second is not left shown past the first's mark.
  */
 export function exactPlaces(values: readonly string[], mark: string, minLength = 8): RegisteredPlaces {
   return (text) => {
     const places: RegisteredPlace[] = [];
     for (const value of values) {
       if (value.length < minLength) continue;
-      for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + value.length)) places.push({ start: at, end: at + value.length, mark });
+      for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) places.push({ start: at, end: at + value.length, mark });
     }
     return places.sort((a, b) => a.start - b.start);
   };
@@ -479,7 +491,8 @@ export function maskAndHide(text: string, registered: RegisteredPlaces, currentK
       if (inner === null || inner.length === 0) continue;
       const form = placesView(key, inner).view;
       if (form.split(PLACE_MARK).join("").length === 0) continue;
-      for (let at = view.indexOf(form); at !== -1; at = view.indexOf(form, at + form.length)) {
+      // xmodel-mask-lows XM-1: finds that share characters are all taken (the groups below unite them).
+      for (let at = view.indexOf(form); at !== -1; at = view.indexOf(form, at + 1)) {
         keyPlaces.push([starts[at] as number, ends[at + form.length - 1] as number]);
       }
     }
@@ -500,10 +513,22 @@ export function maskAndHide(text: string, registered: RegisteredPlaces, currentK
     }
     out += text.slice(cursor, first.start);
     const inner = group.filter((place) => !place.key);
+    // xmodel-mask-lows XM-3: whether the registered places cover a key's place, with the places united
+    // once (in start order, touching ones too) and a cursor that only moves forward, as the key places
+    // come in start order too. Looking through every registered place for each key place took time
+    // growing with the square of a run of registered current keys side by side. Same answers: a start is
+    // covered as far as the united place it falls in reaches.
+    const united: { start: number; end: number }[] = [];
+    for (const place of inner) {
+      const last = united[united.length - 1];
+      if (last !== undefined && place.start <= last.end) last.end = Math.max(last.end, place.end);
+      else united.push({ start: place.start, end: place.end });
+    }
+    let next = 0;
     const covered = (start: number, stop: number): boolean => {
-      let reach = start;
-      for (const place of inner) if (place.start <= reach && place.end > reach) reach = Math.max(reach, place.end);
-      return reach >= stop;
+      while (next < united.length && (united[next] as { end: number }).end <= start) next += 1;
+      const around = united[next];
+      return stop <= start || (around !== undefined && around.start <= start && around.end >= stop);
     };
     if (inner.length > 0 && group.every((place) => !place.key || covered(place.start, place.end))) {
       let reach = -1;

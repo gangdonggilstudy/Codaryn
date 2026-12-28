@@ -20,9 +20,11 @@ import type { AppEnvironment } from "../../../src/app/index.js";
 import { planSummary } from "../../../src/app/plan-view.js";
 import type { PlanViewEnvironment } from "../../../src/app/plan-view.js";
 import { cleanText, hideKeys } from "../../../src/app/input/text-safety.js";
-import { runPlan } from "../../../src/cli/plan-commands.js";
+import { renderChangesPlan, shownViewText } from "../../../src/cli/human/changes-plan.js";
+import { renderPlan, runPlan } from "../../../src/cli/plan-commands.js";
 import { locateInWorkspace, relateRealPaths } from "../../../src/cli/security/index.js";
-import type { ContentHash } from "../../../src/contracts/index.js";
+import type { ChangesPlanOutput, ContentHash, PlanOutput } from "../../../src/contracts/index.js";
+import { createMessageCatalog } from "../../../src/i18n/index.js";
 import { createPrivacyGateway } from "../../../src/privacy/index.js";
 import { PLAN_TASK, SECRET_ENV, appEnvironment, setupRun, taskForm, taskRequest } from "./support.js";
 
@@ -121,6 +123,74 @@ describe("plan-view-held-key-02 (review PV-1): a stored token the view's gateway
       const shown = await summaryOf(stored, { ANTHROPIC_API_KEY: HELD }, createPrivacyGateway({ secrets }));
       assert.equal(shown, "sort [key] first", JSON.stringify(secrets));
     }
+  });
+});
+
+/** A run id and a digest of the right forms, for views made here. */
+const VIEW_RUN = "20261101T120000Z-0a1b2c3d";
+const VIEW_DIGEST = "b".repeat(64);
+/** A token nested two remaskings deep (what a view's gateway makes of a stored remasked token), with a current key's ends around it. */
+const NESTED = "R4t[[[[[[CODARYN_SECRET:1111111111111111]]:2222222222222222]]:3333333333333333]]y8uRq";
+const FIXED = createMessageCatalog("en").format("changes.unavailable.mask_failed");
+
+describe("plan-view-held-key-03 (review P2-1): a token nested past one remasking is closed", () => {
+  test("stays: the model wrote another run's token around the key's ends: one remasking at the view, one [key]", async () => {
+    const env = { [SECRET_ENV]: VALUE, ANTHROPIC_API_KEY: HELD };
+    const { base, runId } = await planRunWith("sort R4t[[CODARYN_SECRET:0123456789abcdef]]y8uRq first", env);
+    assert.deepEqual(await shownSummaries(base, runId, env), { app: "sort [key] first", cli: "sort [key] first" });
+  });
+
+  test("RED: the model copied another view's remasked token around the key's ends: no summary in app plan() and plan --json, no key letters in plan's text", async () => {
+    const env = { [SECRET_ENV]: VALUE, ANTHROPIC_API_KEY: HELD };
+    const { base, runId } = await planRunWith("sort R4t[[[[CODARYN_SECRET:fedcba9876543210]]:0123456789abcdef]]y8uRq first", env);
+    const shown = await shownSummaries(base, runId, env);
+    assert.deepEqual(shown, { app: undefined, cli: undefined });
+    const environment = await appEnvironment(base, { env });
+    const text = await runPlan({
+      argv: ["plan", "--task", path.join(base, "task.json"), "--run", runId],
+      env: { ...environment.env },
+      cwd: base,
+      readFile: (file: string) => readFile(file, "utf8"),
+      isDirectory: async (dir: string) => (await stat(dir).catch(() => null))?.isDirectory() ?? false,
+      locateInWorkspace: (file: string, root: string) => locateInWorkspace(file, root),
+      relatePaths: (target: string, root: string) => relateRealPaths(target, root),
+      installDir: environment.installDir,
+      clock: environment.clock,
+      randomBytes: environment.randomBytes,
+      loadEnvFile: () => {},
+    });
+    const printed = JSON.stringify(text);
+    assert.equal(/R4t|y8uRq/.test(printed), false, printed);
+  });
+
+  test("RED: planSummary of a journal holding a remasked token around the key's ends, its value not registered now: no summary", async () => {
+    const stored = "sort R4t[[[[CODARYN_SECRET:fedcba9876543210]]:0123456789abcdef]]y8uRq first";
+    for (const secrets of [[], ["another-made-value-88"]]) {
+      assert.equal(await summaryOf(stored, { ANTHROPIC_API_KEY: HELD }, createPrivacyGateway({ secrets })), null, JSON.stringify(secrets));
+    }
+  });
+
+  test("RED: the CLI's plan texts (a run plan's summary, a plan's action path and summary) show the fixed text for a nested token", async () => {
+    const changes = renderChangesPlan(
+      { schemaVersion: 1, kind: "plan", planKind: "changes", runId: VIEW_RUN, status: "pending", exitCode: 3, digest: VIEW_DIGEST, files: [{ path: `docs/${NESTED}.md`, change: "create", sha256: null }], summary: `write ${NESTED} now`, appliedBy: null } as unknown as ChangesPlanOutput,
+      HELD,
+    );
+    const moves = renderPlan(
+      { schemaVersion: 1, kind: "plan", runId: VIEW_RUN, status: "pending", exitCode: 3, digest: VIEW_DIGEST, actions: [{ kind: "move", from: `a/${NESTED}`, to: "b.txt", sha256: null }], inventoryLimitReached: false, appliedBy: null, summary: `sort ${NESTED} first` } as unknown as PlanOutput,
+      HELD,
+      createMessageCatalog("en"),
+    );
+    for (const text of [changes, moves]) {
+      assert.equal(/R4t|y8uRq/.test(text), false, text);
+      assert.ok(text.includes(FIXED), text);
+    }
+  });
+
+  test("stays: one remasking, the run's token as written, and no token read as before (the fixed text is the catalog's English)", () => {
+    assert.equal(shownViewText("sort R4t[[[[CODARYN_SECRET:fedcba9876543210]]:0123456789abcdef]]y8uRq first", HELD), "sort [key] first");
+    assert.equal(shownViewText("sort R4t[[CODARYN_SECRET:0123456789abcdef]]y8uRq first", HELD), "sort [key] first");
+    assert.equal(shownViewText(`sort ${HELD} first`, HELD), "sort [key] first");
+    assert.equal(shownViewText("plain words", HELD), "plain words");
   });
 });
 

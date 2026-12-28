@@ -40,6 +40,16 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-123, 2026-12-28) — Codex 작업자를 도구에 넣음, 교차 모델 검토 첫 결과
+
+- **교차 모델 검토 1:** cdr-codex06의 `xmodel-masking-review-codex06-01`(보고 `1d04aeaa…`, 판 `6fa77e90`)이 D06 동안 Claude끼리만 검토한 공용 가림 핵심에서 넷을 찾았고 PM이 코드로 모두 확인했다. XM-1(중간) 같은 값의 겹친 출현을 `at + 길이` 탐색이 놓쳐 둘째 출현의 끝이 남을 수 있음(`text-safety.ts` 다섯 곳·`format.ts` 한 곳, 게이트웨이는 이미 `+ 1`), XM-2(낮음) 정규화하면 빈 현재 키에서 `indexOf("")`가 끝나지 않음, XM-3(중간, 비용) `maskAndHide`의 `covered` 이차, XM-4(낮음, 비용) report의 `cuts.some`. 수정 `fix-xmodel-mask-lows-codex1-01`(codex-worker, branch `fix/xmodel-mask-lows`)을 배정했다.
+- **병합(codex-worker-3 구현 → cdr-codex06 교차 모델 검토 → 보드 → 푸시):** COM-D9 `comms-codex06-codex3-01`(커밋 129e09e5·b514a463, 병합 `5e4aeca0`): 통신 도구에 `cdr-codex06`(w3:pQ, 종류 codex)과 Codex 메뉴 판정 `codexMenuShown`. 검토 `review-comms-codex06-codex06-01`(보고 `d639836f…`): 그대로 병합, RC-1(낮음, 스레드 제목에 메뉴 낱말이 있으면 보내기를 막는 닫힌 쪽 오탐)은 후속. 통신 시험 219/219.
+- **보드(판 `5e4aeca0`, board-20261228a):** build 통과, unit 5,330건 5,316 통과·실패 0·건너뜀 14, integration 716건 715 통과·실패 0·건너뜀 1.
+- **감시기 배치:** 검토된 후보(감시기 447f776d·시험·config·native-dispatch)를 main 병합 뒤 배치했다. 이전 판은 `.codaryn/pm-tools/claude-handoff-20261128/deploy-comms-codex06-20261228/`. 자체 시험 79/79, 새 감시기 PID 39100(명령줄 확인), `hold_reason` null, 작업자 다섯 모두 신원 일치(cdr-codex06 포함). 실제 w3:pQ 대기 화면은 새 판정에서 정상·메뉴 없음이었고, 새 native-dispatch로 Codex 작업자에게 처음 보냈다(`agent_prompted`).
+- **PM 실수:** 구현 단위 둘(`comms-codex06-codex3-01`, `fix-xmodel-mask-lows-codex1-01`)을 시작 checkout 고정으로 등록해, 커밋 뒤 READY가 `CHECKOUT_MISMATCH`로 거부된다. 앞 단위는 보고 해시를 PM이 확인하고 감시기 job을 수동 보고로 바꿔(원본 `.job.canonical-before.json`) 닫았다. 뒤 단위도 같은 방식으로 닫는다. 앞으로 checkout 고정은 읽기 전용 단위에만 쓴다.
+- **진행 중:** codex-worker `fix-xmodel-mask-lows-codex1-01`(READY 뒤 cdr-codex06 교차 모델 검토), cdr-codex06 `xmodel-boundary-review-codex06-02`(D06 동안 바뀐 명령 실행·작업 폴더·인자 경계의 사후 정적 검토, 감시기 수동 job). 다른 세 Claude 작업자는 배정할 일이 없다(사용자 결정 1~27·29~35번, GUI 의존성 설치 승인 25번 대기).
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋. `fix/comms-codex06` `b514a463` 원격 있음.
+
 ## 진행 요약 (CP-122, 2026-12-28) — D09 Codex 작업자 교육·배정, 교차 모델 검토 복귀
 
 - **지시 D09:** 총괄 지휘관이 사용자 지시 "codex 도 활용", "codex 각 space에 하나씩 넣어두었으니 교육 후 작업 배정하도록 해"를 전했다(기록 `D:/project/Maestryn/directives/D09-2026-12-28-codex-one-per-space.md`). D06을 고친다: Claude 작업자 넷은 그대로이고 Codex 세션 하나(w3:pQ, terminal `term_663ab860ede6e19`, ChatGPT 계정 한도)가 더해졌다. D07·D08은 그대로다.

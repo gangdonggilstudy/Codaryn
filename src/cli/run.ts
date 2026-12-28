@@ -35,12 +35,13 @@ import type {
 } from "../contracts/index.js";
 import { knownKeyValues } from "../app/input/settings.js";
 import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import type { KeyCutMarks } from "../app/input/text-safety.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import { terminalConfirm } from "./confirm.js";
 import type { AskLine } from "./confirm.js";
 import { parseArgs } from "./args.js";
 import type { Assemble } from "../app/assembly.js";
-import { PROGRESS_PREFIX, englishProgressLines, keysHiddenStrings, maskedStrings, onDrawnPart, writeProgressLines } from "./progress.js";
+import { PROGRESS_PREFIX, changedStrings, englishProgressLines, gatedKeysHidden, heldKeyPass, writeProgressLines } from "./progress.js";
 import { journalWithEvents } from "../app/events.js";
 import { MODEL_NOT_FOUND_HINT, defaultConfigNotice, runLife } from "../app/run-life.js";
 import type { ApprovedRunPlan, RunLifeEnd, RunLifeEnvironment } from "../app/run-life.js";
@@ -163,15 +164,41 @@ async function runParsed(io: CliEnvironment, args: RunArgs, notes: RunNotes): Pr
  * (`keys`) hidden in their texts, as report and the human lines hide them: the evidence, what was
  * checked and the limits. The id, kind and outcome, and the keys' order, stay. `run` and `apply` use it.
  * A field that is not there (a stand-in's partial result) stays out, so such a line is as before.
+ * fix-cli-held-key: `shown`, when given, is each text's step in place of hideKeys (jsonText: the
+ * gateway's places and the key values set now in one pass).
  */
-export function hideKeysInVerifiers(verifiers: readonly VerifierResult[], keys: readonly string[]): VerifierResult[] {
-  const hide = (text: MaskedText): MaskedText => hideKeys(text, keys) as MaskedText;
+export function hideKeysInVerifiers(verifiers: readonly VerifierResult[], keys: readonly string[], shown?: (text: MaskedText) => MaskedText): VerifierResult[] {
+  const hide = shown ?? ((text: MaskedText): MaskedText => hideKeys(text, keys) as MaskedText);
   return verifiers.map((verifier) => ({
     ...verifier,
     ...(typeof verifier.evidence === "string" ? { evidence: hide(verifier.evidence) } : {}),
     ...(Array.isArray(verifier.checked) ? { checked: verifier.checked.map((item) => hide(item)) } : {}),
     ...(Array.isArray(verifier.limits) ? { limits: verifier.limits.map((item) => hide(item)) } : {}),
   }));
+}
+
+/** fix-cli-held-key: a text masked with the run's `gateway`, as RunHandle.mask masks (app.ts); null when it cannot be. */
+function gatewayMask(gateway: PrivacyGateway): (text: string) => MaskedText | null {
+  return (text) => {
+    try {
+      const masked = gateway.mask(text);
+      return masked.ok ? masked.text : null;
+    } catch {
+      return null;
+    }
+  };
+}
+
+/**
+ * fix-cli-held-key (cross-model review XO-1): a JSON line's text field as `run` and `apply` give it. With the
+ * gate (`mask`: the run's gateway, or the apply's ApplyFacts.mask) the registered places and the key values set
+ * now are judged in one pass (progress.ts heldKeyPass), so a current key holding a registered value is one
+ * `[key]`; without the gate, or where the two cannot be lined up, hideKeys as before. `cut` is hideKeys's
+ * (atEnd for a cut final message). The stored result is not changed.
+ */
+export function jsonTextOf(mask: ((text: string) => string | null) | null, keys: readonly string[]): (text: string, cut?: KeyCutMarks) => MaskedText {
+  const pass = mask === null ? null : heldKeyPass(mask, keys);
+  return (text, cut = {}) => ((pass === null ? null : pass(text, cut)) ?? hideKeys(text, keys, cut)) as MaskedText;
 }
 
 /**
@@ -243,17 +270,18 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
     // human-lines-key (D7): the key values set now hidden in the record's strings before a line is
     // drawn from them, so a path cut at 200 characters, a control character replaced by `?` or a key
     // shape hidden first cannot leave a piece of one (write hides them again on the whole line).
-    const lineKeys = knownKeyValues(io.env);
-    const draw = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
-    // human-lines-fix (review L-5): on the part of the record a line can be drawn from (onDrawnPart).
-    const render = (event: JournalEvent) => draw(onDrawnPart(event, (part) => keysHiddenStrings(part, lineKeys)) ?? event);
+    // fix-cli-held-key (XO-1): with the gate in one pass (gatedKeysHidden), so a current key holding a
+    // registered value is one [key]; human-lines-fix (review L-5): on the part of the record a line can
+    // be drawn from (writeProgressLines' onDrawnPart).
+    const lineStrings = gatedKeysHidden(mask, knownKeyValues(io.env));
+    const render = shown === undefined ? englishProgressLines() : (event: JournalEvent) => shown.output.progressLine(event);
     let announced = defaultDisplay === null;
     const drawing: RunObserver =
       write === undefined
         ? {}
         : {
             onStoredRecord(record) {
-              writeProgressLines(record, mask, write, render);
+              writeProgressLines(record, mask, write, render, lineStrings);
               // N-1: say once, right after the run started, that the default config location was used.
               if (!announced && record.type === "run_started") {
                 announced = true;
@@ -305,26 +333,28 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
             // human-lines-key (D7), human-lines-fix (review L-4): from the result and the context with
             // each string through the run's gate and the key values set now hidden first, before the
             // summary cuts a path or quotes the agent's text. A string the gate cannot mask leaves the
-            // summary out, as a progress line is left out.
-            const lineKeys = knownKeyValues(io.env);
+            // summary out, as a progress line is left out. fix-cli-held-key (XO-1): the gate and the key
+            // values in one pass (gatedKeysHidden), so a current key holding a registered value is one [key].
             const gate = (text: string): MaskedText | null => {
               const masked = gateway.mask(text);
               return masked.ok ? masked.text : null;
             };
-            const maskedResult = maskedStrings(result, gate);
-            const maskedContext = maskedStrings(summaryContext(args, notes), gate);
-            if (maskedResult !== null && maskedContext !== null) {
-              // summary-key-ends (output-key-pieces M-1), final-atend-direct: the final message's text with its
-              // cut mark given directly (atEnd: a cut answer's end is where the cut stopped), before the summary's
-              // rows fold it and cut it at 20. Its other fields and their order stay.
-              const final = maskedResult.finalMessage;
-              const withFinal = final === undefined ? maskedResult : { ...maskedResult, finalMessage: { ...final, text: hideKeys(final.text, lineKeys, { atEnd: final.truncated === true }) as MaskedText } };
-              const shownResult = keysHiddenStrings(withFinal, lineKeys);
+            const strings = gatedKeysHidden(gate, knownKeyValues(io.env));
+            // summary-key-ends (output-key-pieces M-1), final-atend-direct: the final message's text with its
+            // cut mark given directly (atEnd: a cut answer's end is where the cut stopped), before the summary's
+            // rows fold it and cut it at 20. Its other fields and their order stay; its text then takes the
+            // step of every string again, as it took the key hiding again before.
+            const final = result.finalMessage;
+            const finalText = final === undefined ? null : strings(final.text, { atEnd: final.truncated === true });
+            const withFinal = final === undefined || finalText === null ? result : { ...result, finalMessage: { ...final, text: finalText as MaskedText } };
+            const shownResult = final !== undefined && finalText === null ? null : changedStrings(withFinal, strings);
+            const shownContext = changedStrings(summaryContext(args, notes), strings);
+            if (shownResult !== null && shownContext !== null) {
               // human-lines-judged (review L1): the changed files counted by their paths as recorded, given
               // only when hiding made two of them look the same (otherwise the context is as before).
               const paths = (value: EngineResult): number => new Set((Array.isArray(value.changes) ? value.changes : []).map((change) => String(change.path))).size;
               const recorded = paths(result);
-              const context = { ...keysHiddenStrings(maskedContext, lineKeys), ...(paths(shownResult) < recorded ? { changedFiles: recorded } : {}) };
+              const context = { ...shownContext, ...(paths(shownResult) < recorded ? { changedFiles: recorded } : {}) };
               summary = shown.output.runSummary(shownResult, context);
             }
           } catch {
@@ -343,21 +373,26 @@ export function createRunDisplay(io: CliEnvironment, args: RunArgs, notes: RunNo
     // protectedChanged, stateChanged) stay as they are (R-49, DR-48) and the stored result.json is not
     // changed. Each field keeps its place, so a line without such a value is the result byte for byte;
     // a field a stand-in engine leaves out stays out.
+    // fix-cli-held-key (XO-1): once the run's gateway is known, each text's registered places and the key
+    // values set now in one pass (jsonText), so a current key holding a registered value is one [key];
+    // hideKeys as before without the gateway or when the two cannot be lined up.
     const keys = knownKeyValues(io.env);
+    const known: PrivacyGateway | null = privacy;
+    const jsonText = jsonTextOf(known === null ? null : gatewayMask(known), keys);
     const output: EngineResult = {
       ...result,
-      ...(Array.isArray(result.verifiers) ? { verifiers: hideKeysInVerifiers(result.verifiers, keys) } : {}),
-      ...(Array.isArray(result.notices) ? { notices: result.notices.map((notice) => hideKeys(notice, keys) as MaskedText) } : {}),
+      ...(Array.isArray(result.verifiers) ? { verifiers: hideKeysInVerifiers(result.verifiers, keys, (text) => jsonText(text)) } : {}),
+      ...(Array.isArray(result.notices) ? { notices: result.notices.map((notice) => jsonText(notice)) } : {}),
       // summary-key-ends (output-key-pieces M-1), final-atend-direct: the final message's text with its cut mark
       // given directly (atEnd), so a cut answer's end (where the engine's cut stopped) is known to the key hiding
       // and a key's first characters there go too; the fields and their order stay.
       ...(result.finalMessage === undefined
         ? {}
-        : { finalMessage: { ...result.finalMessage, text: hideKeys(result.finalMessage.text, keys, { atEnd: result.finalMessage.truncated === true }) as MaskedText } }),
-      ...(result.planSummary === undefined ? {} : { planSummary: hideKeys(result.planSummary, keys) as MaskedText }),
+        : { finalMessage: { ...result.finalMessage, text: jsonText(result.finalMessage.text, { atEnd: result.finalMessage.truncated === true }) } }),
+      ...(result.planSummary === undefined ? {} : { planSummary: jsonText(result.planSummary) }),
       ...(result.review === undefined || !Array.isArray(result.review.checklist)
         ? {}
-        : { review: { ...result.review, checklist: result.review.checklist.map((item) => hideKeys(item, keys) as MaskedText) } }),
+        : { review: { ...result.review, checklist: result.review.checklist.map((item) => jsonText(item)) } }),
     };
     return { output, exitCode: result.exitCode };
   };

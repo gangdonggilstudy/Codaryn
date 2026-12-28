@@ -1,5 +1,7 @@
 /** Plan viewing and review commands; the environment and reading context are used per call. */
-import type { AnyPlanOutput, DefaultConfigLocation, ReviewOutput } from "../contracts/index.js";
+import type { AnyPlanOutput, DefaultConfigLocation, MaskedText, ReviewOutput } from "../contracts/index.js";
+import { shownRecordText } from "../presentation/report-core.js";
+import { knownKeyValues } from "./input/settings.js";
 import { listRuns as storeListRuns } from "../store/index.js";
 import type { CommandOutcome } from "./command-outcome.js";
 import { copyEnvironment, loadVarsInto } from "./environment.js";
@@ -76,9 +78,14 @@ export function createPlanCommands(
       const parsed = parseReviewArgs(args.argv);
       if (!parsed.ok) return { ok: false, error: fromCliError(argumentsError(parsed).output) };
       const review = parsed.args;
-      const recorded = await recordReview(planCommandEnvironment(args.argv), { form: review.form, run: review.runId, verdict: review.verdict, note: review.note, revertLine: !review.json });
+      const io = planCommandEnvironment(args.argv);
+      const recorded = await recordReview(io, { form: review.form, run: review.runId, verdict: review.verdict, note: review.note, revertLine: !review.json });
       if (!recorded.ok) return { ok: false, error: commandError(recorded.outcome) };
-      return { ok: true, output: recorded.output };
+      // fix-cli-held-key (cross-model review XO-2): the recorded checklist may hold a value a key variable has
+      // only now; it is given with the key values set now hidden (a key the record's token runs through too),
+      // as `review --json` gives it (cli/plan-commands.ts runReview), with this call's environment.
+      const currentKey = knownKeyValues(io.env);
+      return { ok: true, output: { ...recorded.output, checklist: recorded.output.checklist.map((item) => shownRecordText(item, currentKey) as MaskedText) } };
     } catch {
       return { ok: false, error: INTERNAL_ERROR };
     }

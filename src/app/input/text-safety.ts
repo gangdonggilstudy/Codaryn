@@ -235,6 +235,42 @@ const FORMAT_CHAR = /^\p{Cf}$/u;
 const SPLITTER_CHAR = new RegExp(`^${KEY_SEPARATOR_PATTERN_SOURCE}$`, "u");
 
 /**
+ * shape-two-views: every word start (`\b`) a hiding shape asks for comes right before `sk-`
+ * (API_KEY_MASK_PATTERN_SOURCES; the OpenAI shapes and the first Anthropic refusal shape).
+ */
+const SHAPE_START = "sk-";
+/** A UTF-16 unit that is a word character for `\b` (the shapes are matched without the `u` flag). */
+const WORD_UNIT = /^[A-Za-z0-9_]$/;
+/**
+ * shape-two-views: every hiding shape with its word start taken as met, matched only where it is put
+ * (sticky): the shapes' `\b` all stand right before SHAPE_START, and these matches start there.
+ */
+const SHAPE_AT = new RegExp(KEY_MASK_SHAPE_SOURCE.replaceAll("\\b", ""), "y");
+
+/**
+ * shape-two-views (after cross-model review XR-1): in the shape view (`stripped`, with each kept unit's
+ * index in the text in `kept`), the shapes that start where characters were left out between a word
+ * character and SHAPE_START, each given to `add` (start and length in `stripped`). Leaving those characters
+ * out glued a shape to the word before it, so its word start was gone (`x<U+200B>sk-proj-…`, a word, a tab
+ * and a key); at such a place the shape is matched as if a word start were there. Only its start is taken
+ * so: its body is read on in the shape view, so a key split inside by such a character is found too, and
+ * so is a project key whose body itself holds a word character, such a character and SHAPE_START
+ * (cross-model review SV-1: a boundary put at each such place split that key, and neither view found it).
+ * A place inside a shape found here is not looked at again: a shape starting there would end with it (the
+ * shapes' bodies run to the end of the same characters), and the look stays linear in the text.
+ */
+function gluedShapes(stripped: string, kept: readonly number[], add: (start: number, length: number) => void): void {
+  for (let at = 1; at < stripped.length; at += 1) {
+    if ((kept[at] as number) - (kept[at - 1] as number) <= 1 || !WORD_UNIT.test(stripped.charAt(at - 1)) || !stripped.startsWith(SHAPE_START, at)) continue;
+    SHAPE_AT.lastIndex = at;
+    const match = SHAPE_AT.exec(stripped);
+    if (match === null) continue;
+    add(at, match[0].length);
+    at += match[0].length - 1;
+  }
+}
+
+/**
  * Key shapes and the current key values hidden as `[key]` (see above). output-key-pieces (D6): also
  * what an earlier cut or key-shape step left of a current key: the shape step's form (`[key].Zq9`),
  * and a key's first or last MIN_KEY_PIECE or more characters next to a cut mark (CUT_MARKS) or at the
@@ -272,6 +308,9 @@ function keySpans(text: string, currentKey: KnownKeys, cut: KeyCutMarks): [numbe
   const addShape = adder(forShapes.kept);
   // SP-2, DR-32 (a): every hiding shape (the loose one too).
   for (const match of forShapes.stripped.matchAll(new RegExp(KEY_MASK_SHAPE_SOURCE, "g"))) addShape(match.index, match[0].length);
+  // shape-two-views: and the shapes that start where characters were left out between a word and `sk-`
+  // (gluedShapes), where leaving them out glued the shape to the word. None where there is no such place.
+  gluedShapes(forShapes.stripped, forShapes.kept, addShape);
   // Every given key value (every key variable that is set), with every key-splitting character
   // skipped as well (DR-40 (a): a registered value split by a line break or a space is still found).
   const forValues = strippedOf(text, (cp, char) => isUnsafeCodePoint(cp, false) || SPLITTER_CHAR.test(char));

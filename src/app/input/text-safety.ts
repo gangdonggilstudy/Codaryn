@@ -239,39 +239,35 @@ const SPLITTER_CHAR = new RegExp(`^${KEY_SEPARATOR_PATTERN_SOURCE}$`, "u");
  * (API_KEY_MASK_PATTERN_SOURCES; the OpenAI shapes and the first Anthropic refusal shape).
  */
 const SHAPE_START = "sk-";
-/** shape-two-views: what stands for the left-out characters before a shape's start: no shape holds it. */
-const SHAPE_BOUNDARY = " ";
 /** A UTF-16 unit that is a word character for `\b` (the shapes are matched without the `u` flag). */
 const WORD_UNIT = /^[A-Za-z0-9_]$/;
+/**
+ * shape-two-views: every hiding shape with its word start taken as met, matched only where it is put
+ * (sticky): the shapes' `\b` all stand right before SHAPE_START, and these matches start there.
+ */
+const SHAPE_AT = new RegExp(KEY_MASK_SHAPE_SOURCE.replaceAll("\\b", ""), "y");
 
 /**
- * shape-two-views (after cross-model review XR-1): the shape view (`stripped`, with each kept unit's index
- * in the text in `kept`) with SHAPE_BOUNDARY put where characters were left out between a word character
- * and SHAPE_START; null when there is no such place, as the shape view then finds every shape. Leaving
- * them out glued a shape to the word before it, so its word start was gone (`x<U+200B>sk-proj-…`, a word,
- * a tab and a key). The boundary stands for the left-out characters there; everywhere else they stay left
- * out as in the shape view, so a key both glued so and split inside by such a character is found here
- * too. A boundary for every left-out character would split such a key inside, and neither view would find
- * it. The boundary maps to the first left-out character; no match holds it.
+ * shape-two-views (after cross-model review XR-1): in the shape view (`stripped`, with each kept unit's
+ * index in the text in `kept`), the shapes that start where characters were left out between a word
+ * character and SHAPE_START, each given to `add` (start and length in `stripped`). Leaving those characters
+ * out glued a shape to the word before it, so its word start was gone (`x<U+200B>sk-proj-…`, a word, a tab
+ * and a key); at such a place the shape is matched as if a word start were there. Only its start is taken
+ * so: its body is read on in the shape view, so a key split inside by such a character is found too, and
+ * so is a project key whose body itself holds a word character, such a character and SHAPE_START
+ * (cross-model review SV-1: a boundary put at each such place split that key, and neither view found it).
+ * A place inside a shape found here is not looked at again: a shape starting there would end with it (the
+ * shapes' bodies run to the end of the same characters), and the look stays linear in the text.
  */
-function shapeBoundaryView(stripped: string, kept: readonly number[]): { readonly view: string; readonly kept: readonly number[] } | null {
-  let view = "";
-  let viewKept: number[] | null = null;
-  let last = 0;
+function gluedShapes(stripped: string, kept: readonly number[], add: (start: number, length: number) => void): void {
   for (let at = 1; at < stripped.length; at += 1) {
-    const before = kept[at - 1] as number;
-    if ((kept[at] as number) - before > 1 && WORD_UNIT.test(stripped.charAt(at - 1)) && stripped.startsWith(SHAPE_START, at)) {
-      viewKept ??= [];
-      view += `${stripped.slice(last, at)}${SHAPE_BOUNDARY}`;
-      for (let unit = last; unit < at; unit += 1) viewKept.push(kept[unit] as number);
-      viewKept.push(before + 1);
-      last = at;
-    }
+    if ((kept[at] as number) - (kept[at - 1] as number) <= 1 || !WORD_UNIT.test(stripped.charAt(at - 1)) || !stripped.startsWith(SHAPE_START, at)) continue;
+    SHAPE_AT.lastIndex = at;
+    const match = SHAPE_AT.exec(stripped);
+    if (match === null) continue;
+    add(at, match[0].length);
+    at += match[0].length - 1;
   }
-  if (viewKept === null) return null;
-  view += stripped.slice(last);
-  for (let unit = last; unit < stripped.length; unit += 1) viewKept.push(kept[unit] as number);
-  return { view, kept: viewKept };
 }
 
 /**
@@ -312,13 +308,9 @@ function keySpans(text: string, currentKey: KnownKeys, cut: KeyCutMarks): [numbe
   const addShape = adder(forShapes.kept);
   // SP-2, DR-32 (a): every hiding shape (the loose one too).
   for (const match of forShapes.stripped.matchAll(new RegExp(KEY_MASK_SHAPE_SOURCE, "g"))) addShape(match.index, match[0].length);
-  // shape-two-views: and in the view with a word boundary where characters were left out between a word
-  // and `sk-` (shapeBoundaryView), where leaving them out glued the shape to the word.
-  const bounded = shapeBoundaryView(forShapes.stripped, forShapes.kept);
-  if (bounded !== null) {
-    const addBounded = adder(bounded.kept);
-    for (const match of bounded.view.matchAll(new RegExp(KEY_MASK_SHAPE_SOURCE, "g"))) addBounded(match.index, match[0].length);
-  }
+  // shape-two-views: and the shapes that start where characters were left out between a word and `sk-`
+  // (gluedShapes), where leaving them out glued the shape to the word. None where there is no such place.
+  gluedShapes(forShapes.stripped, forShapes.kept, addShape);
   // Every given key value (every key variable that is set), with every key-splitting character
   // skipped as well (DR-40 (a): a registered value split by a line break or a space is still found).
   const forValues = strippedOf(text, (cp, char) => isUnsafeCodePoint(cp, false) || SPLITTER_CHAR.test(char));

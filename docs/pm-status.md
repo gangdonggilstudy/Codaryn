@@ -40,6 +40,14 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-122, 2026-12-28) — D09 Codex 작업자 교육·배정, 교차 모델 검토 복귀
+
+- **지시 D09:** 총괄 지휘관이 사용자 지시 "codex 도 활용", "codex 각 space에 하나씩 넣어두었으니 교육 후 작업 배정하도록 해"를 전했다(기록 `D:/project/Maestryn/directives/D09-2026-12-28-codex-one-per-space.md`). D06을 고친다: Claude 작업자 넷은 그대로이고 Codex 세션 하나(w3:pQ, terminal `term_663ab860ede6e19`, ChatGPT 계정 한도)가 더해졌다. D07·D08은 그대로다.
+- **PM 판단:** ① 이름 `cdr-codex06`(Herdr 이름도 같음), 역할은 교차 모델 검토자·검증 보조, 지휘관 역할 코드는 `dev-06`에서 `rev-06`으로 바꿔 달라고 알린다. ② 작업 공간은 비어 있던 `.worktrees/claude-workspace`(새 worktree 없음, branch `ops/onboarding-d09-codex06`). ③ 감시기 작업자 목록에는 아직 넣지 않는다. 감시기의 `kindOf`가 늘 Claude이고 보내기 도구가 Claude 입력 상자만 판정하므로, 넣는 일은 논리 변경 단위 `comms-codex06-codex3-01`(codex-worker-3 구현, cdr-codex06 교차 모델 검토)로 한다. 그때까지는 PM 전용 보내기 도구(`.codaryn/pm-tools/send-codex06.mjs`: 이름·종류·pane·terminal·cwd·idle/done 확인, `› Ask Codex` 입력 줄과 메뉴 없음 확인, claim 먼저)와 보고 파일 대기로 수동 운영한다. ④ 교차 모델 검토는 Codex로 되돌린다: Claude가 쓴 코드 변경은 cdr-codex06이 검토하고, 다른 Claude 세션 검토(D06 예외)는 문서만 바뀐 단위나 Codex를 쓸 수 없을 때만 쓰고 기록한다. `docs/pm-control.json`의 작업자 목록·운영 지시에 반영했다.
+- **교육:** `onboarding-d09-codex06-01` 보고(`b9e90848…`, 30줄)를 전체 읽고 해시 확인 뒤 수동 ACK했다. 시작 확인 일치, 8문항 모두 근거와 함께 맞았다. 지적 중 교육 문서의 "CP-104(D06)"은 PM 실수(D05가 CP-104, D06이 CP-105)이고, Git 전역 ignore 파일 접근 경고는 Codex 샌드박스 때문이며 status는 깨끗했다.
+- **배정:** cdr-codex06: `xmodel-masking-review-codex06-01` — D06 동안 Claude끼리만 검토한 키 가림 핵심(`src/contracts/keys.ts`, `src/app/input/text-safety.ts`)의 교차 모델 사후 정적 검토(읽기 전용, 수동 보고). codex-worker-3: `comms-codex06-codex3-01` — 통신 도구·감시기·보내기 도구에 Codex 작업자 넣기(정식 흐름, branch `fix/comms-codex06`, 감시기·보내기 도구는 Git 밖 후보 폴더로 내고 검토 뒤 PM이 배치). 다른 세 작업자는 배정할 일이 없다(남은 일은 사용자 결정 1~27·29~35번과 GUI 의존성 설치 승인 25번 대기).
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋.
+
 ## 진행 요약 (CP-121, 2026-12-28) — 재부팅 뒤 재개
 
 - **지시:** PC가 12-27 18:31에 재부팅됐고 herdr가 세션을 복원했다. 사용자 지시는 재개, 지휘관이 Maestryn 재시작 런북 2단계를 요청했다. pane·이름은 그대로이고 terminal ID만 바뀌었다.

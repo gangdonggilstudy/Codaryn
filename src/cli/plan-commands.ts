@@ -26,6 +26,7 @@ import { jsonLine } from "./guard.js";
 import { PROGRESS_PREFIX, changedStrings, gatedKeysHidden, heldKeyPass } from "./progress.js";
 import { createRunDisplay, hideKeysInVerifiers, jsonTextOf } from "./run.js";
 import { shownRecordText } from "../presentation/report-core.js";
+import { shownViewText } from "./human/changes-plan.js";
 import { createMessageCatalog } from "../i18n/index.js";
 import type { CliEnvironment } from "./run.js";
 import { argumentsError, cliError, withHint } from "../app/prepare.js";
@@ -131,7 +132,8 @@ function actionWords(messages: MessageCatalog | undefined): ActionWords {
  * widest kind's, in terminal columns, and two more (English as before: `move     `, `discard  `).
  */
 function actionLines(actions: readonly MaskedPlanAction[], currentKey: KnownKeys, messages?: MessageCatalog): string[] {
-  const shown = (text: string): string => cleanText(hideKeys(text, currentKey));
+  // fix-cli-held-key (review HK-2): a current key found around the plan's tokens too (changes-plan.ts shownViewText).
+  const shown = (text: string): string => cleanText(shownViewText(text, currentKey));
   const words = actionWords(messages);
   const width = Math.max(...PLAN_ACTION_KINDS.map((kind) => displayWidth(words[kind]))) + 2;
   const kind = (name: (typeof PLAN_ACTION_KINDS)[number]): string => words[name] + " ".repeat(width - displayWidth(words[name]));
@@ -185,7 +187,8 @@ export function renderPlan(output: PlanOutput, currentKey: KnownKeys, messages?:
   ];
   // U-21 (R-49 R49-L2, R-52 R52-L1): the model's words as the run summary draws them: the label on
   // its own line, then quoteModelText's rows (quote mark, single spaces, folded to the terminal).
-  const summaryRows = output.summary === undefined ? [] : quoteModelText(hideKeys(output.summary, currentKey), PLAN_SUMMARY_MAX_ROWS);
+  // fix-cli-held-key (review HK-2): the summary read from the plan run's journal holds its tokens remasked (shownViewText).
+  const summaryRows = output.summary === undefined ? [] : quoteModelText(shownViewText(output.summary, currentKey), PLAN_SUMMARY_MAX_ROWS);
   if (summaryRows.length > 0) lines.push(`${planViewText(messages, "plan.summary_label")}:`, ...summaryRows);
   if (output.inventoryLimitReached) {
     lines.push(
@@ -482,11 +485,14 @@ export async function runReview(io: PlanCommandEnvironment): Promise<CommandOutc
   const parsed = parseReviewArgs(io.argv);
   if (!parsed.ok) return argumentsError(parsed);
   const args = parsed.args;
-  const currentKey = knownKeyValues(io.env);
   // U-306 (C-7a): the review's rules are the app layer's (recordReview); the JSON line and the text are
   // the CLI's. The revert line is asked for only when the text is shown, as before.
   const recorded = await recordReview(io, { form: args.form, run: args.runId, verdict: args.verdict, note: args.note, revertLine: !args.json });
   if (!recorded.ok) return recorded.outcome;
+  // fix-cli-held-key (cross-model review HK-1): the key values set now are read after the review is recorded,
+  // as the app's review() reads them: its preparation loads --vars-file into the environment, and a key set
+  // only there was missed when they were read before.
+  const currentKey = knownKeyValues(io.env);
   // R-103 M-1 (PM, current-key-gaps): the checklist as recorded may hold a value a key variable has
   // only now; the JSON line hides the key values set now in it, as the text does. fix-cli-held-key (XO-1):
   // also a key the record's token runs through (shownRecordText), as the app's review() gives it.

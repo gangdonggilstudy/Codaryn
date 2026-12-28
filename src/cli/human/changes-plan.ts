@@ -8,7 +8,7 @@
  * or writes a file: `codaryn plan` and the approval screen choose a view by the plan's kind with B-4.
  */
 
-import { MIN_PLAN_DIGEST_PREFIX, PLANNED_FILE_CHANGES, toRunId } from "../../contracts/index.js";
+import { MIN_PLAN_DIGEST_PREFIX, PLANNED_FILE_CHANGES, PRIVACY_TOKEN_PATTERN_SOURCE, toRunId } from "../../contracts/index.js";
 import type {
   ChangesPlanOutput,
   MessageCatalog,
@@ -18,13 +18,46 @@ import type {
 import { createMessageCatalog } from "../../i18n/index.js";
 import { isRunTimestamp } from "../../store/index.js";
 import type { KnownKeys } from "../../app/input/security/index.js";
-import { cleanText, hideKeys } from "../../app/input/text-safety.js";
+import { cleanText } from "../../app/input/text-safety.js";
+import { shownRecordText } from "../../presentation/report-core.js";
 import { displayWidth, formatLocalTime, quoteModelText } from "../../app/input/format.js";
 
 import { SUMMARY_HIDDEN_MARKER, changesPlanSummaryText, changesPlanOutput } from "../../app/changes-plan-output.js";
 import type { LoadedChangesPlan, ChangesPlanViewOutcome } from "../../app/changes-plan-output.js";
 export { SUMMARY_HIDDEN_MARKER, changesPlanSummaryText, changesPlanOutput };
 export type { LoadedChangesPlan, ChangesPlanViewOutcome };
+
+/**
+ * A token another gateway issued, as a later gateway masks it again: that gateway takes the token's marker
+ * (a `CODARYN_SECRET` fragment it did not issue) as a protected span, so the token reads
+ * `[[<its own token>:<the first token's hex>]]` (src/privacy/index.ts; text-safety.ts calls it a held token).
+ */
+const REMASKED_TOKEN = new RegExp(`\\[\\[(?:${PRIVACY_TOKEN_PATTERN_SOURCE}):([0-9a-f]{16})\\]\\]`, "g");
+
+/**
+ * fix-cli-held-key (cross-model review HK-2): a plan view's text (an action's or a file's path, the summary)
+ * for `plan` and apply's question, with the key values set now hidden as a run's records show them
+ * (report-core.ts shownRecordText: a current key whose ends stand right around a token is one `[key]`).
+ * The view masks the stored plan again with the secrets registered now, so a token the plan run wrote (in a
+ * plan of moves, the summary read from its journal) is remasked (REMASKED_TOKEN), and shownRecordText knows
+ * a run's token only. Each remasked token is read as the run's token it stands for and, where it is still
+ * shown, given back as the view wrote it. A text without one is shownRecordText's; so is one where that
+ * reading could not be undone (a run's token written out as well, or one hex under two forms).
+ */
+export function shownViewText(text: string, currentKey: KnownKeys): string {
+  const remasked = [...text.matchAll(REMASKED_TOKEN)];
+  if (remasked.length === 0) return shownRecordText(text, currentKey);
+  const runToken = (hex: string): string => `[[CODARYN_SECRET:${hex}]]`;
+  const back = new Map<string, string>();
+  for (const match of remasked) {
+    const token = runToken(match[1] as string);
+    if ((back.get(token) ?? match[0]) !== match[0] || text.includes(token)) return shownRecordText(text, currentKey);
+    back.set(token, match[0]);
+  }
+  let shown = shownRecordText(text.replace(REMASKED_TOKEN, (_whole, hex: string) => runToken(hex)), currentKey);
+  for (const [token, written] of back) shown = shown.split(token).join(written);
+  return shown;
+}
 
 function runIdOf(value: string): RunId {
   const runId = toRunId(value);
@@ -47,7 +80,8 @@ function runIdOf(value: string): RunId {
  * `messages`: English when not given.
  */
 export function renderChangesPlan(output: ChangesPlanOutput, currentKey: KnownKeys, messages: MessageCatalog = createMessageCatalog("en")): string {
-  const shown = (text: string): string => cleanText(hideKeys(text, currentKey));
+  // fix-cli-held-key (review HK-2): the path and the summary with a current key found around the plan's tokens too.
+  const shown = (text: string): string => cleanText(shownViewText(text, currentKey));
   const runId = runIdOf(output.runId);
   const marked = output.recordsChanged === true;
   const words: { readonly [C in PlannedFileChange]: string } = {
@@ -66,7 +100,7 @@ export function renderChangesPlan(output: ChangesPlanOutput, currentKey: KnownKe
     `${messages.format("plan.digest_label")}: ${output.digest}`,
     ...output.files.map((file, index) => `  ${index + 1}. ${words[file.change]}${" ".repeat(width - displayWidth(words[file.change]))}${shown(file.path)}`),
   ];
-  const summaryRows = quoteModelText(hideKeys(output.summary, currentKey), Number.POSITIVE_INFINITY);
+  const summaryRows = quoteModelText(shownViewText(output.summary, currentKey), Number.POSITIVE_INFINITY);
   if (summaryRows.length > 0) lines.push(`${messages.format("plan.changes.summary_label")}:`, ...summaryRows);
   const appliedBy = output.appliedBy;
   if (appliedBy !== null) {

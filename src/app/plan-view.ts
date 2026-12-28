@@ -74,7 +74,8 @@ import { createRunId } from "./input/run-id.js";
 import { goalHoldsKey } from "./input/security/index.js";
 import type { PrepareEnvironment, PreparedTask, RunArgs, RunNotes } from "./prepare.js";
 import { knownKeyValues } from "./input/settings.js";
-import { cleanText, hideKeys } from "./input/text-safety.js";
+import { cleanText, gatewayPlaces, maskAndHide } from "./input/text-safety.js";
+import { NESTED_TOKEN, viewText } from "../presentation/view-text.js";
 import { changesPlanOutput } from "./changes-plan-output.js";
 import type { LoadedChangesPlan } from "./changes-plan-output.js";
 
@@ -378,12 +379,30 @@ export async function planSummary(io: PlanViewEnvironment, workspaceRoot: string
     if (argsJson === undefined) return null;
     const summary = field(JSON.parse(argsJson), "summary");
     if (typeof summary !== "string") return null;
-    const masked = privacy.mask(summary);
-    if (!masked.ok) return null;
     // R-49 R49-M1: the same hiding as the person's text, here, so every output that carries the
-    // summary (--json, the app layer, apply's question) has it: registered secrets (above), the
-    // current key and key-shaped text, control characters.
-    const shown = cleanText(hideKeys(masked.text, knownKeyValues(io.env))).trim();
+    // summary (--json, the app layer, apply's question) has it: registered secrets, the current key
+    // and key-shaped text, control characters. plan-view-held-key (XO-1 follow-up): the registered
+    // places and the current keys are judged in one pass on the text as written (maskAndHide), not the
+    // keys hidden in the masked text afterwards: a current key that is not registered but holds a
+    // registered value was a token there with the key's other letters beside it, also when the summary
+    // holds the plan run's token, which this gateway masks again (HELD_TOKENS sees it). Then cleaned,
+    // and masked once more by the same rule, as a `?` the cleaning puts in can write a registered value.
+    // Any step that cannot mask: no summary. Without a current key meeting a registered value, the text
+    // is as the gateway's masking and hideKeys left it before.
+    const places = gatewayPlaces(privacy);
+    const keys = knownKeyValues(io.env);
+    const masked = maskAndHide(summary, places, keys);
+    if (masked === null) return null;
+    const again = maskAndHide(cleanText(masked), places, keys);
+    if (again === null) return null;
+    // plan-view-held-key-02 (review PV-1): a value registered at the plan run and not now left the run's token
+    // in the stored summary (remasked by this gateway), which maskAndHide's key search cannot see through: it
+    // knows the value only from this gateway. The CLI's view text (presentation/view-text.ts) reads such a
+    // token as the run's and finds a current key around it, as a run's records do.
+    const viewed = viewText(again, keys);
+    // plan-view-held-key-03 (re-review P2-1): a token nested deeper than one remasking is closed: no summary.
+    if (viewed === null || viewed === NESTED_TOKEN) return null;
+    const shown = viewed.trim();
     // Masking may lengthen it (tokens); far beyond the tool's limit it is not the tool's record.
     if (shown.length === 0 || shown.length > MAX_PLAN_SUMMARY_CHARS * 4) return null;
     return shown as MaskedText;

@@ -5,6 +5,7 @@ import { keptLinesView, keyAroundToken } from "./input/format.js";
 import { keyValuesOf } from "./input/security/index.js";
 import type { KnownKeys } from "./input/security/index.js";
 import { cleanText, gatewayPlaces, maskAndHide } from "./input/text-safety.js";
+import type { RegisteredPlace } from "./input/text-safety.js";
 
 /**
  * Where the plan run's masking took a value out of the summary. The stored summary holds only the
@@ -20,22 +21,20 @@ export function changesPlanSummaryText(parts: MaskedParts): string {
 }
 
 /**
- * fix-plan-summary-gaps (cross-model review PV-3): `parts` (the summary's parts, each already masked and
- * its keys hidden) joined at SUMMARY_HIDDEN_MARKER, with each gap a current key runs through hidden together
- * with the key's characters beside it as one HIDDEN_KEY_MARKER. A current key that holds a registered value
- * was cut there by the plan run's masking, so its first and last characters stood on the two sides of
- * SUMMARY_HIDDEN_MARKER and matched no key whole. The gaps are known by where the parts join, never by the
- * letters SUMMARY_HIDDEN_MARKER in a part (a model or a person may have written them). Each key is measured
- * beside each gap as the kept lines measure it beside a token (keyAroundToken, HK-3): the key without control
- * and format characters, in the text without them, its public head and the 3- and 6-character rules
- * included; the characters left out inside the hidden stretch go with it. Stretches that overlap or touch
- * become one. The parts come masked, so what is already hidden (a key shape next to the gap above all) is
- * not cut: a key's side measured on the raw parts could take a shape's first letters and leave the rest
- * shown. Other gaps stay SUMMARY_HIDDEN_MARKER; parts whose gaps meet no current key are joined as they are.
+ * fix-plan-summary-gaps (cross-model review PV-3): in changesPlanSummaryText(parts), the stretches where a
+ * current key runs through a gap: the key's characters beside the gap and the gap. A current key that holds a
+ * registered value was cut there by the plan run's masking, so its first and last characters stood on the two
+ * sides of SUMMARY_HIDDEN_MARKER and matched no key whole. The gaps are known by where the parts join, never
+ * by the letters SUMMARY_HIDDEN_MARKER in a part (a model or a person may have written them). Each key is
+ * measured beside each gap as the kept lines measure it beside a token (keyAroundToken, HK-3): the key
+ * without control and format characters, in the text without them, its public head and the 3- and
+ * 6-character rules included; the characters left out inside a stretch go with it. Measured on the text as
+ * the parts hold it (SG-1): a value registered now inside the key's side is still its characters here.
  */
-function joinHidingKeysAtGaps(parts: readonly string[], keys: readonly string[]): string {
-  const text = parts.join(SUMMARY_HIDDEN_MARKER);
-  if (parts.length < 2 || keys.length === 0) return text;
+function keysAtGaps(parts: MaskedParts, keys: readonly string[]): [number, number][] {
+  const spans: [number, number][] = [];
+  if (parts.length < 2 || keys.length === 0) return spans;
+  const text = changesPlanSummaryText(parts);
   const gaps: (readonly [number, number])[] = [];
   let at = 0;
   for (const part of parts.slice(0, -1)) {
@@ -49,7 +48,6 @@ function joinHidingKeysAtGaps(parts: readonly string[], keys: readonly string[])
   origin.forEach((index, unit) => {
     inView[index] = unit;
   });
-  const spans: [number, number][] = [];
   for (const key of keys) {
     const value = keptLinesView(key).joined;
     if (value.length === 0) continue;
@@ -60,27 +58,45 @@ function joinHidingKeysAtGaps(parts: readonly string[], keys: readonly string[])
       if (around !== null) spans.push([origin[from - around.before] as number, (origin[to + around.after - 1] as number) + 1]);
     }
   }
-  if (spans.length === 0) return text;
-  spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let out = "";
-  let cursor = 0;
-  let open: [number, number] | null = null;
-  for (const span of spans) {
-    if (open !== null && span[0] <= open[1]) {
-      open[1] = Math.max(open[1], span[1]);
-      continue;
+  return spans;
+}
+
+/**
+ * fix-plan-summary-gaps (SG-1, SG-2): the registered places of the joined summary (`places`, gatewayPlaces)
+ * with the stretches of keysAtGaps, as maskAndHide takes them: each run of them that overlap or touch is one
+ * place, HIDDEN_KEY_MARKER when a stretch reaches past the registered places in the run (maskAndHide's rule
+ * for a key), else the run's registered places as they are. maskAndHide then unites these with the current
+ * keys and key shapes it finds in the same text, so every place is found in the text as the parts hold it and
+ * shown once: a key shape right after a gap is not cut by a key's side (it reaches past the stretch and the
+ * run is [key]), and a registered value or another current key that matches across a gap (a value holding the
+ * letters SUMMARY_HIDDEN_MARKER, a key-like key's letters and digits taking the mark's) is hidden whole with
+ * the stretch it meets. Without stretches the places are gatewayPlaces's.
+ */
+function placesWithKeysAtGaps(places: readonly RegisteredPlace[], spans: readonly (readonly [number, number])[]): RegisteredPlace[] {
+  if (spans.length === 0) return [...places];
+  const all = [...places.map((place) => ({ ...place, key: false })), ...spans.map(([start, end]) => ({ start, end, mark: HIDDEN_KEY_MARKER, key: true }))];
+  all.sort((a, b) => a.start - b.start || b.end - a.end);
+  const united: RegisteredPlace[] = [];
+  for (let i = 0; i < all.length; ) {
+    const run = [all[i] as (typeof all)[number]];
+    let end = run[0]!.end;
+    for (i += 1; i < all.length && (all[i] as (typeof all)[number]).start <= end; i += 1) {
+      run.push(all[i] as (typeof all)[number]);
+      end = Math.max(end, (all[i] as (typeof all)[number]).end);
     }
-    if (open !== null) {
-      out += text.slice(cursor, open[0]) + HIDDEN_KEY_MARKER;
-      cursor = open[1];
+    // The registered places of the run united, touching ones too (as maskAndHide), in start order.
+    const covers: { start: number; end: number }[] = [];
+    for (const place of run) {
+      if (place.key) continue;
+      const last = covers[covers.length - 1];
+      if (last !== undefined && place.start <= last.end) last.end = Math.max(last.end, place.end);
+      else covers.push({ start: place.start, end: place.end });
     }
-    open = [span[0], span[1]];
+    const reaches = run.some((place) => place.key && !covers.some((cover) => cover.start <= place.start && cover.end >= place.end));
+    if (reaches) united.push({ start: run[0]!.start, end, mark: HIDDEN_KEY_MARKER });
+    else for (const place of run) if (!place.key) united.push({ start: place.start, end: place.end, mark: place.mark });
   }
-  if (open !== null) {
-    out += text.slice(cursor, open[0]) + HIDDEN_KEY_MARKER;
-    cursor = open[1];
-  }
-  return out + text.slice(cursor);
+  return united;
 }
 
 /** `privacy` as gatewayPlaces takes it: only its masking is used. */
@@ -113,9 +129,9 @@ export type ChangesPlanViewOutcome =
  *   so every output that carries it (--json, the app layer, the approval screen) has it: key shapes
  *   and `options.currentKey` hidden, control characters replaced, trimmed. Line feeds and tabs stay
  *   (cleanText's keepLineBreaks): it is stored with them (safeModelText) and shown with them to the
- *   later run as the approved plan's description. fix-plan-summary-gaps (PV-3): the registered values,
- *   the current keys and the key shapes are found in one pass, then a current key the plan run cut at a
- *   gap is hidden with the gap (joinHidingKeysAtGaps), and all is found again after cleaning.
+ *   later run as the approved plan's description. fix-plan-summary-gaps (PV-3, SG-1, SG-2): the registered
+ *   values, a current key the plan run cut at a gap (with the gap), the current keys and the key shapes are
+ *   found in the joined summary and shown in one pass, and all is found again after cleaning.
  * - A masking that fails: `internal_error`.
  * - status: `applied` once applied.json names the run that carried the plan out (appliedBy), else
  *   `pending`. recordsChanged: when the caller found a records-changed mark on the plan run.
@@ -133,20 +149,28 @@ export function changesPlanOutput(
     files.push(file.change === "create" ? { path: masked.text, change: "create", sha256: null } : { path: masked.text, change: "modify", sha256: file.sha256 });
   }
   // R-103 M-1: the same hiding as the move plan's summary (planSummary), line feeds and tabs kept.
-  // fix-plan-summary-gaps (PV-3): each stored part's registered values, current keys and key shapes in one
-  // pass (maskAndHide; no value, key or shape reaches across SUMMARY_HIDDEN_MARKER, so part by part is the
-  // joined text's pass), then a current key cut at a gap is one [key] with it, then the control characters
-  // replaced and the whole masked once more, as cleaning can complete a registered value (rest-xr RX-1).
-  // Any pass that cannot mask: nothing is shown.
+  // fix-plan-summary-gaps (PV-3, SG-1, SG-2): in the joined summary as the parts hold it, the registered
+  // places, the current keys cut at a gap (keysAtGaps, placesWithKeysAtGaps) and the current keys and key
+  // shapes (maskAndHide) are found and shown in one pass; then the control characters are replaced and the
+  // whole is masked once more, as cleaning can complete a registered value (rest-xr RX-1). Any pass that
+  // cannot find its places in the text: nothing is shown.
   const currentKey = options.currentKey ?? null;
-  const places = gatewayPlaces(maskOnlyGateway(privacy));
-  const shownParts: string[] = [];
-  for (const part of loaded.plan.summary) {
-    const masked = maskAndHide(part, places, currentKey);
-    if (masked === null) return { ok: false, code: "internal_error" };
-    shownParts.push(masked);
-  }
-  const cleaned = maskAndHide(cleanText(joinHidingKeysAtGaps(shownParts, keyValuesOf(currentKey)), true), places, currentKey);
+  const gate = gatewayPlaces(maskOnlyGateway(privacy));
+  const text = changesPlanSummaryText(loaded.plan.summary);
+  const registered = gate(text);
+  if (registered === null) return { ok: false, code: "internal_error" };
+  const places = placesWithKeysAtGaps(registered, keysAtGaps(loaded.plan.summary, keyValuesOf(currentKey)));
+  // maskAndHide asks for the text's places once, then for each current key's own.
+  let asked = false;
+  const masked = maskAndHide(text, (given) => {
+    if (!asked && given === text) {
+      asked = true;
+      return places;
+    }
+    return gate(given);
+  }, currentKey);
+  if (masked === null) return { ok: false, code: "internal_error" };
+  const cleaned = maskAndHide(cleanText(masked, true), gate, currentKey);
   if (cleaned === null) return { ok: false, code: "internal_error" };
   const shownSummary = cleaned.trim() as MaskedText;
   const status = loaded.applied === null ? "pending" : "applied";

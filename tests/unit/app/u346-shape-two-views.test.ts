@@ -4,8 +4,12 @@
  * looked for key shapes only in the text with control and format characters left out. A word, then such
  * a character (U+200B, U+00AD, ESC, TAB, a line feed), then an OpenAI key shape was glued into one word
  * there, so the shape's word start (`\b`) was gone and the key was shown: the models list JSON, a failed
- * listing's message, GUI screen text and the report. The pass now also looks in a second view where each
- * such run between a word character and a key shape's `sk-` stands as a word boundary.
+ * listing's message, GUI screen text and the report. The pass now also takes a shape that starts right
+ * after such a run with a word character before it, as if the run were a word boundary there.
+ * - SV-1 (cross-model review review-shape-two-views-codex06-11): the first fix put a boundary at every such
+ *   place, also inside a project key's body (which may hold a word character, such a character and `sk-`),
+ *   so the key was split there and neither view found it. The body is now read whole in the view with the
+ *   characters left out; only the shape's start is taken as a boundary.
  * A shape glued to a word with nothing between is still no key shape (DR-33 `\b`). Texts without such a
  * run are shown as before. Made-up values only; key-shaped text is put together from parts.
  */
@@ -144,5 +148,69 @@ describe("shapes glued with nothing between, and earlier cases, stay as they wer
     for (const source of API_KEY_MASK_PATTERN_SOURCES) {
       for (const after of source.split("\\b").slice(1)) assert.ok(after.startsWith("sk-"), source);
     }
+  });
+});
+
+/** Made-up letters and digits, `length` of them. */
+const filler = (length: number): string => "Hk4tNw8pRz2mXc6vBq9s".repeat(Math.ceil(length / 20)).slice(0, length);
+/**
+ * A made-up project-key shape whose body holds, between its parts, a word character, a left-out character
+ * and `sk-` (each `inner` part follows such a run). Its body without the left-out characters is
+ * `first` + `sk-` + each inner part, so its length decides whether it is a shape (20 or more).
+ */
+function bodyWithStarts(first: string, inner: readonly string[], glue = "​"): string {
+  return ["sk", "proj", [first, ...inner].join(`${glue}sk-`)].join("-");
+}
+/** The body's length with the left-out characters left out. */
+const bodyLength = (key: string): number => key.replace(/[​­\u001b]/g, "").length - "sk-proj-".length;
+const COST_LIMIT_MS = 3000;
+
+describe("SV-1: a body holding a word character, a left-out character and `sk-` is not split", () => {
+  test("glued to a word so at its start too, and not a current key: all of it is hidden", () => {
+    const key = bodyWithStarts("abc", [filler(14)]);
+    assert.equal(bodyLength(key), 20, "the shortest project-key body");
+    allShow(`x​${key} y`, `x​[key] y`);
+    allShow(`x​${key} y`, `x​[key] y`, CURRENT);
+  });
+
+  test("just under and just over the shortest body: shown at 19 (no shape), hidden at 21", () => {
+    const short = bodyWithStarts("abc", [filler(13)]);
+    assert.equal(bodyLength(short), 19);
+    allShow(`x​${short} y`, `x​${short} y`);
+    const long = bodyWithStarts("abc", [filler(15)]);
+    assert.equal(bodyLength(long), 21);
+    allShow(`x​${long} y`, `x​[key] y`);
+  });
+
+  test("several such places inside the body, with different left-out characters: all of it is hidden", () => {
+    const key = ["sk", "proj", `ab​sk-cd­sk-ef\u001bsk-${filler(10)}`].join("-");
+    assert.equal(bodyLength(key), 25);
+    allShow(`name\u001b${key}`, `name\u001b[key]`);
+    allShow(`x\t${bodyWithStarts("a1", ["b2", "c3", "d4", filler(8)], "\t")} y`, "x\t[key] y");
+  });
+
+  test("an inner part long enough to be a shape itself: the whole key is one [key], its head is not left", () => {
+    const key = bodyWithStarts("abc", [filler(34)]);
+    allShow(`x​${key} y`, `x​[key] y`);
+    assert.equal(hideKeys(`x​${key} y`, null).includes("abc"), false);
+  });
+
+  test("the same key after a space (no glue at its start): hidden as before", () => {
+    allShow(`x ${bodyWithStarts("abc", [filler(14)])} y`, "x [key] y");
+  });
+
+  test("cost: many glue places in a long text stay within a loose bound", () => {
+    // One shape over a long run of glue places; then places that fail at once; then ones that fail late.
+    const run = "a​sk-".repeat(20_000);
+    const quick = "ab​sk-x ".repeat(20_000);
+    const late = `a​sk-${"b".repeat(30)} `.repeat(8_000);
+    const text = `${run} ${quick}${late}`;
+    const started = performance.now();
+    const shown = hideKeys(text, null);
+    const masked = maskAndHide(text, none, null);
+    const ms = performance.now() - started;
+    assert.equal(shown, `a​[key] ${quick}${late}`);
+    assert.equal(masked, shown);
+    assert.ok(ms < COST_LIMIT_MS, `${ms.toFixed(0)} ms`);
   });
 });

@@ -83,18 +83,18 @@ const match = (op: "sum" | "min" | "max" | "mean" | "count", extra: Partial<Extr
 });
 
 describe("data_checks: no number made from a cell holding a registered value", () => {
-  test("max of a registered cell, the target disagrees: does not match, no digits", async () => {
+  test("max of a registered cell, the target disagrees: not compared (verify-cross XV-4), no digits", async () => {
     const run = await evidenceOf({ "a.csv": `id,acct\n1,${ACCOUNT}\n`, "t.csv": "acct\n0\n" }, [match("max")]);
-    assert.equal(run.outcome, "fail", run.evidence);
+    assert.equal(run.outcome, "inconclusive", run.evidence);
     assert.equal(run.shown.includes(DIGITS), false, run.evidence);
-    assert.ok(run.evidence.includes('target data row 1 of column "acct" does not match'), run.evidence);
+    assert.ok(run.evidence.includes("not compared: query_table does not give a value made from a cell that holds a registered value"), run.evidence);
   });
 
-  test("max of a registered cell, the target agrees: held without the number", async () => {
+  test("max of a registered cell, the target agrees: not compared either (verify-cross XV-4), no digits", async () => {
     const run = await evidenceOf({ "a.csv": `id,acct\n1,${ACCOUNT}\n`, "t.csv": `acct\n${DIGITS}\n` }, [match("max")]);
-    assert.equal(run.outcome, "pass", run.evidence);
+    assert.equal(run.outcome, "inconclusive", run.evidence);
     assert.equal(run.shown.includes(DIGITS), false, run.evidence);
-    assert.ok(run.evidence.includes("target data row 1 agrees"), run.evidence);
+    assert.ok(run.evidence.includes("not compared: query_table does not give a value made from a cell that holds a registered value"), run.evidence);
   });
 
   test("a target cell holding a registered value: its number is not written", async () => {
@@ -109,11 +109,11 @@ describe("data_checks: no number made from a cell holding a registered value", (
     assert.equal(run.shown.includes(DIGITS), false, run.evidence);
   });
 
-  test("grouped: only the group made from the registered cell loses its numbers", async () => {
+  test("grouped: the group made from the registered cell is left out (verify-cross XV-4); the other keeps its numbers", async () => {
     const files = { "a.csv": `id,acct\n1,${ACCOUNT}\n2,5\n`, "t.csv": "id,acct\n1,0\n2,6\n" };
     const run = await evidenceOf(files, [match("max", { groupBy: "id", targetKeyColumn: "id" })]);
     assert.equal(run.shown.includes(DIGITS), false, run.evidence);
-    assert.ok(run.evidence.includes('target data row 1 of column "acct" does not match (group first seen at source data row 1)'), run.evidence);
+    assert.ok(run.evidence.includes("the source's groups whose value is made from a cell that holds a registered value are not compared"), run.evidence);
     assert.ok(run.evidence.includes("target data row 2 (group first seen at source data row 2): recomputed 5, found 6"), run.evidence);
   });
 

@@ -241,14 +241,31 @@ function cutEvidenceText(text: string): string {
   return `${text.slice(0, end)}…`;
 }
 
+/** An item's text as the list shows it: cut at MAX_MARKDOWN_EVIDENCE_ITEM_CHARS code points, then quoted as JSON. */
+export function markdownItemLiteral(text: string): string {
+  return JSON.stringify(cutEvidenceText(text));
+}
+
+/**
+ * verify-cross XV-3: an item's quoted text masked again (its escapes wrote a registered value the text
+ * did not hold), cut as an item's text is cut: past MAX_MARKDOWN_EVIDENCE_ITEM_CHARS code points inside
+ * the quotes, never inside a privacy token or a surrogate pair, "…" before the closing quote.
+ */
+export function cutQuotedItem(quoted: string): string {
+  const inside = quoted.length >= 2 && quoted.startsWith('"') && quoted.endsWith('"');
+  return inside ? `"${cutEvidenceText(quoted.slice(1, -1))}"` : cutEvidenceText(quoted);
+}
+
 /**
  * The list of a Markdown rule's note (and of the headings in its label): each item's text cut at
  * MAX_MARKDOWN_EVIDENCE_ITEM_CHARS code points and quoted as JSON, then ` (detail)`; joined with
- * ", "; at most MAX_MARKDOWN_EVIDENCE_ITEMS items, then ", and N more". Pure.
+ * ", "; at most MAX_MARKDOWN_EVIDENCE_ITEMS items, then ", and N more". Pure. verify-cross XV-3:
+ * `literal` makes an item's quoted text (markdownItemLiteral unless given; the verifier gives one that
+ * masks before and after quoting, src/verify/markdown.ts maskedItemLiteral).
  */
-export function markdownEvidenceList(items: readonly MarkdownEvidenceItem[]): string {
+export function markdownEvidenceList(items: readonly MarkdownEvidenceItem[], literal: (text: string) => string = markdownItemLiteral): string {
   const shown = items.slice(0, MAX_MARKDOWN_EVIDENCE_ITEMS).map((item) => {
-    const quoted = JSON.stringify(cutEvidenceText(item.text));
+    const quoted = literal(item.text);
     return item.detail === undefined ? quoted : `${quoted} (${item.detail})`;
   });
   const rest = items.length - shown.length;
@@ -257,11 +274,15 @@ export function markdownEvidenceList(items: readonly MarkdownEvidenceItem[]): st
 
 /**
  * The label of a Markdown rule (its `checked` entry and the middle of its evidence line). The path
- * is quoted as the other rules quote it.
+ * is quoted as the other rules quote it. verify-cross XV-3: the headings' quoted texts by `literal`, as
+ * markdownEvidenceList.
  */
-export function markdownRuleLabel(rule: MarkdownFileRule): string {
+export function markdownRuleLabel(rule: MarkdownFileRule, literal: (text: string) => string = markdownItemLiteral): string {
   if (rule.type === "markdown_links") return `"${rule.path}" has relative links whose targets exist`;
-  const headings = markdownEvidenceList(rule.headings.map((heading) => ({ text: heading.text, ...(heading.level === undefined ? {} : { detail: `level ${heading.level}` }) })));
+  const headings = markdownEvidenceList(
+    rule.headings.map((heading) => ({ text: heading.text, ...(heading.level === undefined ? {} : { detail: `level ${heading.level}` }) })),
+    literal,
+  );
   return rule.order === "in_order" ? `"${rule.path}" has the headings ${headings} in this order` : `"${rule.path}" has the headings ${headings}`;
 }
 

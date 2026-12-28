@@ -145,6 +145,16 @@ const notCompared = (rest = ""): Verdict => ({ state: "undecided", note: `${NOT_
 /** U-258 (PM): why a rule whose checked table is under unreadable paths is not compared (the target's note follows it). */
 export const NOT_JUDGED_NOTE = "not compared: a verdict on a table under unreadable paths would tell the model about it";
 const notJudged = (): Verdict => ({ state: "undecided", note: NOT_JUDGED_NOTE, notCompared: true });
+/**
+ * verify-cross XV-4: why a rule over a source value made from a cell holding a registered value is not
+ * compared, under unreadable paths or not: query_table gives no such value (null), and a verdict for or
+ * against would go to the model in a repair and tell it whether a guess was right. No number, key or row.
+ * Not counted in notComparedLimit, which speaks of unreadable paths.
+ */
+export const NOT_GIVEN_SECRET_NOTE = "not compared: query_table does not give a value made from a cell that holds a registered value";
+const notGivenSecret = (rest = ""): Verdict => ({ state: "undecided", note: `${NOT_GIVEN_SECRET_NOTE}${rest}` });
+/** verify-cross XV-4: that groups were left out for that reason, not how many or which. */
+const SECRET_GROUPS_NOTE = "; the source's groups whose value is made from a cell that holds a registered value are not compared";
 
 /**
  * A column name as its JSON literal, cut past MAX_SHOWN_NAME. verify-cut-mask (T-6): with the run's
@@ -178,30 +188,99 @@ function cutLiteral(shown: string): string {
  * it between them, and the run's mask finds it only in the names joined by ", " (as they are shown).
  * When the first is cut, the engine's later mask of the evidence no longer finds the rest. Masking the
  * joined literals again tells (the gate keeps its tokens, so only a crossing value changes the text).
- * query-table-fix (review L1): a name is marked with the names up to the first one whose joined text
- * changes its own part, the value that starts in it ending there; a change that leaves its part as it
- * was is a value of the names after it, found from them. So only the names a value crosses are marked,
- * a value over three names and one inside two of them included.
+ * query-table-fix (review L1): a name is marked with the names up to one whose joined text changes its
+ * own part, the value that starts in it ending there; a change that leaves its part as it was is a value
+ * of the names after it, found from them. So only the names a value crosses are marked, a value over
+ * three names and one inside two of them included.
+ * verify-cross XV-1: every value that starts in a name counts, not only the first found: each step's
+ * masked text is compared with the step before's and the next literal, and the names up to `to` are
+ * marked whenever the first difference is in the name's own part (a value from it, or one joined with
+ * it, now reaches `to`). A long value whose first part is registered too marked only the names of the
+ * first part, and its tail stayed shown. One masking of the whole list, then at most p(p-1)/2 maskings of
+ * the pairs (p parts; none when the whole list masks as its parts alone).
+ * verify-cross-02 (review VC-2): the name's own part is measured in the masked text so far (ownEnd), not
+ * by its length as written: once a token stood for a long crossing, a later change past that token lay
+ * within the old length and marked the plain names between. VC-1: a masking that fails anywhere marks
+ * every part (closed): a failed pair stopped the look from that name, and the names a value from it
+ * reached past the pair stayed shown.
+ * `texts` are what is joined and masked, `alone` each one as the mask gives it alone (the masked literals
+ * are both); see crossedNames for the second look on the names as written.
  */
-function crossedLiterals(literals: readonly (string | null)[], mask: VerifierTextMask): ReadonlySet<number> {
+function crossedLiterals(texts: readonly string[], alone: readonly string[], mask: VerifierTextMask): ReadonlySet<number> {
   const crossed = new Set<number>();
-  const shown = (index: number): string => literals[index] ?? NAME_NOT_MASKED;
-  const joined = (from: number, to: number): string => literals.slice(from, to + 1).map((literal) => literal ?? NAME_NOT_MASKED).join(", ");
-  const whole = joined(0, literals.length - 1);
-  if (literals.length < 2 || mask(whole) === whole) return crossed;
-  for (let from = 0; from < literals.length - 1; from += 1) {
-    const own = `${shown(from)}, `;
-    for (let to = from + 1; to < literals.length; to += 1) {
-      const text = joined(from, to);
-      const masked = mask(text);
-      if (masked === text) continue;
-      // A failed mask counts as a change of every part. A change past `own` is not this name's.
-      if (masked !== null && masked.startsWith(own)) continue;
-      for (let index = from; index <= to; index += 1) crossed.add(index);
-      break;
+  const every = new Set(texts.keys());
+  const joined = (from: number, to: number): string => texts.slice(from, to + 1).join(", ");
+  if (texts.length < 2) return crossed;
+  const whole = mask(joined(0, texts.length - 1));
+  if (whole === null) return every;
+  if (whole === alone.join(", ")) return crossed;
+  for (let from = 0; from < texts.length - 1; from += 1) {
+    // The name's own part with the ", " after it, as before.
+    const own = `${alone[from] as string}, `;
+    let before = alone[from] as string;
+    for (let to = from + 1; to < texts.length; to += 1) {
+      const masked = mask(joined(from, to));
+      if (masked === null) return every;
+      const expected = `${before}, ${alone[to] as string}`;
+      if (masked !== expected && firstChange(masked, expected) < ownEnd(before, own)) {
+        for (let index = from; index <= to; index += 1) crossed.add(index);
+      }
+      before = masked;
     }
   }
   return crossed;
+}
+
+/**
+ * verify-cross-02 (review VC-2): where a name's own part (`own`: its masked literal and ", ") ends in `text`,
+ * the masked text of it and the names after it so far: at the end of `own` while `text` begins with it as
+ * written, else at the end of the token that took the name's end (a value from the name running on),
+ * whatever the length of what that token stands for.
+ */
+function ownEnd(text: string, own: string): number {
+  const at = firstChange(text, own);
+  if (at >= own.length) return own.length;
+  for (const match of text.matchAll(PRIVACY_TOKEN)) {
+    if (match.index === at) return at + match[0].length;
+    if (match.index > at) break;
+  }
+  return own.length;
+}
+
+/**
+ * verify-cross XV-1: the names a registered value crosses, looked for twice and united: on the masked
+ * literals (as shown), and on the names' literals as written, each compared with its own masking. A name
+ * that holds a registered value whole is a token in its masked literal, and a token stops every later
+ * match: a longer value that begins with that one and runs into the next names (its first part registered
+ * too) was found neither here nor by the engine's mask, and its tail stayed shown. `literals` are the
+ * masked ones (null: not maskable), `written` the names' literals as written, part for part.
+ * verify-cross-02 (review VC-1): a written part the mask cannot mask alone marks every part (closed), as a
+ * failed masking in crossedLiterals does. Maskings: p of the written parts alone and, for each look, one of
+ * the whole list and at most p(p-1)/2 of pairs: at most p(p-1) + p + 2 in all (p parts).
+ */
+function crossedNames(literals: readonly (string | null)[], written: readonly string[], mask: VerifierTextMask): Set<number> {
+  const shown = literals.map((literal) => literal ?? NAME_NOT_MASKED);
+  const crossed = new Set(crossedLiterals(shown, shown, mask));
+  const alone = written.map((text) => mask(text));
+  if (alone.some((text) => text === null)) return new Set(written.keys());
+  for (const index of crossedLiterals(written, alone as string[], mask)) crossed.add(index);
+  return crossed;
+}
+
+/**
+ * verify-cross XV-1: where two masked texts first differ, moved back to the start of a privacy token that
+ * difference falls in (two tokens share their first characters), in either text.
+ */
+function firstChange(a: string, b: string): number {
+  let at = 0;
+  while (at < a.length && at < b.length && a.charCodeAt(at) === b.charCodeAt(at)) at += 1;
+  for (const text of [a, b]) {
+    for (const match of text.matchAll(PRIVACY_TOKEN)) {
+      if (match.index > at) break;
+      if (match.index + match[0].length > at) at = Math.min(at, match.index);
+    }
+  }
+  return at;
 }
 
 /**
@@ -215,13 +294,72 @@ function secretCellOf(mask?: VerifierTextMask): ((cell: string) => boolean) | un
 }
 
 /**
+ * verify-cross XV-2: how far past the listed names the crossing check looks, in UTF-16 units of their
+ * joined literals (the slack privacy.md 13 names for a split value). Past it, see crossedListed.
+ */
+const CROSSING_LOOKAHEAD = 4096;
+
+/**
+ * verify-cross XV-2: the listed names (the first MAX_LISTED_PROBLEMS) a registered value crosses, judged
+ * with the names after them as well: a value across the 20th and the 21st name left the 20th shown with
+ * its piece. The names after the listed ones are one more part, their literals joined, as far as
+ * CROSSING_LOOKAHEAD; that part's own mark is not shown. When names lie past it, the listed names joined
+ * with all the rest are masked once and compared with each side masked alone: if they differ (a value
+ * crosses from the listed names into the rest), the listed names from the first one not written as it is
+ * in that masking are the fixed text (closed: such a value may end past the look-ahead). That masking is
+ * of the names as written (crossedNames' second look). Without registered values in the names the
+ * maskings agree and nothing changes. verify-cross-02 (VC-1): a failed masking there marks every listed name.
+ * Maskings for n listed names (n <= MAX_LISTED_PROBLEMS) with w more inside the look-ahead and a rest past
+ * it, besides the 2n of shownNames' literals: 2w for the look-ahead's literals; crossedNames over p = n + 1
+ * parts (n without names past the listed), at most p(p-1) + p + 2; past the look-ahead 3 of the joined lists
+ * and at most n of the listed written parts alone. For n = 20 with names past them: 40 + 2w + 443 + 23.
+ */
+function crossedListed(names: readonly string[], literals: readonly (string | null)[], mask: VerifierTextMask): ReadonlySet<number> {
+  const writtenListed = names.slice(0, literals.length).map((name) => JSON.stringify(name));
+  if (names.length <= literals.length) return crossedNames(literals, writtenListed, mask);
+  const rest: string[] = [];
+  const restWritten: string[] = [];
+  let length = 0;
+  let next = literals.length;
+  for (; next < names.length && length < CROSSING_LOOKAHEAD; next += 1) {
+    const literal = maskedLiteral(names[next] as string, mask) ?? NAME_NOT_MASKED;
+    rest.push(literal);
+    restWritten.push(JSON.stringify(names[next]));
+    length += literal.length + 2;
+  }
+  const crossed = crossedNames([...literals, rest.join(", ")], [...writtenListed, restWritten.join(", ")], mask);
+  crossed.delete(literals.length);
+  if (next < names.length) {
+    for (; next < names.length; next += 1) restWritten.push(JSON.stringify(names[next]));
+    const listed = writtenListed.join(", ");
+    const tail = restWritten.join(", ");
+    const both = mask(`${listed}, ${tail}`);
+    const left = mask(listed);
+    const right = mask(tail);
+    if (both === null || left === null || right === null) return new Set(literals.keys());
+    if (both !== `${left}, ${right}`) {
+      let first = 0;
+      for (let at = 0; first < literals.length; first += 1) {
+        const alone = mask(writtenListed[first] as string);
+        if (alone === null) return new Set(literals.keys());
+        if (!both.startsWith(`${alone}, `, at)) break;
+        at += alone.length + 2;
+      }
+      for (let index = first; index < literals.length; index += 1) crossed.add(index);
+    }
+  }
+  return crossed;
+}
+
+/**
  * Names as JSON literals in brackets, at most MAX_LISTED_PROBLEMS. query-table-mask (sweep D3): a name
  * a registered value crosses with its neighbour (crossedLiterals) is the fixed text for a name that
- * could not be masked, as is one the mask fails on; the others are cut one by one as before.
+ * could not be masked, as is one the mask fails on; the others are cut one by one as before. verify-cross
+ * XV-2: the crossing is judged with the names past the listed ones too (crossedListed).
  */
 function shownNames(names: readonly string[], mask?: VerifierTextMask): string {
   const literals = names.slice(0, MAX_LISTED_PROBLEMS).map((name) => maskedLiteral(name, mask));
-  const crossed = mask === undefined ? new Set<number>() : crossedLiterals(literals, mask);
+  const crossed = mask === undefined ? new Set<number>() : crossedListed(names, literals, mask);
   const listed = literals.map((literal, index) => (literal === null || crossed.has(index) ? NAME_NOT_MASKED : cutLiteral(literal))).join(", ");
   return names.length > MAX_LISTED_PROBLEMS ? `[${listed}, … ${names.length - MAX_LISTED_PROBLEMS} more]` : `[${listed}]`;
 }
@@ -714,7 +852,8 @@ function compareValue(
   if (withinTolerance(recomputed, found, tolerance)) return true;
   // U-223 (R-6): neither number for a source under unreadable paths, only where it did not match. A
   // target under them is not compared at all (U-258), so it does not come here. note-numbers-mask
-  // (D3): the same words when a number is made from a cell holding a registered value (`withheld`).
+  // (D3): the same words when the target's cell holds a registered value (`withheld`); a source value made
+  // from such a cell is not compared at all (verify-cross XV-4), so it does not come here either.
   const where = `target data row ${targetRow} of column ${shownName(targetColumn, mask)} does not match${label}`;
   if (hidden.source || withheld) problems.add(where);
   else problems.add(`target data row ${targetRow}${label}: recomputed ${recomputed}, found ${found}`);
@@ -776,12 +915,14 @@ async function checkAggregate(
     const outcome = sourceTally.total.result();
     if (hidden.source && (outcome.ok ? outcome.values < k : outcome.problem === "no_values")) return finish(notCompared());
     if (!outcome.ok) return finish(sourceProblem(outcome, rule.column, "", hidden.source, reading.mask));
+    // verify-cross XV-4: a value made from a cell holding a registered value is not compared.
+    if (sourceTally.total.fromSecret()) return finish(notGivenSecret());
     if (target.rows !== 1) return finish(notHeld(`target has ${target.rows} data rows; expected exactly 1`));
     const cell = targetTally.firstCell;
-    const withheld = sourceTally.total.fromSecret() || secretCell?.(cell) === true;
+    const withheld = secretCell?.(cell) === true;
     if (compareValue(outcome.value, cell, 1, rule.targetColumn, tolerance, problems, "", hidden, reading.mask, withheld)) {
       // The recomputed number agrees with the target's own: written for neither hidden table, nor
-      // when it or the target's cell is made from a registered value (note-numbers-mask D3).
+      // when the target's cell holds a registered value (note-numbers-mask D3).
       return finish(held(hidden.source || withheld ? "target data row 1 agrees" : `recomputed ${outcome.value} from ${outcome.values} cells; target data row 1 agrees`));
     }
     return finish(notHeld(problems.text()));
@@ -804,7 +945,11 @@ async function checkAggregate(
   let fewCells = 0;
   // R-13 L-2 (PM decision: kept, and named in DATA_CHECKS_LIMITS): a group without any number in the
   // column leaves the whole rule undecided, like every other source problem.
-  const computed = new Map<string, { value: number; firstDataRow: number; fromSecret: boolean }>();
+  const computed = new Map<string, { value: number; firstDataRow: number }>();
+  // verify-cross XV-4: a group whose value is made from a cell holding a registered value is left out as a
+  // group with too few cells is: its key was given (query_table shows it with a null value), its row is not
+  // compared, and it is no missing group.
+  const secretGroups = new Set<string>();
   for (const [key, group] of shown) {
     const outcome = group.aggregate.result();
     if (hidden.source && (outcome.ok ? outcome.values < k : outcome.problem === "no_values")) {
@@ -815,14 +960,18 @@ async function checkAggregate(
       // U-258 (F-2): no source data row, no group label for a source under unreadable paths.
       return finish(sourceProblem(outcome, rule.column, hidden.source ? "" : ` (group first seen at source data row ${group.firstDataRow})`, hidden.source, reading.mask));
     }
-    computed.set(key, { value: outcome.value, firstDataRow: group.firstDataRow, fromSecret: group.aggregate.fromSecret() });
+    if (group.aggregate.fromSecret()) {
+      secretGroups.add(key);
+      continue;
+    }
+    computed.set(key, { value: outcome.value, firstDataRow: group.firstDataRow });
   }
 
   for (const dataRow of targetTally.emptyKeyRows) problems.add(`target data row ${dataRow} has an empty key`);
   const targetRows = targetTally.byKey;
   let agreed = 0;
   let missing = 0;
-  for (const [key, { value, firstDataRow, fromSecret }] of computed) {
+  for (const [key, { value, firstDataRow }] of computed) {
     const entry = targetRows.get(key);
     const label = hidden.source ? "" : ` (group first seen at source data row ${firstDataRow})`;
     if (entry === undefined) {
@@ -836,7 +985,7 @@ async function checkAggregate(
       continue;
     }
     const targetRow = rows[0] as number;
-    const withheld = fromSecret || secretCell?.(entry.cell) === true;
+    const withheld = secretCell?.(entry.cell) === true;
     if (compareValue(value, entry.cell, targetRow, rule.targetColumn, tolerance, problems, label, hidden, reading.mask, withheld)) agreed += 1;
   }
   if (missing > 0) problems.add(`no target row for ${missing} of the source's groups of at least ${k} rows`);
@@ -850,7 +999,7 @@ async function checkAggregate(
     }
   } else {
     for (const [key, { rows }] of targetRows) {
-      if (!computed.has(key)) problems.add(`target data row ${rows[0]} has a key that no source row has`);
+      if (!computed.has(key) && !secretGroups.has(key)) problems.add(`target data row ${rows[0]} has a key that no source row has`);
     }
   }
   // U-223 (R-6): how many source rows had no group value is a number read from the source.
@@ -859,10 +1008,12 @@ async function checkAggregate(
   // U-258: that groups were left out is said, not how many or which.
   const leftOut =
     (hiddenGroups === 0 ? "" : `; the source's groups of fewer than ${k} rows are not compared`) +
-    (fewCells === 0 ? "" : `; the source's groups whose value comes from fewer than ${k} cells are not compared`);
+    (fewCells === 0 ? "" : `; the source's groups whose value comes from fewer than ${k} cells are not compared`) +
+    (secretGroups.size === 0 ? "" : SECRET_GROUPS_NOTE);
   if (problems.size > 0) return finish(notHeld(`${problems.text()}${skipped}${leftOut}`));
-  // U-258: nothing compared and nothing wrong is no pass.
+  // U-258: nothing compared and nothing wrong is no pass (verify-cross XV-4: nor when every group was left out so).
   if (hidden.source && computed.size === 0) return finish(notCompared(`${skipped}${leftOut}`));
+  if (secretGroups.size > 0 && computed.size === 0) return finish(notGivenSecret(`${skipped}${leftOut}`));
   // How many groups agreed is how many rows the target has.
   return finish(held(`${agreed} groups agree${skipped}${leftOut}`));
 }

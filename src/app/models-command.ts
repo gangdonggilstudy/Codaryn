@@ -10,7 +10,7 @@ import { MAX_KEY_SCAN_DEPTH, findKeyInJson, goalHoldsKey, inputFileTooLarge, inp
 import { envValue, knownKeyValues, providerSettingsOf, realModel, resolveListSettings } from "./input/settings.js";
 import type { SettingsEnvironment } from "./input/settings.js";
 import { isApiProviderName, localPathProblem, quickProvider, quotedChoices } from "./input/task.js";
-import { cleanText, exactPlaces, markRegistered } from "./input/text-safety.js";
+import { cleanText, exactPlaces, markRegistered, maskAndHide } from "./input/text-safety.js";
 import { BOM, LF, withModel, writeConfigAtomic } from "./config-write.js";
 import type { ConfigWriteOptions } from "./config-write.js";
 
@@ -79,6 +79,23 @@ export function scrub(text: string, secrets: readonly string[]): string {
     markRegistered(text, exactPlaces(secrets, "[secret]")) ??
     [...secrets].sort((a, b) => b.length - a.length).reduce((current, secret) => (secret.length >= 8 ? current.split(secret).join("[secret]") : current), text)
   );
+}
+
+/** Stands for a failed listing's message when its secrets cannot be placed (never expected): nothing of it is shown. */
+const LISTING_MESSAGE_LEFT_OUT = "the provider's message was left out";
+
+/**
+ * rest-xr XR-2: a failed listing's message as the CLI's JSON error and the app's error give it, masked
+ * as the listed output is (maskEach): the registered values (scrub's rule, `[secret]`), every current
+ * key (`currentKey`, all providers') and the key shapes found in one pass on the provider's text as
+ * written (maskAndHide), so a key split by a control character is still one; then its control
+ * characters are replaced. Only the registered values were scrubbed before, after the control
+ * characters, so another provider's key and key shapes went out. When the places cannot be found, a
+ * fixed text instead (closed). A message without any of them is as before.
+ */
+function listingFailureText(message: string, secrets: readonly string[], currentKey: readonly string[]): string {
+  const masked = maskAndHide(message, exactPlaces(secrets, "[secret]"), currentKey);
+  return masked === null ? LISTING_MESSAGE_LEFT_OUT : cleanText(masked);
 }
 
 export async function runModelsIn(io: ModelsCommandEnvironment, args: ModelsArgs, adapter: ModelsCommandAdapter): Promise<CommandOutcome> {
@@ -197,7 +214,7 @@ export async function runModelsIn(io: ModelsCommandEnvironment, args: ModelsArgs
   }
   if (!listed.ok) {
     const hint = listed.kind === "auth_failed" ? `; check ${API_PROVIDERS[provider].keyEnv}` : "";
-    const message = scrub(cleanText(listed.message), secrets);
+    const message = listingFailureText(listed.message, secrets, currentKey);
     const failed = cliError("model_list_failed", `the model list request failed (${listed.kind}): ${message}${hint}; nothing was written`);
     // U-55 (AXM-9): retryable by the listing's failure; left out when it cannot be told. A thrown
     // listing (above) has no failure to judge by, so it says the category only.

@@ -33,7 +33,9 @@ const FORMAT_CHAR = /^\p{Cf}$/u;
 
 /**
  * `text` with the characters `skip` names left out (`joined`; the unsafe ones by default), and for
- * each code unit of it the index in `text` of its character (`origin`).
+ * each code unit of it the index in `text` of that code unit (`origin`). rest-xr XR-3: each unit of a
+ * character outside the BMP has its own index, so a span ending in one ends after its second unit, not
+ * between the two (a key ending in it left its low surrogate after "[key]"). Text in the BMP is as before.
  */
 function visibleView(text: string, skip: (char: string) => boolean = isUnsafe): { readonly joined: string; readonly origin: readonly number[] } {
   const visible: string[] = [];
@@ -42,7 +44,7 @@ function visibleView(text: string, skip: (char: string) => boolean = isUnsafe): 
   for (const char of text) {
     if (!skip(char)) {
       visible.push(char);
-      for (let unit = 0; unit < char.length; unit += 1) origin.push(index);
+      for (let unit = 0; unit < char.length; unit += 1) origin.push(index + unit);
     }
     index += char.length;
   }
@@ -56,8 +58,11 @@ function spanOf(origin: readonly number[], at: number, length: number): [number,
   return [start, last + 1];
 }
 
+/** A character left out of the second view: an unsafe one or a format character. */
+const isUnsafeOrFormat = (char: string): boolean => isUnsafe(char) || FORMAT_CHAR.test(char);
+
 /** The two views a key shape is looked for in: controls left out (as before), and controls and format characters left out. */
-const SHAPE_VIEWS: readonly ((char: string) => boolean)[] = [isUnsafe, (char) => isUnsafe(char) || FORMAT_CHAR.test(char)];
+const SHAPE_VIEWS: readonly ((char: string) => boolean)[] = [isUnsafe, isUnsafeOrFormat];
 
 /**
  * N-23(h): key-shaped text hidden before control characters are replaced. The key pattern is
@@ -102,26 +107,32 @@ function hiddenKeepingLines(span: string): string {
 
 /**
  * changes-lines-mask: hideKeysAcrossControls for a text of several lines whose lines must stay (the
- * shown region of `codaryn changes`). Key shapes and each current key value (`currentKey`, as
- * `hideKeys` takes it) are looked for in the text with the unsafe characters, line feeds included,
- * and the format characters left out (as `hideKeys` looks for key shapes), so a key split by a line
- * break is found. Both are looked for in the same text and hidden together, so a key shape cannot
- * take part of a current key and leave the rest (a `.` in it). Each hidden span keeps its line
- * feeds, and each piece between them becomes "[key]": the text keeps its lines. A text with neither
- * is given back as it is.
+ * shown region of `codaryn changes`). Each current key value (`currentKey`, as `hideKeys` takes it)
+ * is looked for in the text with the unsafe characters, line feeds included, and the format
+ * characters left out (as `hideKeys` looks for key shapes), so a key split by a line break is found.
+ * rest-xr XR-1: key shapes are looked for in both views hideKeysAcrossControls uses (SHAPE_VIEWS), line
+ * feeds left out in each: leaving a format character out can glue a key to the word before it and take
+ * away the word start an OpenAI shape needs (`\b`), which the view keeping format characters has; there
+ * each shown line was too short a piece for the last step and the key showed. All spans are hidden
+ * together, so a key shape cannot take part of a current key and leave the rest (a `.` in it). Each
+ * hidden span keeps its line feeds, and each piece between them becomes "[key]": the text keeps its
+ * lines. A text with neither is given back as it is.
  */
 export function hideKeysKeepingLines(text: string, currentKey: KnownKeys = null): string {
-  const skip = (char: string): boolean => isUnsafe(char) || FORMAT_CHAR.test(char);
-  const { joined, origin } = visibleView(text, skip);
+  const { joined, origin } = visibleView(text, isUnsafeOrFormat);
   const spans: [number, number][] = [];
   for (const key of keyValuesOf(currentKey)) {
-    const value = [...key].filter((char) => !skip(char)).join("");
+    const value = [...key].filter((char) => !isUnsafeOrFormat(char)).join("");
     if (value.length === 0) continue;
     // xmodel-mask-lows XM-1: each next look starts one past the last find, so two finds that share
     // characters (a value that ends as it begins) are both hidden; they are merged below.
     for (let at = joined.indexOf(value); at !== -1; at = joined.indexOf(value, at + 1)) spans.push(spanOf(origin, at, value.length));
   }
-  for (const match of joined.matchAll(KEY_SHAPE)) spans.push(spanOf(origin, match.index, match[0].length));
+  // Without a format character in the text the two views are the same, so the spans are as before.
+  for (const skip of SHAPE_VIEWS) {
+    const view = skip === isUnsafeOrFormat ? { joined, origin } : visibleView(text, skip);
+    for (const match of view.joined.matchAll(KEY_SHAPE)) spans.push(spanOf(view.origin, match.index, match[0].length));
+  }
   if (spans.length === 0) return text;
   // Overlapping or touching spans (a key shape inside a current key) become one.
   const merged: [number, number][] = [];

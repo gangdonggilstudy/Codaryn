@@ -117,7 +117,9 @@ export function hideKeysKeepingLines(text: string, currentKey: KnownKeys = null)
   for (const key of keyValuesOf(currentKey)) {
     const value = [...key].filter((char) => !skip(char)).join("");
     if (value.length === 0) continue;
-    for (let at = joined.indexOf(value); at !== -1; at = joined.indexOf(value, at + value.length)) spans.push(spanOf(origin, at, value.length));
+    // xmodel-mask-lows XM-1: each next look starts one past the last find, so two finds that share
+    // characters (a value that ends as it begins) are both hidden; they are merged below.
+    for (let at = joined.indexOf(value); at !== -1; at = joined.indexOf(value, at + 1)) spans.push(spanOf(origin, at, value.length));
   }
   for (const match of joined.matchAll(KEY_SHAPE)) spans.push(spanOf(origin, match.index, match[0].length));
   if (spans.length === 0) return text;

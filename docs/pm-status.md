@@ -40,6 +40,15 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-121, 2026-12-28) — 재부팅 뒤 재개
+
+- **지시:** PC가 12-27 18:31에 재부팅됐고 herdr가 세션을 복원했다. 사용자 지시는 재개, 지휘관이 Maestryn 재시작 런북 2단계를 요청했다. pane·이름은 그대로이고 terminal ID만 바뀌었다.
+- **신원:** `docs/pm-control.json`은 위임 `pm-20261128-claude-01`(active, w3:pP, cdr-claude05)로 지금의 PM을 가리킨다. 새 terminal: PM `term_663ab7c010fb14`, codex-worker w3:pJ `term_663ab7c010f953`, codex-worker-2 w3:pK `term_663ab7c0110745`, codex-worker-3 w3:pM `term_663ab7c01108f6`, codex-worker-4 w3:pN `term_663ab7c0110a37`. 복원 뒤 작업자 넷의 herdr 이름이 비어 있어 슬롯 이름으로 다시 붙였다. w3:pQ에 이름 없는 Codex pane이 하나 더 있으나 Codaryn 작업자 명단 밖이라 건드리지 않는다.
+- **재결속:** 감시기(`pm-watch-20261127.mjs` 8c37da83→4a9b9632)·자체 시험·`config.json`·`native-dispatch-20261128.mjs`·`accepted.json`의 terminal 값을 새 값으로 바꿨다(바꾼 개수는 12-23 재결속과 같음, 이전 판과 기록은 `.codaryn/pm-tools/claude-handoff-20261128/rebind-20261228/`). 자체 시험 69/69.
+- **감시기:** 옛 `watch/`(PID 16388, `stop.json`으로 끝남)는 `watch-2e8656ed-stopped-reboot-20261227/`로 보존했고 미해결 outbox는 없다. `start-watch.mjs`로 새로 띄웠다: PID 30652(명령줄이 감시기 스크립트임을 확인), `scriptSHA` 4a9b9632, `WAITING_FOR_WORK`, `hold_reason` null, `pm_misses` 0, 작업자 신원 4/4 idle, stderr 0바이트.
+- **작업자:** 네 작업자에게 재개 공지를 보냈다(`.codaryn/pm-tools/notice-resume-20261228.txt`, 4/4 SENT). 지금 배정할 일은 없다 — 남은 일은 CP-119·CP-120과 같이 사용자 결정 1~27·29~35번과 GUI 의존성 설치 승인(25번)을 기다린다.
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋.
+
 ## 진행 요약 (CP-120, 2026-12-27) — PC 재부팅 일시정지
 
 - **지시:** 지휘관(MAE 요청, 사용자 지시) 12-27 15:2x: 사용자가 PC를 재부팅하므로 새 배정·HEAVY 시작을 멈추고, 진행 중 단위는 안전한 지점에서 멈추며, 미푸시 0·체크포인트 갱신 뒤 함대 알림 파일에 `PAUSE-READY <main SHA>`를 남긴다. 승인 화면에는 응답하지 않는다.

@@ -40,6 +40,19 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-126, 2026-12-28) — 교차 모델 검토 15~24, 남은 가림 수정 다섯 병합
+
+- **병합(Claude 작업자 구현 → cdr-codex06 교차 모델 검토·재검토 → 보드 → 푸시, 각 `docs/privacy.md` 반영):**
+  - `fix-shape-two-views-codex2-01`·`-02`(codex-worker-2, 병합 `6feac09a`): 공용 키 모양 찾기가 낱말 글자와 `sk-` 사이에 빠진 문자가 있던 자리에서 시작하는 모양도 찾고 본문은 그 문자를 뺀 글에서 이어 읽음(SV-1: 본문 안 후보가 키를 가르던 것 고침). board-20261228f unit 5,407/5,393·integration 716/715. privacy `025af265`.
+  - `fix-cli-held-key-codex4-01`~`-03`(codex-worker-4, 병합 `71c19438`): CLI 진행 줄·끝 요약·`run`/`apply --json` 글 필드·plan 글·apply 질문·review·changes·revert가 등록 값과 지금 키를 한 번에 판단(XO-1·XO-2), review 키 시점(HK-1), 계획 보기가 다시 가린 토큰을 자리마다 읽음(CK-1~4). 세 차례 검토. board-20261228g unit 5,425/5,411·integration 716/715. privacy `a0f93599`.
+  - `fix-changes-held-key-codex3-01`·`-02`(codex-worker-3, 병합 `4673a222`): changes·report·runs에서 줄바꿈·탭·보이지 않는 문자로 갈린 토큰 옆 지금 키를 통째 가림(HK-3), 기록 helper의 키 정규화(CH-1), 토큰 옆 재기를 KMP로 키 길이에 비례(CH-2). board-20261228h unit 5,453/5,439·integration 716/715. privacy `5d8a1627`.
+  - `fix-plan-view-held-key-codex1-01`~`-04`(codex-worker, 병합 `0dd33757`): 앱 계획 요약을 한 번에 판단하고, CLI의 다시 가린 토큰 읽기를 `src/presentation/view-text.ts`로 옮겨 함께 쓰며, 보기 때 모르는 저장 토큰 옆 지금 키(PV-1), 풀지 못한 중첩(P2-1)·부분만 맞는 래퍼(P3-1)는 닫힘(앱 요약 없음, CLI "가릴 수 없었음" 고정 글). 네 차례 검토. board-20261228i unit 5,467/5,453·integration 716/715. privacy `68a1585b`.
+  - `fix-plan-summary-gaps-codex2-01`·`-02`(codex-worker-2, 병합 `1b7fc88e`): 실행 계획 요약을 조각을 이은 원래 글에서 한 번에 판단하고 저장된 이음 자리(구조로만)마다 지금 키를 잼(PV-3; 첫 판의 조각별 가림은 SG-1·SG-2로 기각). board-20261228j unit 5,484/5,470·integration 716/715. privacy `fd7b59e4`.
+- **PM 판단:** HK-3 단위는 다시 가린 토큰 꼴을 범위 밖으로 둠(changes 본문은 보기 토큰만, 계획 보기는 XO·plan-view 단위가 다룸). PV-2(둘째 가림이 첫 표지를 흡수)는 RR-1과 같은 한계로 받음. P2-1은 닫힘으로 정함. 계획 보기의 보수적 닫힘(위키식 `[[값]]`, 래퍼 꼴 메타데이터, 표지 이름을 쓴 글)은 닫힌 쪽이라 받음. 남은 조각 통계는 4자 창 기준이며 원인 분류는 우선순위 분류로 기록.
+- **교차 모델 검토(cdr-codex06) 15~24:** 위 다섯 단위의 검토·재검토(그대로 넷, 고친 뒤 여섯). 검토가 병합 전에 막은 것: 공용 키 모양의 본문 가름(SV-1), 모호한 토큰의 열린 대체(CK-1)·복원으로 키가 되살아남(CK-2), 두 helper의 키 정규화 차이(CH-1), 보기 때 모르는 저장 토큰(PV-1)·이중 중첩(P2-1)·부분 래퍼(P3-1), 조각별 가림의 전제 오류(SG-1·SG-2).
+- **진행 중:** 없음. 다섯 작업자 모두 쉼. 남은 일은 사용자 결정 1~27·29~35번과 GUI 의존성 설치 승인 25번(GUI 시험은 그 뒤, GUI engine-host가 바뀐 가림 helper를 씀).
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋. 작업 브랜치(`fix/shape-two-views` `1aeffa27`, `fix/cli-held-key` `2da42eed`, `fix/changes-held-key` `60ce9f8c`, `fix/plan-view-held-key` `e6792d6e`, `fix/plan-summary-gaps` `5f31793d`) 원격 있음.
+
 ## 진행 요약 (CP-125, 2026-12-28) — 교차 모델 검토 5~14, XR·XV·멈춤 컷 시험 병합
 
 - **교차 모델 검토(cdr-codex06):** ⑤ 검증기·표 집계(`d193a72e…`): XV-1~4. ⑥ D06 나머지(`8db19737…`): XR-1~3. 이것으로 D06 기간 코드 변경의 교차 모델 사후 검토 범위가 끝났다. 이어 수정 단위마다 검토·재검토: 멈춤 컷 시험(그대로), XO 수정(HK-1~4 → 재수정 → CK-1~4, 셋째 수정 중), XR 수정(RX-1 정리 뒤 재가림 회귀 → 재수정 → RR-1), XV 수정(VC-1~4 → 재수정 → V2-1), 공용 키 모양 두 view(SV-1 → 재수정, 재검토 중). 검토가 회귀(RX-1)와 닫힘 누락(VC-1·CK-1·SV-1)을 병합 전에 막았다.

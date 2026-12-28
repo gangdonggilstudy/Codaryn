@@ -108,6 +108,31 @@ describe("verify-cross XV-1: every crossing from a name, to the farthest", () =>
   });
 });
 
+/** A key-like registered value of 60 letters and digits, longer than a token, so its token shortens the text. */
+const WIDE = ["Ab3d", "Ef6h", "Ij9l", "Mn2p", "Qr5t", "Uv8x", "Yz1b", "Cd4f", "Gh7j", "Kl0n", "Op3r", "St6v", "Wx9z", "Bc2e", "Fg5i"].join("");
+
+describe("verify-cross-02 (review VC-1, VC-2): a mask that fails on a part, and a shortened crossing", () => {
+  test("RED (VC-1): the mask fails on the first two of three names a value crosses: the third is the fixed text too", async () => {
+    const columns = [LONG.slice(0, 8), LONG.slice(8, 16), LONG.slice(16)];
+    const gateway = gatewayMask([LONG]);
+    // Null for a text holding the first two names without the third (both looks), the gateway otherwise.
+    const mask = (text: string): string | null =>
+      text.includes(columns[0] as string) && text.includes(columns[1] as string) && !text.includes(columns[2] as string) ? null : gateway(text);
+    const result = await runData({ "t.csv": "a\n1\n" }, [{ type: "table_shape", table: csv("t.csv"), columns }], { mask });
+    const label = result.checked[0] as string;
+    const texts = [result.evidence, ...result.checked].map((text) => gateway(text) ?? "(not masked)");
+    assert.deepEqual(pieces(LONG, texts), [], JSON.stringify(texts));
+    assert.equal(label.split(NOT_MASKED).length - 1, 3, label);
+  });
+
+  test("RED (VC-2): a long crossing becomes a shorter token; a plain name, then a second crossing: the plain name stays shown", async () => {
+    const { label, texts } = await shapeTexts([WIDE.slice(0, 50), WIDE.slice(50), "plain", OTHER.slice(0, 8), OTHER.slice(8)], [WIDE, OTHER]);
+    assert.equal(label.split(NOT_MASKED).length - 1, 4, label);
+    assert.ok(label.includes('"plain"'), label);
+    assert.deepEqual([...pieces(WIDE, texts), ...pieces(OTHER, texts)], [], JSON.stringify(texts));
+  });
+});
+
 const plain = (count: number): string[] => Array.from({ length: count }, (_, i) => `c${String(i + 1).padStart(2, "0")}`);
 
 describe("verify-cross XV-2: the crossing judged before the 20-name limit", () => {

@@ -75,6 +75,7 @@ import { goalHoldsKey } from "./input/security/index.js";
 import type { PrepareEnvironment, PreparedTask, RunArgs, RunNotes } from "./prepare.js";
 import { knownKeyValues } from "./input/settings.js";
 import { cleanText, gatewayPlaces, maskAndHide } from "./input/text-safety.js";
+import { viewText } from "../presentation/view-text.js";
 import { changesPlanOutput } from "./changes-plan-output.js";
 import type { LoadedChangesPlan } from "./changes-plan-output.js";
 
@@ -394,7 +395,13 @@ export async function planSummary(io: PlanViewEnvironment, workspaceRoot: string
     if (masked === null) return null;
     const again = maskAndHide(cleanText(masked), places, keys);
     if (again === null) return null;
-    const shown = again.trim();
+    // plan-view-held-key-02 (review PV-1): a value registered at the plan run and not now left the run's token
+    // in the stored summary (remasked by this gateway), which maskAndHide's key search cannot see through: it
+    // knows the value only from this gateway. The CLI's view text (presentation/view-text.ts) reads such a
+    // token as the run's and finds a current key around it, as a run's records do.
+    const viewed = viewText(again, keys);
+    if (viewed === null) return null;
+    const shown = viewed.trim();
     // Masking may lengthen it (tokens); far beyond the tool's limit it is not the tool's record.
     if (shown.length === 0 || shown.length > MAX_PLAN_SUMMARY_CHARS * 4) return null;
     return shown as MaskedText;

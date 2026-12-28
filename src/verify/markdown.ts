@@ -51,7 +51,9 @@ import {
   MAX_MARKDOWN_BRACKET_DEPTH,
   MAX_MARKDOWN_LINE_CHARS,
   MAX_MARKDOWN_RULE_FILE_BYTES,
+  cutQuotedItem,
   markdownEvidenceList,
+  markdownItemLiteral,
 } from "../contracts/index.js";
 import type { MarkdownEvidenceItem, MarkdownHeading, MarkdownHeadingsRule, MarkdownLinksRule, Workspace } from "../contracts/index.js";
 import type { VerifierTextMask } from "./index.js";
@@ -215,9 +217,28 @@ export interface MarkdownCheckOptions {
 /** verify-cut-mask: what stands for an item the run's mask could not mask. */
 const ITEM_NOT_MASKED = "(a text that could not be masked)";
 
-/** verify-cut-mask: the items masked with the run's mask, before they are cut. */
-const maskedItems = (items: readonly MarkdownEvidenceItem[], mask: VerifierTextMask | undefined): MarkdownEvidenceItem[] =>
-  mask === undefined ? [...items] : items.map((item) => ({ ...item, text: mask(item.text) ?? ITEM_NOT_MASKED }));
+/**
+ * verify-cut-mask: an item's quoted text with the run's mask, masked before it is cut. verify-cross XV-3: in
+ * the contains rule's order: masked as written, quoted, masked again, then cut (cutQuotedItem: never inside
+ * a token or a surrogate pair). A real control character becomes an escape in the quoted text (a line break
+ * reads `\n`) and can write a registered value the text did not hold; cut first, its head stayed where no
+ * later mask finds it. When the second masking changes nothing, the item reads as before (masked, cut,
+ * quoted). Absent mask: undefined, and the list quotes as before. Also the rule's label (./index.ts).
+ */
+export function maskedItemLiteral(mask: VerifierTextMask | undefined): ((text: string) => string) | undefined {
+  if (mask === undefined) return undefined;
+  return (text) => {
+    const masked = mask(text);
+    if (masked === null) return markdownItemLiteral(ITEM_NOT_MASKED);
+    const quoted = JSON.stringify(masked);
+    const again = mask(quoted);
+    if (again === quoted) return markdownItemLiteral(masked);
+    return again === null ? markdownItemLiteral(ITEM_NOT_MASKED) : cutQuotedItem(again);
+  };
+}
+
+/** The list of `items` as a rule's note writes it, with the run's mask when given. */
+const itemList = (items: readonly MarkdownEvidenceItem[], mask: VerifierTextMask | undefined): string => markdownEvidenceList(items, maskedItemLiteral(mask));
 
 /** `markdown_headings`: the listed headings are in the document (in the listed order with "in_order"). */
 export async function checkMarkdownHeadings(rule: MarkdownHeadingsRule, workspace: Workspace, options: MarkdownCheckOptions = {}): Promise<MarkdownVerdict> {
@@ -236,7 +257,7 @@ export async function checkMarkdownHeadings(rule: MarkdownHeadingsRule, workspac
       while (from < headings.length && !matches(want, headings[from] as DocumentHeading)) from += 1;
       if (from >= headings.length) {
         // The listed headings left, from the first that could not be matched after the one before.
-        return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.headingsOutOfOrder}: ${markdownEvidenceList(maskedItems(listed.slice(index).map(headingItem), options.mask))}` };
+        return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.headingsOutOfOrder}: ${itemList(listed.slice(index).map(headingItem), options.mask)}` };
       }
       from += 1;
     }
@@ -252,7 +273,7 @@ export async function checkMarkdownHeadings(rule: MarkdownHeadingsRule, workspac
     const levels = levelsOf.get(want.text);
     return levels === undefined || (want.level !== undefined && !levels.has(want.level));
   });
-  if (missing.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.missingHeadings}: ${markdownEvidenceList(maskedItems(missing.map(headingItem), options.mask))}` };
+  if (missing.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.missingHeadings}: ${itemList(missing.map(headingItem), options.mask)}` };
   return { state: "held", note: MARKDOWN_EVIDENCE_LEADS.held };
 }
 
@@ -304,7 +325,7 @@ export async function checkMarkdownLinks(rule: MarkdownLinksRule, workspace: Wor
     if (look.kind === "missing" || look.kind === "outside") broken.push({ text: link.target, detail: `line ${link.line}, ${look.kind}` });
     else if (look.kind === "unsure") unsure.push({ text: link.target, detail: `line ${link.line}, ${look.code}` });
   }
-  if (broken.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.brokenLinks}: ${markdownEvidenceList(maskedItems(broken, options.mask))}` };
-  if (unsure.length > 0) return { state: "undecided", note: `${MARKDOWN_EVIDENCE_LEADS.targetsUnchecked}: ${markdownEvidenceList(maskedItems(unsure, options.mask))}` };
+  if (broken.length > 0) return { state: "not_held", note: `${MARKDOWN_EVIDENCE_LEADS.brokenLinks}: ${itemList(broken, options.mask)}` };
+  if (unsure.length > 0) return { state: "undecided", note: `${MARKDOWN_EVIDENCE_LEADS.targetsUnchecked}: ${itemList(unsure, options.mask)}` };
   return { state: "held", note: MARKDOWN_EVIDENCE_LEADS.held };
 }

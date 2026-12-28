@@ -32,7 +32,7 @@ import type {
   Workspace,
 } from "../contracts/index.js";
 import { runDataChecksVerifier, safeTextHead } from "./data-checks.js";
-import { checkMarkdownHeadings, checkMarkdownLinks } from "./markdown.js";
+import { checkMarkdownHeadings, checkMarkdownLinks, maskedItemLiteral } from "./markdown.js";
 import { createRawVerifierResult } from "./result.js";
 import { FILE_NOT_JUDGED_NOTE, fileRulesNotComparedLimit, unreadablePathSet } from "./unreadable.js";
 import type { PathSet } from "../policy/path-set.js";
@@ -246,12 +246,6 @@ function describeText(text: string, mask: VerifierTextMask | undefined): string 
   return shown.length <= DESCRIBED_TEXT_MAX ? shown : `${safeTextHead(shown, DESCRIBED_TEXT_HEAD)}..."`;
 }
 
-/** verify-cut-mask: a Markdown rule whose listed headings are masked, before its label cuts them. */
-function maskedMarkdownRule(rule: MarkdownFileRule, mask: VerifierTextMask | undefined): MarkdownFileRule {
-  if (mask === undefined || rule.type !== "markdown_headings") return rule;
-  return { ...rule, headings: rule.headings.map((heading) => ({ ...heading, text: mask(heading.text) ?? TEXT_NOT_MASKED })) };
-}
-
 function describeRule(rule: FileRule, mask: VerifierTextMask | undefined): string {
   switch (rule.type) {
     case "exists":
@@ -264,8 +258,9 @@ function describeRule(rule: FileRule, mask: VerifierTextMask | undefined): strin
       return `"${rule.path}" does not contain the literal text ${describeText(rule.text, mask)}`;
     case "markdown_headings":
     case "markdown_links":
-      // U-116: the contract's label (the headings listed, as the evidence lists them).
-      return markdownRuleLabel(maskedMarkdownRule(rule, mask));
+      // U-116: the contract's label (the headings listed, as the evidence lists them). verify-cut-mask:
+      // each heading masked before its cut; verify-cross XV-3: masked, quoted, masked again, then cut.
+      return markdownRuleLabel(rule, maskedItemLiteral(mask));
   }
 }
 

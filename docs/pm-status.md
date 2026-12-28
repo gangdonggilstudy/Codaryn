@@ -40,6 +40,19 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-125, 2026-12-28) — 교차 모델 검토 5~14, XR·XV·멈춤 컷 시험 병합
+
+- **교차 모델 검토(cdr-codex06):** ⑤ 검증기·표 집계(`d193a72e…`): XV-1~4. ⑥ D06 나머지(`8db19737…`): XR-1~3. 이것으로 D06 기간 코드 변경의 교차 모델 사후 검토 범위가 끝났다. 이어 수정 단위마다 검토·재검토: 멈춤 컷 시험(그대로), XO 수정(HK-1~4 → 재수정 → CK-1~4, 셋째 수정 중), XR 수정(RX-1 정리 뒤 재가림 회귀 → 재수정 → RR-1), XV 수정(VC-1~4 → 재수정 → V2-1), 공용 키 모양 두 view(SV-1 → 재수정, 재검토 중). 검토가 회귀(RX-1)와 닫힘 누락(VC-1·CK-1·SV-1)을 병합 전에 막았다.
+- **PM 판단:** RR-1(등록 값이 `[key]` 글자를 품으면 앞 단계 표지가 `[secret]`에 흡수됨)은 더 가리는 쪽뿐이라 한계로 받았다. V2-1(이름 하나의 첫 literal 가림 실패는 그 이름만 고정 글)은 "모두 닫힘"을 걸침 탐색 안의 실패로 범위를 명시해 받았다. 둘 다 `docs/privacy.md`에 적었다.
+- **병합(Claude 작업자 구현 → cdr-codex06 교차 모델 검토 → 보드 → 푸시):**
+  - `tests-cut-fallback-codex2-01`(codex-worker-2, 병합 `6582f303`): 멈춤 컷 fallback의 두 조합 시험(제품 변경 없음). board-20261228c unit 5,344/5,330·integration 716/715.
+  - `fix-rest-xr-codex3-01`·`-02`(codex-worker-3, 병합 `4673aa6d`): 줄 보존 키 가림이 두 view에서 키 모양을 찾음(XR-1), models 목록 실패 문구를 등록 값·모든 지금 키·키 모양으로 가린 뒤 정리하고 다시 가림(XR-2·RX-1), 서로게이트 끝점(XR-3). board-20261228d unit 5,358/5,344·integration 716/715.
+  - `fix-verify-cross-codex1-01`·`-02`(codex-worker, 병합 `e3198224`): 열 이름 걸침의 합집합과 이름 그대로 판정(XV-1), 20개 뒤 걸침(XV-2), 걸침 탐색의 가림 실패 때 닫힘(VC-1)과 좌표(VC-2), Markdown 항목 따옴표 글 재가림(XV-3), 등록 칸으로 만든 원본 값은 읽기 제외 여부와 무관하게 맞대지 않음(XV-4, PM 결정). board-20261228e unit 5,376/5,362·integration 716/715.
+  - `docs/privacy.md`(`a8109b67`): XR·XV 규칙과 두 한계.
+- **진행 중:** codex-worker-4 `fix-cli-held-key-codex4-03`(XO 셋째: 다시 가린 토큰 읽기의 닫힘·복원·비용), codex-worker-3 `fix-changes-held-key-codex3-01`(HK-3: changes 본문에서 줄바꿈으로 갈린 지금 키 안의 토큰, 1~4자 남음 확인), codex-worker `fix-plan-view-held-key-codex1-01`(앱 계획 보기 요약의 두 단계 가림), cdr-codex06 `review-shape-two-views-codex06-15`(공용 키 모양 두 view 재검토). codex-worker-2는 쉼. 남은 일은 사용자 결정 1~27·29~35번과 GUI 의존성 설치 승인 25번(GUI 시험은 그 뒤).
+- **PM 운영 실수:** 작업 브랜치 푸시를 두 번 check-secrets보다 먼저 같은 명령에서 했다(둘 다 발견 없음). 이후 check-secrets를 따로 먼저 돌린다.
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋. 작업 브랜치 `fix/cli-held-key` `0a112fcd`, `fix/shape-two-views` `1aeffa27`, `fix/rest-xr` `4e2b37fc`, `fix/verify-cross` `ff1d47e9`, `test/cut-fallback` `b976aca0` 원격 있음.
+
 ## 진행 요약 (CP-124, 2026-12-28) — 교차 모델 검토 2~4와 XM 수정 병합
 
 - **교차 모델 검토(cdr-codex06, 정적, 판 `6fa77e90`):** ② `xmodel-boundary-review-codex06-02`(보고 `19969679…`): D06 동안 바뀐 명령 실행·작업 폴더·인자·query_table 가림 연결에서 높음·중간 없음. XB-1(낮음) `docs/privacy.md` §5의 GUI 파일 보기 문장이 옛 단계 순서를 설명 → PM이 고침(`b3406b19`). ③ `xmodel-output-review-codex06-03`(보고 `676828e4…`): XO-1(중간·좁음) CLI가 게이트웨이 토큰화 뒤 `hideKeys`를 따로 걸어 등록 값을 품은 등록되지 않은 지금 키의 나머지 글자가 남을 수 있음(진행 줄·끝 요약·run --json 글 필드·plan·changes), XO-2(낮음) 앱 `review()` 체크리스트가 지금 키를 숨기지 않음(GUI는 체크리스트를 넘기지 않음), XO-3(낮음·참고) 기록 탭의 JSON 파싱 전 재가림. XO-1·XO-2는 `fix-cli-held-key-codex4-01`(codex-worker-4)로 배정, XO-3은 범위 밖으로 둔다. ④ `review-xmodel-mask-lows-codex06-04`(보고 `8640faec…`): XM 수정 그대로 병합, 낮음 셋(XL-1 긴 주기 값의 `+ 1` 탐색 비용, XL-2 문서 표현, XL-3 시험의 3초 상한).

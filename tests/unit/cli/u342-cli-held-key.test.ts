@@ -11,6 +11,12 @@
  * - (나) the app's review() gives the recorded checklist as `review --json` does (the key values set now hidden);
  * - (다) a cut final message's end (atEnd) is looked at as before;
  * - (라) an output where no current key meets a registered value is as before (here: another key set).
+ * The cross-model review of that fix (review-cli-held-key-codex06-08; PM fix-cli-held-key-codex4-02):
+ * - HK-1: `review` read the key values before the vars file (--vars-file) was loaded, so a key set only
+ *   there was missed by the CLI's text and JSON line while the app's review() hid it; now both read
+ *   them after the review is recorded;
+ * - HK-2: `plan`'s text (the action lines and the summary, of both plan kinds) and apply's question at a
+ *   terminal show the stored plan with a current key found around its tokens too.
  * Made values only (put together from parts); the scripted model, stand-in apply engine and stand-in app
  * send nothing.
  */
@@ -25,10 +31,11 @@ import { after, describe, test } from "node:test";
 
 import { createCodarynApp } from "../../../src/app/index.js";
 import type { ChangedFileView, ChangesOutput } from "../../../src/app/index.js";
-import type { ApplyDeps, ApplyResult, EngineResult, JournalRecord, MaskedText, VerifierResult } from "../../../src/contracts/index.js";
+import type { ApplyDeps, ApplyResult, ChangesPlanOutput, ContentHash, EngineResult, JournalRecord, MaskedText, PlanOutput, VerifierResult } from "../../../src/contracts/index.js";
 import { runChanges } from "../../../src/cli/changes.js";
+import { renderChangesPlan } from "../../../src/cli/human/changes-plan.js";
 import { createHumanOutput } from "../../../src/cli/human/output.js";
-import { runApply } from "../../../src/cli/plan-commands.js";
+import { renderPlan, runApply } from "../../../src/cli/plan-commands.js";
 import { createRunDisplay } from "../../../src/cli/run.js";
 import { locateInWorkspace, relateRealPaths } from "../../../src/cli/security/index.js";
 import { createMessageCatalog } from "../../../src/i18n/index.js";
@@ -339,5 +346,109 @@ describe("U-342 (가)(나) review: the CLI's text and JSON line and the app's re
       { cli: ["Compare with [key]"], app: ["Compare with [key]"], text: true },
       text.stdout,
     );
+  });
+});
+
+describe("U-342 HK-1: review reads the key values after the vars file is loaded, as the app's review() does", () => {
+  test("a key set only in the vars file: the CLI's JSON line, its text and the app's review() hide it alike", async () => {
+    const base = await workspace({ workflowRef: "rev" }, [{ text: "done" }], {}, reviewConfig(`Compare with ${KEY}`));
+    const ran = cli(base, ["run", "--task", "task.json", "--config", "config.json"], null);
+    assert.equal(ran.json["reason"], "awaiting_review", ran.stdout);
+    const runId = String(ran.json["runId"]);
+    await writeFile(path.join(base, "config.json"), JSON.stringify(reviewConfig("Compare with the other value")), "utf8");
+    // The key is in no environment variable of the command: only the vars file sets it.
+    await writeFile(path.join(base, "vars.env"), `OPENAI_API_KEY=${KEY}\n`, "utf8");
+    const form = ["--task", "task.json", "--config", "config.json", "--vars-file", "vars.env", "--run", runId, "--accept"];
+    const json = cli(base, ["review", ...form, "--json"], null);
+    const text = cli(base, ["review", ...form], null);
+    const app = createCodarynApp(await appEnvironment(base, { env: { [SECRET_VAR]: INNER } }));
+    const reviewed = await app.review({
+      settings: taskForm(base, { configPath: path.join(base, "config.json"), varsFile: path.join(base, "vars.env") }), runId, decision: "accept", note: null,
+    });
+    assert.ok(reviewed.ok, JSON.stringify(reviewed));
+    assert.deepEqual(
+      { cli: json.json["checklist"], app: reviewed.output.checklist, text: heldKeyHidden(text.stdout) },
+      { cli: ["Compare with [key]"], app: ["Compare with [key]"], text: true },
+      `${json.stdout}\n${text.stdout}`,
+    );
+  });
+});
+
+/** The key as a plan view shows a path: the registered value inside as the view's token (made). */
+const STORED_KEY = `${HEAD}[[CODARYN_SECRET:${"89abcdef01234567"}]]${TAIL}`;
+/** The key as a plan view shows the plan run's summary: the run's token masked again by the view, its marker the view's token (made). */
+const REMASKED_KEY = `${HEAD}[[[[CODARYN_SECRET:${"0f1e2d3c4b5a6978"}]]:${"89abcdef01234567"}]]${TAIL}`;
+const DIGEST: ContentHash = "a".repeat(64);
+
+/** A plan of moves (the view's output) with the key in an action's paths and in the summary. */
+function movesPlan(value: string, summary: string = value): PlanOutput {
+  return {
+    schemaVersion: 1, kind: "plan", runId: RUN_ID, status: "pending", exitCode: 0, digest: DIGEST,
+    actions: [{ kind: "move", from: `in/${value}.txt` as MaskedText, to: `sorted/${value}.txt` as MaskedText }, { kind: "discard", path: `old/${value}.tmp` as MaskedText, sha256: DIGEST }],
+    inventoryLimitReached: false, appliedBy: null, summary: `sort to ${summary}` as MaskedText,
+  } as PlanOutput;
+}
+
+/** A run plan (the view's output) with the key in a file's path and in the summary. */
+function changesPlan(value: string, summary: string = value): ChangesPlanOutput {
+  return {
+    schemaVersion: 1, kind: "plan", planKind: "changes", runId: RUN_ID, status: "pending", exitCode: 0, digest: DIGEST,
+    files: [{ path: `notes/${value}.md` as MaskedText, change: "create", sha256: null }], summary: `Add ${summary} notes.` as MaskedText, appliedBy: null,
+  };
+}
+
+describe("U-342 HK-2: plan's text and apply's question show the key around the stored plan's tokens as one [key]", () => {
+  test("a plan of moves (renderPlan): the action lines and the remasked summary; with another key the text is as without one", () => {
+    const text = renderPlan(movesPlan(STORED_KEY, REMASKED_KEY), KEY, catalog);
+    assert.ok(heldKeyHidden(text) && text.includes("sort to [key]"), text);
+    assert.equal(text.split("[key]").length - 1, 4, text);
+    const without = renderPlan(movesPlan(STORED_KEY, REMASKED_KEY), null, catalog);
+    assert.equal(renderPlan(movesPlan(STORED_KEY, REMASKED_KEY), OTHER, catalog), without);
+    assert.ok(without.includes(`sort to ${REMASKED_KEY}`) && without.includes(`sorted/${STORED_KEY}.txt`), without);
+  });
+
+  test("a run plan (renderChangesPlan): the file line and the summary, plain or remasked; with another key the text is as without one", () => {
+    for (const summary of [STORED_KEY, REMASKED_KEY]) {
+      const text = renderChangesPlan(changesPlan(STORED_KEY, summary), KEY, catalog);
+      assert.ok(heldKeyHidden(text) && text.includes("Add [key] notes."), text);
+      assert.equal(text.split("[key]").length - 1, 2, text);
+      const without = renderChangesPlan(changesPlan(STORED_KEY, summary), null, catalog);
+      assert.equal(renderChangesPlan(changesPlan(STORED_KEY, summary), OTHER, catalog), without);
+      // The summary is folded to the terminal's width (quoteModelText): the remasked token stays as the view wrote it.
+      assert.ok(without.includes(`Add ${summary}`), without);
+    }
+  });
+
+  test("the built CLI's plan text and apply's question at a terminal, for a plan run that named the key", async () => {
+    const plan = [{ toolCalls: [{ name: "propose_plan", args: { summary: `sort to ${KEY}`, actions: [{ kind: "move", from: "a.txt", to: `sorted/${KEY}.txt` }] } }] }];
+    const base = await workspace(ORGANIZE, plan, { "a.txt": "alpha\n" });
+    const planned = cli(base, ["run", "--task", "task.json"], null);
+    const runId = String(planned.json["runId"]);
+    assert.equal(planned.json["reason"], "plan_pending", planned.stdout);
+    const shown = cli(base, ["plan", "--task", "task.json", "--run", runId], KEY);
+    assert.ok(shown.stdout.includes("sort to [key]") && shown.stdout.includes("sorted/[key].txt") && heldKeyHidden(shown.stdout), shown.stdout);
+    const asked: string[] = [];
+    let now = Date.now() - 600_000;
+    let seed = 53;
+    await runApply({
+      argv: ["apply", "--task", "task.json", "--run", runId],
+      env: { [SECRET_VAR]: INNER, OPENAI_API_KEY: KEY },
+      cwd: base,
+      readFile: (file: string) => readFile(file, "utf8"),
+      isDirectory: async (dir: string) => stat(dir).then((info) => info.isDirectory(), () => false),
+      loadEnvFile: () => {},
+      locateInWorkspace: (file: string, root: string) => locateInWorkspace(file, root),
+      relatePaths: (target: string, root: string) => relateRealPaths(target, root),
+      clock: { now: () => (now += 1000) },
+      randomBytes: (size: number): Uint8Array => new Uint8Array(size).fill(seed++ % 250),
+      cancelSignal: () => ({ signal: new AbortController().signal, dispose: () => {} }),
+      ask: async (question: string) => {
+        asked.push(question);
+        return "n";
+      },
+      messages: catalog,
+    });
+    assert.equal(asked.length, 1, JSON.stringify(asked));
+    assert.ok((asked[0] ?? "").includes("sort to [key]") && heldKeyHidden(asked[0] ?? ""), asked[0] ?? "no question");
   });
 });

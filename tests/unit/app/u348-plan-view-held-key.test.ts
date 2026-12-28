@@ -196,6 +196,40 @@ describe("plan-view-held-key-03 (review P2-1): a token nested past one remasking
   });
 });
 
+/** A wrapper that is a remasking only in part (its tail in upper case), an intact run token inside, a current key's ends around it. */
+const PARTIAL = "R4t[[[[CODARYN_SECRET:0123456789abcdef]]:FEDCBA9876543210]]y8uRq";
+
+describe("plan-view-held-key-04 (re-review P3-1): a wrapper that matches only in part is closed too", () => {
+  test("RED: planSummary of a stored summary with such a wrapper (masked again by the view), its value not registered now: no summary", async () => {
+    for (const secrets of [[], ["another-made-value-88"]]) {
+      assert.equal(await summaryOf(`sort ${PARTIAL} first`, { ANTHROPIC_API_KEY: HELD }, createPrivacyGateway({ secrets })), null, JSON.stringify(secrets));
+    }
+  });
+
+  test("RED: the CLI given such texts directly (no whole remasked token): the fixed text, no key letters", () => {
+    const texts = [
+      `sort ${PARTIAL} first`,
+      "sort R4t[[[[CODARYN_SECRET:0123456789abcdef]]y8uRq first",
+      "sort R4t[[CODARYN_SECRET:0123456789abcdef]]:ab12]]y8uRq first",
+      "sort R4t[[CODARYN_SECRET:0123456789ABCDEF]]y8uRq first",
+    ];
+    for (const text of texts) assert.equal(shownViewText(text, HELD), FIXED, text);
+    const moves = renderPlan(
+      { schemaVersion: 1, kind: "plan", runId: VIEW_RUN, status: "pending", exitCode: 3, digest: VIEW_DIGEST, actions: [{ kind: "move", from: `a/${PARTIAL}`, to: "b.txt", sha256: null }], inventoryLimitReached: false, appliedBy: null, summary: `sort ${PARTIAL} first` } as unknown as PlanOutput,
+      HELD,
+      createMessageCatalog("en"),
+    );
+    assert.equal(/R4t|y8uRq/.test(moves), false, moves);
+    assert.ok(moves.includes(FIXED), moves);
+  });
+
+  test("stays: run tokens side by side, a token beside other words, and a one-layer remasking with no wrapper", () => {
+    assert.equal(shownViewText("a [[CODARYN_SECRET:0123456789abcdef]][[CODARYN_SECRET:fedcba9876543210]] b", HELD), "a [[CODARYN_SECRET:0123456789abcdef]][[CODARYN_SECRET:fedcba9876543210]] b");
+    assert.equal(shownViewText("see [[CODARYN_SECRET:0123456789abcdef]]: done", HELD), "see [[CODARYN_SECRET:0123456789abcdef]]: done");
+    assert.equal(shownViewText("x [[[[CODARYN_SECRET:fedcba9876543210]]:0123456789abcdef]] y", HELD), "x [[[[CODARYN_SECRET:fedcba9876543210]]:0123456789abcdef]] y");
+  });
+});
+
 describe("plan-view-held-key: cleaning, and summaries where nothing meets", () => {
   test("RED: a control character the cleaning makes `?` completes a registered value: it is masked, not shown", async () => {
     const privacy = createPrivacyGateway({ secrets: [QUESTION] });

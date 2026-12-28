@@ -91,28 +91,52 @@ function keySides(piece: string): boolean {
   return piece.length >= SHORT_KEY_SIDES || [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length >= 2;
 }
 
+/** For each code unit of `pattern`, the length of its longest proper start that also ends there (Knuth–Morris–Pratt). */
+function failureTable(pattern: string): Int32Array {
+  const fail = new Int32Array(pattern.length);
+  for (let i = 1, k = 0; i < pattern.length; i += 1) {
+    while (k > 0 && pattern.charCodeAt(i) !== pattern.charCodeAt(k)) k = fail[k - 1] as number;
+    if (pattern.charCodeAt(i) === pattern.charCodeAt(k)) k += 1;
+    fail[i] = k;
+  }
+  return fail;
+}
+
+/** The most code units of `pattern` from its start that `text` ends with (Knuth–Morris–Pratt: time in the two lengths, not their product). */
+function startEndingText(pattern: string, text: string): number {
+  const fail = failureTable(pattern);
+  let k = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const unit = text.charCodeAt(i);
+    while (k > 0 && (k === pattern.length || pattern.charCodeAt(k) !== unit)) k = fail[k - 1] as number;
+    if (k < pattern.length && pattern.charCodeAt(k) === unit) k += 1;
+  }
+  return k;
+}
+
+/** `text` with its code units in the reverse order. */
+function reversedUnits(text: string): string {
+  const units: string[] = [];
+  for (let i = text.length - 1; i >= 0; i -= 1) units.push(text.charAt(i));
+  return units.join("");
+}
+
 /**
  * report-runs-spans (recordPlaces's rule, moved here by changes-held-key): how far the current key `key` runs
  * through a token at [start, end) of `view`: the most of its first characters standing right before the
  * token (counted only past the key's public head, PUBLIC_KEY_HEAD; report-runs-fix, review L-1) and the most
  * of its last right after it, fewer than the whole key together. Null when those are too few (keySides).
+ * changes-held-key review CH-2: the two are found by Knuth–Morris–Pratt over the at most M − 1 code units on
+ * each side (M the key's length), the end on the reversed key and text, so one token and one key take time in
+ * M, not M²; recordPlaces and the kept lines take time in T·N·M for T tokens and N current keys. Same answers
+ * as the earlier loop, which tried every length from the longest down.
  */
 export function keyAroundToken(view: string, start: number, end: number, key: string): { readonly before: number; readonly after: number } | null {
   const head = PUBLIC_KEY_HEAD.exec(key)?.[0].length ?? 0;
-  let before = 0;
-  for (let length = Math.min(key.length - 1, start); length > 0; length -= 1) {
-    if (view.startsWith(key.slice(0, length), start - length)) {
-      before = length > head ? length : 0;
-      break;
-    }
-  }
-  let after = 0;
-  for (let length = Math.min(key.length - 1 - before, view.length - end); length > 0; length -= 1) {
-    if (view.startsWith(key.slice(key.length - length), end)) {
-      after = length;
-      break;
-    }
-  }
+  const found = startEndingText(key, view.slice(Math.max(0, start - (key.length - 1)), start));
+  const before = found > head ? found : 0;
+  const room = Math.min(key.length - 1 - before, view.length - end);
+  const after = room > 0 ? startEndingText(reversedUnits(key), reversedUnits(view.slice(end, end + room))) : 0;
   return keySides(key.slice(Math.min(head, before), before) + key.slice(key.length - after)) ? { before, after } : null;
 }
 

@@ -60,6 +60,9 @@ const KEY_SHAPES = new RegExp(KEY_MASK_SHAPE_SOURCE, "g");
  */
 export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
   const keys = keyValuesOf(currentKey);
+  // changes-held-key CH-1: each key as the kept lines take it, and whether any key holds a left-out character.
+  const forms = keys.map((key) => keptLinesView(key).joined);
+  const keyHoldsLeftOut = forms.some((form, index) => form !== keys[index]);
   return (text) => {
     const tokens = [...text.matchAll(RECORD_TOKEN)];
     if (tokens.length === 0) return [];
@@ -92,16 +95,20 @@ export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
     // changes-held-key (HK-3): the same key search on the text as the kept lines look at it (keptLinesView: line
     // feeds, CR, TAB and format characters left out), so a key split by one of them beside its token is one
     // place too, the left-out characters inside it included; the places above stay, and maskAndHide unites
-    // them. A text without such a character looks the same both ways and is skipped.
+    // them. CH-1 (review review-changes-held-key-codex06-16): with each key as the kept lines take it (`forms`,
+    // the same characters left out), so a key holding such a character is found as there. A text without such
+    // a character, with keys without one, looks the same both ways and is skipped.
     const kept = keys.length > 0 ? keptLinesView(text) : null;
-    if (kept !== null && kept.joined.length !== text.length) {
+    if (kept !== null && (kept.joined.length !== text.length || keyHoldsLeftOut)) {
       let unit = 0;
       for (const token of tokens) {
         // A token holds no left-out character, so it stands whole in the view.
         while ((kept.origin[unit] as number) < token.index) unit += 1;
         const end = unit + token[0].length;
-        for (const key of keys) {
-          const around = keyAroundToken(kept.joined, unit, end, key);
+        for (const form of forms) {
+          // Empty without its left-out characters: not looked for (as xmodel-mask-lows XM-2).
+          if (form.length === 0) continue;
+          const around = keyAroundToken(kept.joined, unit, end, form);
           if (around === null) continue;
           const from = around.before > 0 ? (kept.origin[unit - around.before] as number) : token.index;
           const to = around.after > 0 ? (kept.origin[end + around.after - 1] as number) + 1 : token.index + token[0].length;

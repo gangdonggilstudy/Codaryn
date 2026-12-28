@@ -90,12 +90,18 @@ const LISTING_MESSAGE_LEFT_OUT = "the provider's message was left out";
  * key (`currentKey`, all providers') and the key shapes found in one pass on the provider's text as
  * written (maskAndHide), so a key split by a control character is still one; then its control
  * characters are replaced. Only the registered values were scrubbed before, after the control
- * characters, so another provider's key and key shapes went out. When the places cannot be found, a
- * fixed text instead (closed). A message without any of them is as before.
+ * characters, so another provider's key and key shapes went out. rest-xr RX-1 (review
+ * review-rest-xr-codex06-09): the cleaned text is masked again with the same values, keys and shapes,
+ * as the earlier scrub after cleaning did, since cleaning can complete a registered value (a `?` in it
+ * stood as a control character in the provider's text). The marks of the first pass stay as they are.
+ * When the places cannot be found in either pass, a fixed text instead (closed). A message without any
+ * of them is as before.
  */
 function listingFailureText(message: string, secrets: readonly string[], currentKey: readonly string[]): string {
-  const masked = maskAndHide(message, exactPlaces(secrets, "[secret]"), currentKey);
-  return masked === null ? LISTING_MESSAGE_LEFT_OUT : cleanText(masked);
+  const registered = exactPlaces(secrets, "[secret]");
+  const masked = maskAndHide(message, registered, currentKey);
+  if (masked === null) return LISTING_MESSAGE_LEFT_OUT;
+  return maskAndHide(cleanText(masked), registered, currentKey) ?? LISTING_MESSAGE_LEFT_OUT;
 }
 
 export async function runModelsIn(io: ModelsCommandEnvironment, args: ModelsArgs, adapter: ModelsCommandAdapter): Promise<CommandOutcome> {

@@ -196,27 +196,33 @@ function cutLiteral(shown: string): string {
  * masked text is compared with the step before's and the next literal, and the names up to `to` are
  * marked whenever the first difference is in the name's own part (a value from it, or one joined with
  * it, now reaches `to`). A long value whose first part is registered too marked only the names of the
- * first part, and its tail stayed shown. At most n(n-1)/2 maskings, as before.
+ * first part, and its tail stayed shown. One masking of the whole list, then at most p(p-1)/2 maskings of
+ * the pairs (p parts; none when the whole list masks as its parts alone).
+ * verify-cross-02 (review VC-2): the name's own part is measured in the masked text so far (ownEnd), not
+ * by its length as written: once a token stood for a long crossing, a later change past that token lay
+ * within the old length and marked the plain names between. VC-1: a masking that fails anywhere marks
+ * every part (closed): a failed pair stopped the look from that name, and the names a value from it
+ * reached past the pair stayed shown.
  * `texts` are what is joined and masked, `alone` each one as the mask gives it alone (the masked literals
  * are both); see crossedNames for the second look on the names as written.
  */
 function crossedLiterals(texts: readonly string[], alone: readonly string[], mask: VerifierTextMask): ReadonlySet<number> {
   const crossed = new Set<number>();
+  const every = new Set(texts.keys());
   const joined = (from: number, to: number): string => texts.slice(from, to + 1).join(", ");
-  if (texts.length < 2 || mask(joined(0, texts.length - 1)) === alone.join(", ")) return crossed;
+  if (texts.length < 2) return crossed;
+  const whole = mask(joined(0, texts.length - 1));
+  if (whole === null) return every;
+  if (whole === alone.join(", ")) return crossed;
   for (let from = 0; from < texts.length - 1; from += 1) {
     // The name's own part with the ", " after it, as before.
-    const own = (alone[from] as string).length + 2;
+    const own = `${alone[from] as string}, `;
     let before = alone[from] as string;
     for (let to = from + 1; to < texts.length; to += 1) {
       const masked = mask(joined(from, to));
-      // A failed mask counts as a change of every part.
-      if (masked === null) {
-        for (let index = from; index <= to; index += 1) crossed.add(index);
-        break;
-      }
+      if (masked === null) return every;
       const expected = `${before}, ${alone[to] as string}`;
-      if (masked !== expected && firstChange(masked, expected) < own) {
+      if (masked !== expected && firstChange(masked, expected) < ownEnd(before, own)) {
         for (let index = from; index <= to; index += 1) crossed.add(index);
       }
       before = masked;
@@ -226,19 +232,38 @@ function crossedLiterals(texts: readonly string[], alone: readonly string[], mas
 }
 
 /**
+ * verify-cross-02 (review VC-2): where a name's own part (`own`: its masked literal and ", ") ends in `text`,
+ * the masked text of it and the names after it so far: at the end of `own` while `text` begins with it as
+ * written, else at the end of the token that took the name's end (a value from the name running on),
+ * whatever the length of what that token stands for.
+ */
+function ownEnd(text: string, own: string): number {
+  const at = firstChange(text, own);
+  if (at >= own.length) return own.length;
+  for (const match of text.matchAll(PRIVACY_TOKEN)) {
+    if (match.index === at) return at + match[0].length;
+    if (match.index > at) break;
+  }
+  return own.length;
+}
+
+/**
  * verify-cross XV-1: the names a registered value crosses, looked for twice and united: on the masked
  * literals (as shown), and on the names' literals as written, each compared with its own masking. A name
  * that holds a registered value whole is a token in its masked literal, and a token stops every later
  * match: a longer value that begins with that one and runs into the next names (its first part registered
  * too) was found neither here nor by the engine's mask, and its tail stayed shown. `literals` are the
  * masked ones (null: not maskable), `written` the names' literals as written, part for part.
+ * verify-cross-02 (review VC-1): a written part the mask cannot mask alone marks every part (closed), as a
+ * failed masking in crossedLiterals does. Maskings: p of the written parts alone and, for each look, one of
+ * the whole list and at most p(p-1)/2 of pairs: at most p(p-1) + p + 2 in all (p parts).
  */
 function crossedNames(literals: readonly (string | null)[], written: readonly string[], mask: VerifierTextMask): Set<number> {
   const shown = literals.map((literal) => literal ?? NAME_NOT_MASKED);
   const crossed = new Set(crossedLiterals(shown, shown, mask));
   const alone = written.map((text) => mask(text));
-  const texts = written.map((text, index) => (alone[index] === null ? NAME_NOT_MASKED : text));
-  for (const index of crossedLiterals(texts, alone.map((text) => text ?? NAME_NOT_MASKED), mask)) crossed.add(index);
+  if (alone.some((text) => text === null)) return new Set(written.keys());
+  for (const index of crossedLiterals(written, alone as string[], mask)) crossed.add(index);
   return crossed;
 }
 
@@ -283,7 +308,11 @@ const CROSSING_LOOKAHEAD = 4096;
  * crosses from the listed names into the rest), the listed names from the first one not written as it is
  * in that masking are the fixed text (closed: such a value may end past the look-ahead). That masking is
  * of the names as written (crossedNames' second look). Without registered values in the names the
- * maskings agree and nothing changes.
+ * maskings agree and nothing changes. verify-cross-02 (VC-1): a failed masking there marks every listed name.
+ * Maskings for n listed names (n <= MAX_LISTED_PROBLEMS) with w more inside the look-ahead and a rest past
+ * it, besides the 2n of shownNames' literals: 2w for the look-ahead's literals; crossedNames over p = n + 1
+ * parts (n without names past the listed), at most p(p-1) + p + 2; past the look-ahead 3 of the joined lists
+ * and at most n of the listed written parts alone. For n = 20 with names past them: 40 + 2w + 443 + 23.
  */
 function crossedListed(names: readonly string[], literals: readonly (string | null)[], mask: VerifierTextMask): ReadonlySet<number> {
   const writtenListed = names.slice(0, literals.length).map((name) => JSON.stringify(name));
@@ -307,11 +336,13 @@ function crossedListed(names: readonly string[], literals: readonly (string | nu
     const both = mask(`${listed}, ${tail}`);
     const left = mask(listed);
     const right = mask(tail);
-    if (both === null || left === null || right === null || both !== `${left}, ${right}`) {
+    if (both === null || left === null || right === null) return new Set(literals.keys());
+    if (both !== `${left}, ${right}`) {
       let first = 0;
       for (let at = 0; first < literals.length; first += 1) {
         const alone = mask(writtenListed[first] as string);
-        if (both === null || alone === null || !both.startsWith(`${alone}, `, at)) break;
+        if (alone === null) return new Set(literals.keys());
+        if (!both.startsWith(`${alone}, `, at)) break;
         at += alone.length + 2;
       }
       for (let index = first; index < literals.length; index += 1) crossed.add(index);

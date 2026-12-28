@@ -125,6 +125,17 @@ describe("verify-cross-02 (review VC-1, VC-2): a mask that fails on a part, and 
     assert.equal(label.split(NOT_MASKED).length - 1, 3, label);
   });
 
+  test("RED (VC-1): the mask fails on one name as written (only the second look sees the long value): every name the fixed text", async () => {
+    const columns = [PART, LONG.slice(16, 20), LONG.slice(20)];
+    const gateway = gatewayMask([PART, LONG]);
+    const mask = (text: string): string | null => (text === JSON.stringify(PART) ? null : gateway(text));
+    const result = await runData({ "t.csv": "a\n1\n" }, [{ type: "table_shape", table: csv("t.csv"), columns }], { mask });
+    const label = result.checked[0] as string;
+    const texts = [result.evidence, ...result.checked].map((text) => gateway(text) ?? "(not masked)");
+    assert.deepEqual(pieces(LONG, texts), [], JSON.stringify(texts));
+    assert.equal(label.split(NOT_MASKED).length - 1, 3, label);
+  });
+
   test("RED (VC-2): a long crossing becomes a shorter token; a plain name, then a second crossing: the plain name stays shown", async () => {
     const { label, texts } = await shapeTexts([WIDE.slice(0, 50), WIDE.slice(50), "plain", OTHER.slice(0, 8), OTHER.slice(8)], [WIDE, OTHER]);
     assert.equal(label.split(NOT_MASKED).length - 1, 4, label);

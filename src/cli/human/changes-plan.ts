@@ -51,7 +51,9 @@ function runIdOf(value: string): RunId {
  */
 export function renderChangesPlan(output: ChangesPlanOutput, currentKey: KnownKeys, messages: MessageCatalog = createMessageCatalog("en")): string {
   // fix-cli-held-key (review HK-2): the path and the summary with a current key found around the plan's tokens too.
-  const shown = (text: string): string => cleanText(shownViewText(text, currentKey));
+  // plan-view-held-key-03 (re-review P2-1): a text whose tokens are nested deeper shows the catalog's fixed words.
+  const nested = messages.format("changes.unavailable.mask_failed");
+  const shown = (text: string): string => cleanText(shownViewText(text, currentKey, nested));
   const runId = runIdOf(output.runId);
   const marked = output.recordsChanged === true;
   const words: { readonly [C in PlannedFileChange]: string } = {
@@ -70,7 +72,7 @@ export function renderChangesPlan(output: ChangesPlanOutput, currentKey: KnownKe
     `${messages.format("plan.digest_label")}: ${output.digest}`,
     ...output.files.map((file, index) => `  ${index + 1}. ${words[file.change]}${" ".repeat(width - displayWidth(words[file.change]))}${shown(file.path)}`),
   ];
-  const summaryRows = quoteModelText(shownViewText(output.summary, currentKey), Number.POSITIVE_INFINITY);
+  const summaryRows = quoteModelText(shownViewText(output.summary, currentKey, nested), Number.POSITIVE_INFINITY);
   if (summaryRows.length > 0) lines.push(`${messages.format("plan.changes.summary_label")}:`, ...summaryRows);
   const appliedBy = output.appliedBy;
   if (appliedBy !== null) {

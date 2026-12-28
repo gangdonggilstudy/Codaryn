@@ -26,6 +26,7 @@ import { locateInWorkspace, relateRealPaths } from "../../../src/cli/security/in
 import type { ChangesPlanOutput, ContentHash, PlanOutput } from "../../../src/contracts/index.js";
 import { createMessageCatalog } from "../../../src/i18n/index.js";
 import { createPrivacyGateway } from "../../../src/privacy/index.js";
+import { NESTED_TOKEN_TEXT } from "../../../src/presentation/view-text.js";
 import { PLAN_TASK, SECRET_ENV, appEnvironment, setupRun, taskForm, taskRequest } from "./support.js";
 
 /** A made registered value (secretEnv, any length). */
@@ -191,6 +192,7 @@ describe("plan-view-held-key-03 (review P2-1): a token nested past one remasking
     assert.equal(shownViewText("sort R4t[[CODARYN_SECRET:0123456789abcdef]]y8uRq first", HELD), "sort [key] first");
     assert.equal(shownViewText(`sort ${HELD} first`, HELD), "sort [key] first");
     assert.equal(shownViewText("plain words", HELD), "plain words");
+    assert.equal(NESTED_TOKEN_TEXT, FIXED, "the CLI's English words without a catalog are the catalog's");
   });
 });
 

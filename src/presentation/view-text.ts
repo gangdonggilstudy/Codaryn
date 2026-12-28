@@ -6,7 +6,7 @@
  * layer can use it too; the CLI's text is the same, byte for byte.
  */
 
-import { HIDDEN_KEY_MARKER, PRIVACY_TOKEN_PATTERN_SOURCE } from "../contracts/index.js";
+import { HIDDEN_KEY_MARKER, PRIVACY_TOKEN_FRAGMENT_PATTERN_SOURCE, PRIVACY_TOKEN_PATTERN_SOURCE } from "../contracts/index.js";
 import type { KnownKeys } from "../app/input/security/index.js";
 import { hideKeys, maskAndHide } from "../app/input/text-safety.js";
 import type { RegisteredPlace } from "../app/input/text-safety.js";
@@ -18,6 +18,30 @@ import { recordPlaces } from "./report-core.js";
  * `[[<its own token>:<the first token's hex>]]` (src/privacy/index.ts; text-safety.ts calls it a held token).
  */
 export const REMASKED_TOKEN = new RegExp(`\\[\\[(?:${PRIVACY_TOKEN_PATTERN_SOURCE}):([0-9a-f]{16})\\]\\]`, "g");
+
+/**
+ * plan-view-held-key-03 (re-review P2-1): viewText's answer for a text whose tokens are nested deeper than one
+ * remasking (a stored remasked token, masked again by the view: the reading below takes one layer only). The
+ * text is closed: the app gives no summary, the CLI shows NESTED_TOKEN_TEXT (or its catalog's words) and does
+ * not fall back to hideKeys, which would leave the key's letters beside the token.
+ */
+export const NESTED_TOKEN: unique symbol = Symbol("view text: a token nested deeper than one remasking");
+
+/** What the CLI shows for such a text in English (the catalog's `changes.unavailable.mask_failed`, kept equal by a test). */
+export const NESTED_TOKEN_TEXT = "the text is not shown: it could not be masked";
+
+const REMASKED_ONE = new RegExp(REMASKED_TOKEN.source);
+const WHOLE_TOKENS = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
+const MARKER_FRAGMENT = new RegExp(PRIVACY_TOKEN_FRAGMENT_PATTERN_SOURCE, "i");
+
+/**
+ * Whether the text read with one layer of remasking taken off still holds a nesting: a remasked token (one
+ * that stood inside another remasking), or a marker fragment outside the whole tokens (as the gateway finds
+ * it, letter case aside).
+ */
+function nestingLeft(read: string): boolean {
+  return REMASKED_ONE.test(read) || MARKER_FRAGMENT.test(read.replace(WHOLE_TOKENS, ""));
+}
 
 /** A remasked token's place in the text read for recordPlaces (`read*`) and in the text as written (`written*`). */
 interface ReadToken {
@@ -66,9 +90,11 @@ function writtenAt(tokens: readonly ReadToken[], at: number, side: "start" | "en
  *   written token holds a current key itself (its inner token's hex, CK-2);
  * - maskAndHide joins those places with the key values and key shapes found on the text as written.
  * A text without a remasked token is maskAndHide's with recordPlaces (shownRecordText's). Null when maskAndHide
- * cannot mask the text (recordPlaces never fails, so it does not happen today).
+ * cannot mask the text (recordPlaces never fails, so it does not happen today). NESTED_TOKEN when the reading
+ * still holds a nesting (nestingLeft: re-review P2-1); one remasking, the run's token as written and text
+ * without a remasked token are as before, byte for byte.
  */
-export function viewText(text: string, currentKey: KnownKeys): string | null {
+export function viewText(text: string, currentKey: KnownKeys): string | null | typeof NESTED_TOKEN {
   const remasked = [...text.matchAll(REMASKED_TOKEN)];
   const recordPlacesNow = recordPlaces(currentKey);
   if (remasked.length === 0) return maskAndHide(text, recordPlacesNow, currentKey);
@@ -88,6 +114,7 @@ export function viewText(text: string, currentKey: KnownKeys): string | null {
   }
   pieces.push(text.slice(cursor));
   const read = pieces.join("");
+  if (nestingLeft(read)) return NESTED_TOKEN;
   const tokenAt = new Map(tokens.map((token) => [token.readStart, token]));
   const places: RegisteredPlace[] = (recordPlacesNow(read) ?? []).map((place) => {
     const token = tokenAt.get(place.start);
@@ -102,7 +129,12 @@ export function viewText(text: string, currentKey: KnownKeys): string | null {
   return maskAndHide(text, registered, currentKey);
 }
 
-/** viewText for people (the CLI): hideKeys when it cannot mask, as shownRecordText falls back. */
-export function shownViewText(text: string, currentKey: KnownKeys): string {
-  return viewText(text, currentKey) ?? hideKeys(text, currentKey);
+/**
+ * viewText for people (the CLI): hideKeys when it cannot mask, as shownRecordText falls back; `nested` (the
+ * caller's catalog words, NESTED_TOKEN_TEXT unless given) for a text a nested token closed, never hideKeys.
+ */
+export function shownViewText(text: string, currentKey: KnownKeys, nested: string = NESTED_TOKEN_TEXT): string {
+  const shown = viewText(text, currentKey);
+  if (shown === NESTED_TOKEN) return nested;
+  return shown ?? hideKeys(text, currentKey);
 }

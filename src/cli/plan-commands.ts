@@ -133,7 +133,9 @@ function actionWords(messages: MessageCatalog | undefined): ActionWords {
  */
 function actionLines(actions: readonly MaskedPlanAction[], currentKey: KnownKeys, messages?: MessageCatalog): string[] {
   // fix-cli-held-key (review HK-2): a current key found around the plan's tokens too (changes-plan.ts shownViewText).
-  const shown = (text: string): string => cleanText(shownViewText(text, currentKey));
+  // plan-view-held-key-03 (re-review P2-1): the catalog's fixed words for a token nested deeper (English without one).
+  const nested = messages?.format("changes.unavailable.mask_failed");
+  const shown = (text: string): string => cleanText(shownViewText(text, currentKey, nested));
   const words = actionWords(messages);
   const width = Math.max(...PLAN_ACTION_KINDS.map((kind) => displayWidth(words[kind]))) + 2;
   const kind = (name: (typeof PLAN_ACTION_KINDS)[number]): string => words[name] + " ".repeat(width - displayWidth(words[name]));
@@ -188,7 +190,7 @@ export function renderPlan(output: PlanOutput, currentKey: KnownKeys, messages?:
   // U-21 (R-49 R49-L2, R-52 R52-L1): the model's words as the run summary draws them: the label on
   // its own line, then quoteModelText's rows (quote mark, single spaces, folded to the terminal).
   // fix-cli-held-key (review HK-2): the summary read from the plan run's journal holds its tokens remasked (shownViewText).
-  const summaryRows = output.summary === undefined ? [] : quoteModelText(shownViewText(output.summary, currentKey), PLAN_SUMMARY_MAX_ROWS);
+  const summaryRows = output.summary === undefined ? [] : quoteModelText(shownViewText(output.summary, currentKey, messages?.format("changes.unavailable.mask_failed")), PLAN_SUMMARY_MAX_ROWS);
   if (summaryRows.length > 0) lines.push(`${planViewText(messages, "plan.summary_label")}:`, ...summaryRows);
   if (output.inventoryLimitReached) {
     lines.push(

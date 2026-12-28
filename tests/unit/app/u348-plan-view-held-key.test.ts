@@ -1,0 +1,138 @@
+/**
+ * plan-view-held-key (XO-1 follow-up, the app layer): planSummary (src/app/plan-view.ts) masked the stored
+ * summary with the gateway and then hid the current keys apart (hideKeys). A current key that is not
+ * registered but holds a registered value was then a token with the key's other letters on both sides,
+ * since the masked text no longer holds the key; the same when the summary already holds the plan run's
+ * token, which the gateway of the view masks again (`[[<view token>:<run hex>]]`). Now the summary is
+ * judged in one pass on the text as written (maskAndHide with the gateway's places: the current key holding
+ * a registered value is one `[key]`), cleaned, and masked once more by the same rule (a character the
+ * cleaning puts in can write a registered value). A summary where no current key meets a registered value
+ * reads as before, byte for byte. Made values only; temporary folders.
+ */
+
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
+import { describe, test } from "node:test";
+
+import { createCodarynApp } from "../../../src/app/index.js";
+import type { AppEnvironment } from "../../../src/app/index.js";
+import { planSummary } from "../../../src/app/plan-view.js";
+import type { PlanViewEnvironment } from "../../../src/app/plan-view.js";
+import { cleanText, hideKeys } from "../../../src/app/input/text-safety.js";
+import { runPlan } from "../../../src/cli/plan-commands.js";
+import { locateInWorkspace, relateRealPaths } from "../../../src/cli/security/index.js";
+import type { ContentHash } from "../../../src/contracts/index.js";
+import { createPrivacyGateway } from "../../../src/privacy/index.js";
+import { PLAN_TASK, SECRET_ENV, appEnvironment, setupRun, taskForm, taskRequest } from "./support.js";
+
+/** A made registered value (secretEnv, any length). */
+const VALUE = ["Mx3v", "Lq9w", "Z"].join("");
+/** A made current key of 17 characters holding VALUE: not key-shaped, too short to be registered (20). */
+const HELD = `R4t${VALUE}y8uRq`;
+/** A made current key of 17 characters that holds no registered value. */
+const PLAIN_KEY = ["Cur", "Plain", "Value", "1234"].join("");
+/** A made registered value with a `?` where the summary has a control character (cleaning writes it). */
+const QUESTION = ["Qx7", "?", "Lm9Pw2Zr"].join("");
+const BEL = String.fromCharCode(7);
+const TOKEN = /\[\[CODARYN_SECRET:[0-9a-f]{16}\]\]/;
+
+/** A plan run through the app layer whose model proposes one move with `summary`, under `env`. */
+async function planRunWith(summary: string, env: Record<string, string>) {
+  const steps = [{ toolCalls: [{ name: "propose_plan", args: { summary, actions: [{ kind: "move", from: "a.txt", to: "sorted/a.txt" }] } }] }];
+  const base = await setupRun({ "a.txt": "alpha\n" }, PLAN_TASK, steps);
+  const app = createCodarynApp(await appEnvironment(base, { env }));
+  const started = await app.startRun(taskRequest(base));
+  assert.ok(started.ok, JSON.stringify(started));
+  const ended = await started.handle.done;
+  assert.ok(ended.ok, JSON.stringify(ended));
+  assert.deepEqual([ended.result.status, ended.result.reason], ["needs-input", "plan_pending"]);
+  return { base, runId: ended.result.runId };
+}
+
+/** The CLI's `codaryn plan --task <task.json> --run <runId> --json`, with the app's environment. */
+async function cliPlan(base: string, environment: AppEnvironment, runId: string) {
+  return runPlan({
+    argv: ["plan", "--task", path.join(base, "task.json"), "--run", runId, "--json"],
+    env: { ...environment.env },
+    cwd: base,
+    readFile: (file: string) => readFile(file, "utf8"),
+    isDirectory: async (dir: string) => (await stat(dir).catch(() => null))?.isDirectory() ?? false,
+    locateInWorkspace: (file: string, root: string) => locateInWorkspace(file, root),
+    relatePaths: (target: string, root: string) => relateRealPaths(target, root),
+    installDir: environment.installDir,
+    clock: environment.clock,
+    randomBytes: environment.randomBytes,
+    loadEnvFile: () => {},
+  });
+}
+
+/** The summary the app's plan() and the CLI's plan --json give for the plan run, under the view's `env`. */
+async function shownSummaries(base: string, runId: string, env: Record<string, string>) {
+  const environment = await appEnvironment(base, { env });
+  const app = await createCodarynApp(environment).plan({ settings: taskForm(base), runId });
+  assert.ok(app.ok, JSON.stringify(app));
+  const cli = await cliPlan(base, environment, runId);
+  assert.ok("output" in cli, JSON.stringify(cli));
+  return { app: (app.output as unknown as { summary?: string }).summary, cli: (cli.output as unknown as { summary?: string }).summary };
+}
+
+describe("plan-view-held-key: a current key holding a registered value is one [key] in the plan's summary", () => {
+  test("RED: the summary already holds the plan run's token for the value (masked again by the view): app plan() and plan --json", async () => {
+    const env = { [SECRET_ENV]: VALUE, ANTHROPIC_API_KEY: HELD };
+    const { base, runId } = await planRunWith(`sort ${HELD} first`, env);
+    const shown = await shownSummaries(base, runId, env);
+    assert.equal(shown.app, "sort [key] first", JSON.stringify(shown));
+    assert.equal(shown.cli, "sort [key] first", JSON.stringify(shown));
+  });
+
+  test("RED: the value registered only now, written in the stored summary: app plan() and plan --json", async () => {
+    const { base, runId } = await planRunWith(`sort ${HELD} first`, { [SECRET_ENV]: "another-made-value-77", ANTHROPIC_API_KEY: HELD });
+    const shown = await shownSummaries(base, runId, { [SECRET_ENV]: VALUE, ANTHROPIC_API_KEY: HELD });
+    assert.equal(shown.app, "sort [key] first", JSON.stringify(shown));
+    assert.equal(shown.cli, "sort [key] first", JSON.stringify(shown));
+  });
+});
+
+const RUN = "20261101T120000Z-0a1b2c3d";
+const DIGEST = "a".repeat(64) as ContentHash;
+
+/** planSummary of a journal whose propose_plan call carries `summary`, with `privacy` and the current keys in `env`. */
+function summaryOf(summary: string, env: Record<string, string>, privacy: ReturnType<typeof createPrivacyGateway>) {
+  const records = [
+    { runId: RUN, type: "model_response", toolCalls: [{ id: "c1", name: "propose_plan", argsJson: JSON.stringify({ summary, actions: [] }) }] },
+    { runId: RUN, type: "tool_result", result: { tool: "propose_plan", ok: true, callId: "c1", content: JSON.stringify({ digest: DIGEST }) } },
+  ];
+  const io = { env, readJournal: async () => records.map((record) => JSON.stringify(record)).join("\n") } as unknown as PlanViewEnvironment;
+  return planSummary(io, "/unused", RUN, DIGEST, privacy);
+}
+
+describe("plan-view-held-key: cleaning, and summaries where nothing meets", () => {
+  test("RED: a control character the cleaning makes `?` completes a registered value: it is masked, not shown", async () => {
+    const privacy = createPrivacyGateway({ secrets: [QUESTION] });
+    const shown = await summaryOf(`move Qx7${BEL}Lm9Pw2Zr now`, { ANTHROPIC_API_KEY: PLAIN_KEY }, privacy);
+    assert.ok(shown !== null);
+    assert.equal(shown.includes(QUESTION), false, shown);
+    assert.match(shown, TOKEN);
+  });
+
+  test("stays: no current key meets a registered value: the summary as before, byte for byte", async () => {
+    const env = { ANTHROPIC_API_KEY: PLAIN_KEY };
+    const shape = ["sk", "ant", "api03", "FAKE".repeat(20)].join("-");
+    const summaries = [
+      `sort ${PLAIN_KEY} and ${VALUE} here${BEL} done`,
+      "plain words only",
+      `  ${shape} then ${VALUE}  `,
+      `tab\there and ${VALUE}`,
+      `held token [[CODARYN_SECRET:0123456789abcdef]] then ${PLAIN_KEY}`,
+      `${HELD.slice(0, 8)} ${VALUE} ${HELD.slice(-4)}`,
+    ];
+    for (const summary of summaries) {
+      const privacy = createPrivacyGateway({ secrets: [VALUE] });
+      const masked = privacy.mask(summary);
+      assert.ok(masked.ok);
+      const before = cleanText(hideKeys(masked.text, [PLAIN_KEY])).trim();
+      assert.equal(await summaryOf(summary, env, privacy), before, JSON.stringify(summary));
+    }
+  });
+});

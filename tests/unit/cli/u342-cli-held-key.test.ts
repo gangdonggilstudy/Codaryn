@@ -17,6 +17,12 @@
  *   them after the review is recorded;
  * - HK-2: `plan`'s text (the action lines and the summary, of both plan kinds) and apply's question at a
  *   terminal show the stored plan with a current key found around its tokens too.
+ * The re-review (review-cli-held-key-codex06-13; PM fix-cli-held-key-codex4-03), on shownViewText:
+ * - CK-1: a run token of the same hex elsewhere, or one hex under two view tokens, made it fall back to a
+ *   step that does not know the remasked token, so the key's ends showed; each token is now taken at its place;
+ * - CK-2: a remasked token whose own text holds a current key (here the inner token's hex) was given back
+ *   as written after the key hiding; it is now `[key]`;
+ * - CK-3: many remasked tokens cost a search and a rewrite of the whole text each; now one pass.
  * Made values only (put together from parts); the scripted model, stand-in apply engine and stand-in app
  * send nothing.
  */
@@ -33,7 +39,7 @@ import { createCodarynApp } from "../../../src/app/index.js";
 import type { ChangedFileView, ChangesOutput } from "../../../src/app/index.js";
 import type { ApplyDeps, ApplyResult, ChangesPlanOutput, ContentHash, EngineResult, JournalRecord, MaskedText, PlanOutput, VerifierResult } from "../../../src/contracts/index.js";
 import { runChanges } from "../../../src/cli/changes.js";
-import { renderChangesPlan } from "../../../src/cli/human/changes-plan.js";
+import { renderChangesPlan, shownViewText } from "../../../src/cli/human/changes-plan.js";
 import { createHumanOutput } from "../../../src/cli/human/output.js";
 import { renderPlan, runApply } from "../../../src/cli/plan-commands.js";
 import { createRunDisplay } from "../../../src/cli/run.js";
@@ -450,5 +456,47 @@ describe("U-342 HK-2: plan's text and apply's question show the key around the s
     });
     assert.equal(asked.length, 1, JSON.stringify(asked));
     assert.ok((asked[0] ?? "").includes("sort to [key]") && heldKeyHidden(asked[0] ?? ""), asked[0] ?? "no question");
+  });
+});
+
+/** A run token of `hex` as a later gateway masked it again, its marker that gateway's token of `inner` (made). */
+const remaskedToken = (inner: string, hex: string): string => `[[[[CODARYN_SECRET:${inner}]]:${hex}]]`;
+const RUN_HEX = ["89abcdef", "01234567"].join("");
+const VIEW_HEX = ["0f1e2d3c", "4b5a6978"].join("");
+
+describe("U-342 CK-1·CK-2·CK-3: shownViewText takes each remasked token at its place", () => {
+  test("CK-1: a run token of the same hex elsewhere does not open the key beside the remasked one", () => {
+    const text = `sort to ${HEAD}${remaskedToken(VIEW_HEX, RUN_HEX)}${TAIL}, see [[CODARYN_SECRET:${RUN_HEX}]]`;
+    const shown = shownViewText(text, KEY);
+    assert.equal(shown, `sort to [key], see [[CODARYN_SECRET:${RUN_HEX}]]`);
+  });
+
+  test("CK-1: one run hex under two view tokens: the key beside the first is [key], the second stays as written", () => {
+    const second = remaskedToken(["1a2b3c4d", "5e6f7081"].join(""), RUN_HEX);
+    const text = `sort to ${HEAD}${remaskedToken(VIEW_HEX, RUN_HEX)}${TAIL} and ${second}`;
+    assert.equal(shownViewText(text, KEY), `sort to [key] and ${second}`);
+  });
+
+  test("CK-2: a remasked token whose own text holds a current key is [key], not given back as written", () => {
+    // A current key of 16 lower-case hex digits that is the inner token's hex (made).
+    const hexKey = VIEW_HEX;
+    const text = `sort to ${remaskedToken(hexKey, RUN_HEX)} now`;
+    const shown = shownViewText(text, hexKey);
+    assert.equal(shown, "sort to [key] now");
+    assert.equal(shownViewText(text, OTHER), text, "(라) with another key the token stays as written");
+  });
+
+  test("CK-3: many remasked tokens and no key beside them: as written, in one pass", () => {
+    const tokens = 20_000;
+    const hex = (n: number): string => n.toString(16).padStart(16, "0");
+    const parts: string[] = [];
+    for (let i = 0; i < tokens; i += 1) parts.push(`item ${remaskedToken(hex(i + 1), hex(tokens + i + 1))}`);
+    const text = parts.join(" ");
+    const started = performance.now();
+    const shown = shownViewText(text, KEY);
+    const took = performance.now() - started;
+    assert.equal(shown, text);
+    // Generous: one pass takes a fraction of this; a search and a rewrite of the whole text per token took far longer.
+    assert.ok(took < 3_000, `took ${Math.round(took)} ms for ${tokens} tokens (${text.length} characters)`);
   });
 });

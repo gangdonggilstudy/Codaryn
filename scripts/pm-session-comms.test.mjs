@@ -13,14 +13,17 @@ const subject = { base: 'a'.repeat(40), target: 'b'.repeat(40) };
 const failure = code => error => error.code === code;
 const pmRel = (id, suffix) => '.codaryn/pm-comms/events/' + id + '.' + suffix + '.json';
 const local = id => '.codaryn/session-comms/' + id;
+// COM-D9 (D09, 2026-12-28): the Codex worker cdr-codex06 in w3:pQ. The fixture always has its Herdr agent, so a tool
+// that does not know the worker fails on the worker check, not on a missing fake agent.
+const CODEX06 = 'cdr-codex06', CODEX06_PANE = 'w3:pQ';
 async function fixture(t, options = {}) {
   await fs.mkdir(scratch, { recursive: true });
   const temp = await fs.mkdtemp(path.join(scratch, 'test-'));
   t.after(async () => { assert(path.resolve(temp).startsWith(path.resolve(scratch) + path.sep)); await fs.rm(temp, { recursive: true, force: true }); });
   const pm = path.join(temp, 'project'), worker = path.join(pm, '.worktrees/check');
   await fs.mkdir(worker, { recursive: true });
-  const agents = Object.fromEntries(Object.entries(PANES).map(([name, pane]) => [name, {
-    agent: name === 'codex-review' ? 'codex' : 'claude', name,
+  const agents = Object.fromEntries(Object.entries({ ...PANES, [CODEX06]: CODEX06_PANE }).map(([name, pane]) => [name, {
+    agent: name === 'codex-review' || name === CODEX06 ? 'codex' : 'claude', name,
     ...(name === 'claude-worker' ? { agent_session: { agent: 'claude', kind: 'id', source: 'herdr:claude', value: 'claude-session-one' } } : {}),
     pane_id: pane, terminal_id: 'terminal-' + name, agent_status: 'idle', cwd: pm }]));
   const calls = [], config = { getError: null, promptError: null, visibleError: null, visibleText: '› Ask Codex to do anything\n? for shortcuts', checkout: { head: 'c'.repeat(40), branch: 'ops/test' }, gitCalls: 0 };
@@ -206,8 +209,9 @@ for (const [worker, pane] of claudeSlots) {
 }
 
 test('COM-D6: names, panes, the codex-review PM gate and the claude-worker entry are unchanged', async t => {
+  // COM-D9 adds only cdr-codex06/w3:pQ; every earlier name and pane stays.
   assert.deepEqual({ ...PANES }, { 'codex-review': 'w3:p3', 'codex-worker': 'w3:pJ', 'claude-worker': 'w3:pH',
-    'codex-worker-2': 'w3:pK', 'codex-worker-3': 'w3:pM', 'codex-worker-4': 'w3:pN' });
+    'codex-worker-2': 'w3:pK', 'codex-worker-3': 'w3:pM', 'codex-worker-4': 'w3:pN', [CODEX06]: CODEX06_PANE });
   const f = await fixture(t);
   assert.deepEqual(await f.api.checkPM(f.pm), { inheritedMismatch: false, explicitOverride: false });
   f.agents['codex-review'].agent = 'claude';
@@ -222,6 +226,109 @@ test('COM-D6: names, panes, the codex-review PM gate and the claude-worker entry
   assert.equal((await f.read(f.pm, '.codaryn/pm-comms/registry/job.json')).identity.pane, 'w3:pH');
   assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 0);
 });
+
+// COM-D9 (D09): cdr-codex06 is a current worker of the Codex kind; the four slots stay Claude (COM-D6 tests above).
+const codexSession = value => ({ agent: 'codex', kind: 'id', source: 'herdr:codex', value });
+const CODEX_IDLE = '› Ask Codex to do anything\n? for shortcuts';
+const registryFile = f => path.join(f.pm, '.codaryn/pm-comms/registry/job.json');
+const missing = error => error.code === 'ENOENT';
+test('COM-D9: cdr-codex06 with the Codex kind and its exact name passes register, dispatch, poll and ACK identity checks', async t => {
+  const f = await fixture(t), agent = f.agents[CODEX06];
+  assert.equal(agent.agent, 'codex'); agent.agent_session = codexSession('codex06-session-one');
+  await f.register('job', { worker: CODEX06, pane: CODEX06_PANE });
+  const job = await f.read(f.pm, '.codaryn/pm-comms/registry/job.json');
+  assert.deepEqual([job.identity.name, job.identity.pane, job.identity.terminal], [CODEX06, CODEX06_PANE, 'terminal-' + CODEX06]);
+  assert.match(job.identity.sessionSHA, /^[a-f0-9]{64}$/);
+  assert.deepEqual(await f.dispatch(), { id: 'job', state: 'ASSIGNED', delivery: 'not-requested' });
+  await f.author.worker('STARTED', f.pm, f.worker, 'job', CODEX06);
+  const ready = await f.author.worker('READY', f.pm, f.worker, 'job', CODEX06, '# Codex worker\n');
+  const row = (await f.api.poll(f.pm))[0];
+  assert.equal(row.state, 'READY'); assert.equal(row.identityVerified, true);
+  assert.equal(row.acceptanceReady, true); assert.equal(row.sessionBound, true);
+  assert.equal((await f.api.ack(f.pm, 'job', ready.reportSHA, true)).state, 'ACK');
+  assert.equal((await f.api.poll(f.pm))[0].closed, true);
+  assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 0);
+});
+
+for (const change of ['claude-kind', 'missing-name', 'empty-name', 'other-pane', 'other-terminal']) {
+  test('COM-D9: cdr-codex06 refuses ' + change + ' at registration and after it', async t => {
+    const f = await fixture(t), agent = f.agents[CODEX06];
+    agent.agent_session = codexSession('codex06-session-one');
+    const original = { ...agent };
+    const apply = () => {
+      if (change === 'claude-kind') agent.agent = 'claude';
+      else if (change === 'missing-name') delete agent.name;
+      else if (change === 'empty-name') agent.name = '';
+      else if (change === 'other-pane') agent.pane_id = 'w3:pM';
+      else agent.terminal_id = 'other-terminal';
+    };
+    // As for the Claude slots, a registration pins the terminal it sees, so another terminal shows only afterwards.
+    if (change !== 'other-terminal') {
+      apply();
+      await assert.rejects(f.register('job', { worker: CODEX06, pane: CODEX06_PANE }), failure('IDENTITY_MISMATCH'));
+      await assert.rejects(fs.stat(registryFile(f)), missing);
+      Object.assign(agent, original);
+    }
+    await f.register('job', { worker: CODEX06, pane: CODEX06_PANE }); await f.dispatch();
+    await f.author.worker('STARTED', f.pm, f.worker, 'job', CODEX06);
+    const ready = await f.author.worker('READY', f.pm, f.worker, 'job', CODEX06, '# Pinned Codex worker\n');
+    assert.equal((await f.api.poll(f.pm))[0].acceptanceReady, true);
+    apply();
+    await assert.rejects(f.dispatch(), failure('IDENTITY_MISMATCH'));
+    await assert.rejects(f.dispatch('job', { send: true }), failure('IDENTITY_MISMATCH'));
+    assert.deepEqual(await f.api.poll(f.pm, { notify: true }), [{ id: 'job', state: 'REJECTED', error: 'IDENTITY_MISMATCH' }]);
+    await assert.rejects(f.api.ack(f.pm, 'job', ready.reportSHA, true), failure('IDENTITY_MISMATCH'));
+    assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 0);
+    await assert.rejects(fs.stat(path.join(f.pm, '.codaryn/pm-comms/ack/job.' + ready.reportSHA + '.json')), missing);
+  });
+}
+
+for (const screen of [CODEX_IDLE, '› Ask\n Codex to do anything\n? for shortcuts', '\u001b[32m› Ask Codex to do anything\u001b[0m\n? for shortcuts',
+  '1. 승인 화면에는 답하지 않는다.\nWould you like, Switch to, Keep current, Approaching rate limits and enter to select are documented states.\n' + CODEX_IDLE]) {
+  test('COM-D9: cdr-codex06 --send reads its screen and prompts once on the normal Codex input ' + JSON.stringify(screen), async t => {
+    const f = await fixture(t); f.config.visibleText = screen;
+    await f.register('job', { worker: CODEX06, pane: CODEX06_PANE });
+    assert.deepEqual(await f.dispatch('job', { send: true }), { id: 'job', state: 'ASSIGNED', delivery: 'accepted' });
+    assert(f.calls.some(call => call[0] === 'visible' && call[1] === CODEX06));
+    assert.deepEqual(f.calls.filter(call => call[0] === 'prompt').map(call => call[1]), [CODEX06]);
+    assert.equal((await f.dispatch('job', { send: true })).delivery, 'accepted');
+    assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 1);
+  });
+}
+
+// The menus of COM-D9 in the input area (the last footer and the lines after it), a screen with no footer, and a failed read.
+for (const [label, screen] of [
+  ['enter to select', CODEX_IDLE + '\n  /model  choose what model to use\n  enter to select · esc to close'],
+  ['enter select', CODEX_IDLE + '\n  ⏎ enter select   esc back'],
+  ['Approaching rate limits', '› Ask Codex to do anything\nApproaching rate limits'],
+  ['Switch to', '› Ask Codex to do anything\n  Switch to gpt-mini for lower credit usage?'],
+  ['Keep current', '› Ask Codex to do anything\n  Keep current model'],
+  ['Would you like', '› Ask Codex to do anything\nWould you like to run the following command?'],
+  ['numbered choices', '› Ask Codex to do anything\n  1. Keep current model\n  2. Keep current model (never show again)'],
+  ['a rate-limit menu under a quoted footer', 'You typed:\n› Ask Codex to do anything\nApproaching rate limits\nSwitch to gpt-mini for lower credit usage?\n› 1. Switch to gpt-mini\n  2. Keep current model\nPress enter to confirm or esc to go back'],
+  ['a rate-limit menu with no footer', 'Approaching rate limits\nSwitch to gpt-mini for lower credit usage?\n› 1. Switch to gpt-mini\n  2. Keep current model'],
+  ['a usage limit', '› Ask Codex to do anything\nUsage limit reached'],
+  ['the Claude input box', '─'.repeat(40) + '\n❯\n' + '─'.repeat(40) + '\n  ⏵⏵ auto mode on'],
+  ['a failed read', null]]) {
+  test('COM-D9: cdr-codex06 --send stays queued without a claim or prompt on ' + label, async t => {
+    const f = await fixture(t); await f.register('job', { worker: CODEX06, pane: CODEX06_PANE });
+    if (screen === null) f.config.visibleError = Object.assign(new Error('not logged'), { code: 'EACCES' });
+    else f.config.visibleText = screen;
+    assert.deepEqual(await f.dispatch('job', { send: true }), { id: 'job', state: 'ASSIGNED', delivery: 'queued', error: 'VISIBLE_UNCONFIRMED' });
+    assert(f.calls.some(call => call[0] === 'visible' && call[1] === CODEX06));
+    assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 0);
+    await assert.rejects(fs.stat(path.join(f.pm, pmRel('job', 'dispatch.claim'))), missing);
+  });
+}
+
+for (const [worker, pane] of [[CODEX06, 'w3:pM'], [CODEX06, 'w3:p3'], ['codex-worker-3', CODEX06_PANE], ['codex-worker', CODEX06_PANE]]) {
+  test('COM-D9: ' + worker + ' cannot register with pane ' + pane, async t => {
+    const f = await fixture(t);
+    await assert.rejects(f.register('job', { worker, pane }), failure('WORKER_NOT_ALLOWED'));
+    assert.equal(f.calls.length, 0); assert.equal(f.config.gitCalls, 0);
+    await assert.rejects(fs.stat(registryFile(f)), missing);
+  });
+}
 
 for (const [worker, pane] of [...Object.entries(historicalWorkers), ['codex-review', 'w3:p3']]) {
   test('historical worker or PM ' + worker + ' cannot register a new job', async t => {

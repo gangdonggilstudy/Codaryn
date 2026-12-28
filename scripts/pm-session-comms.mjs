@@ -10,9 +10,10 @@ import { fileURLToPath } from 'node:url';
 
 const execute = promisify(execFile);
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const PANES = Object.freeze({ 'codex-review': 'w3:p3', 'codex-worker': 'w3:pJ', 'claude-worker': 'w3:pH', 'codex-worker-2': 'w3:pK', 'codex-worker-3': 'w3:pM', 'codex-worker-4': 'w3:pN' });
+export const PANES = Object.freeze({ 'codex-review': 'w3:p3', 'codex-worker': 'w3:pJ', 'claude-worker': 'w3:pH', 'codex-worker-2': 'w3:pK', 'codex-worker-3': 'w3:pM', 'codex-worker-4': 'w3:pN', 'cdr-codex06': 'w3:pQ' });
 // COM-D6 (D06, 2026-12-22): the four codex-worker* slots are Claude Code sessions; their names stay fixed tool IDs.
-const WORKER_AGENTS = Object.freeze({ 'codex-worker': 'claude', 'claude-worker': 'claude', 'codex-worker-2': 'claude', 'codex-worker-3': 'claude', 'codex-worker-4': 'claude' });
+// COM-D9 (D09, 2026-12-28): the kind is per worker; cdr-codex06 is a Codex CLI session, every other worker stays Claude.
+const WORKER_AGENTS = Object.freeze({ 'codex-worker': 'claude', 'claude-worker': 'claude', 'codex-worker-2': 'claude', 'codex-worker-3': 'claude', 'codex-worker-4': 'claude', 'cdr-codex06': 'codex' });
 // Historical names validate immutable records only; they cannot register or resume work.
 const RECORD_PANES = Object.freeze({ 'codex-check': 'w3:pD', 'codex-loop': 'w3:p8',
   'codex-sec': 'w3:pC', 'codex-audit': 'w3:pE', 'codex-probe': 'w3:pF', ...PANES });
@@ -59,6 +60,17 @@ export function normalCodexPrompt(visible) {
   if (/(?:would you like|do you want|allow once|yes, proceed|approval required|requires approval|press enter|usage limit|limit reached|승인|한도)/i.test(inputUI)) return false;
   if (/(?:^|\n)\s*(?:[›❯>]\s*)?(?:[0-9]+[.)]|[●○□■])\s/.test(inputUI)) return false;
   return true;
+}
+
+/** COM-D9: a selection, approval or limit menu in a Codex worker's input area (the last footer and the lines after it,
+ * or the whole screen when there is no footer). Only the Codex worker gate uses it; the codex-review gate is unchanged. */
+export function codexMenuShown(visible) {
+  if (typeof visible !== 'string') return true;
+  const text = visible.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\r/g, '');
+  const footer = [...text.matchAll(/(?:^|\n)[ \t]*[›❯>][ \t]*Ask\s+Codex\b/gi)].at(-1);
+  const inputUI = footer ? text.slice(footer.index) : text;
+  return /(?:enter\s+(?:to\s+)?select|approaching\s+rate\s+limits?|switch\s+to\b|keep\s+current|would\s+you\s+like)/i.test(inputUI)
+    || /(?:^|\n)\s*(?:[›❯>]\s*)?[0-9]+[.)]\s/.test(inputUI);
 }
 
 /** External boundaries (Herdr, Git, liveness) are injectable; all storage uses real filesystem operations. */
@@ -196,8 +208,11 @@ export function createComms({ projectRoot = project, cwd = process.cwd(), transp
   async function inputReady(name) {
     // The visible-footer parser is Codex-only, even if a Claude screen quotes that footer.
     if (WORKER_AGENTS[name] === 'claude') return false;
-    try { return normalCodexPrompt(await transport.visible(name)); }
-    catch { return false; }
+    try {
+      const visible = await transport.visible(name);
+      // COM-D9: a Codex worker also needs no menu in its input area; codex-review keeps the plain footer check.
+      return normalCodexPrompt(visible) && (WORKER_AGENTS[name] !== 'codex' || !codexMenuShown(visible));
+    } catch { return false; }
   }
   async function checkout(job) {
     if (job.checkout !== null) expect(same(await git(job.worktree), job.checkout), 'CHECKOUT_MISMATCH');

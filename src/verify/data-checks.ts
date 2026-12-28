@@ -197,31 +197,48 @@ function cutLiteral(shown: string): string {
  * marked whenever the first difference is in the name's own part (a value from it, or one joined with
  * it, now reaches `to`). A long value whose first part is registered too marked only the names of the
  * first part, and its tail stayed shown. At most n(n-1)/2 maskings, as before.
+ * `texts` are what is joined and masked, `alone` each one as the mask gives it alone (the masked literals
+ * are both); see crossedNames for the second look on the names as written.
  */
-function crossedLiterals(literals: readonly (string | null)[], mask: VerifierTextMask): ReadonlySet<number> {
+function crossedLiterals(texts: readonly string[], alone: readonly string[], mask: VerifierTextMask): ReadonlySet<number> {
   const crossed = new Set<number>();
-  const shown = (index: number): string => literals[index] ?? NAME_NOT_MASKED;
-  const joined = (from: number, to: number): string => literals.slice(from, to + 1).map((literal) => literal ?? NAME_NOT_MASKED).join(", ");
-  const whole = joined(0, literals.length - 1);
-  if (literals.length < 2 || mask(whole) === whole) return crossed;
-  for (let from = 0; from < literals.length - 1; from += 1) {
+  const joined = (from: number, to: number): string => texts.slice(from, to + 1).join(", ");
+  if (texts.length < 2 || mask(joined(0, texts.length - 1)) === alone.join(", ")) return crossed;
+  for (let from = 0; from < texts.length - 1; from += 1) {
     // The name's own part with the ", " after it, as before.
-    const own = shown(from).length + 2;
-    let before = shown(from);
-    for (let to = from + 1; to < literals.length; to += 1) {
+    const own = (alone[from] as string).length + 2;
+    let before = alone[from] as string;
+    for (let to = from + 1; to < texts.length; to += 1) {
       const masked = mask(joined(from, to));
       // A failed mask counts as a change of every part.
       if (masked === null) {
         for (let index = from; index <= to; index += 1) crossed.add(index);
         break;
       }
-      const expected = `${before}, ${shown(to)}`;
+      const expected = `${before}, ${alone[to] as string}`;
       if (masked !== expected && firstChange(masked, expected) < own) {
         for (let index = from; index <= to; index += 1) crossed.add(index);
       }
       before = masked;
     }
   }
+  return crossed;
+}
+
+/**
+ * verify-cross XV-1: the names a registered value crosses, looked for twice and united: on the masked
+ * literals (as shown), and on the names' literals as written, each compared with its own masking. A name
+ * that holds a registered value whole is a token in its masked literal, and a token stops every later
+ * match: a longer value that begins with that one and runs into the next names (its first part registered
+ * too) was found neither here nor by the engine's mask, and its tail stayed shown. `literals` are the
+ * masked ones (null: not maskable), `written` the names' literals as written, part for part.
+ */
+function crossedNames(literals: readonly (string | null)[], written: readonly string[], mask: VerifierTextMask): Set<number> {
+  const shown = literals.map((literal) => literal ?? NAME_NOT_MASKED);
+  const crossed = new Set(crossedLiterals(shown, shown, mask));
+  const alone = written.map((text) => mask(text));
+  const texts = written.map((text, index) => (alone[index] === null ? NAME_NOT_MASKED : text));
+  for (const index of crossedLiterals(texts, alone.map((text) => text ?? NAME_NOT_MASKED), mask)) crossed.add(index);
   return crossed;
 }
 
@@ -264,34 +281,38 @@ const CROSSING_LOOKAHEAD = 4096;
  * CROSSING_LOOKAHEAD; that part's own mark is not shown. When names lie past it, the listed names joined
  * with all the rest are masked once and compared with each side masked alone: if they differ (a value
  * crosses from the listed names into the rest), the listed names from the first one not written as it is
- * in that masking are the fixed text (closed: such a value may end past the look-ahead). Without
- * registered values in the names the maskings agree and nothing changes.
+ * in that masking are the fixed text (closed: such a value may end past the look-ahead). That masking is
+ * of the names as written (crossedNames' second look). Without registered values in the names the
+ * maskings agree and nothing changes.
  */
 function crossedListed(names: readonly string[], literals: readonly (string | null)[], mask: VerifierTextMask): ReadonlySet<number> {
-  if (names.length <= literals.length) return crossedLiterals(literals, mask);
+  const writtenListed = names.slice(0, literals.length).map((name) => JSON.stringify(name));
+  if (names.length <= literals.length) return crossedNames(literals, writtenListed, mask);
   const rest: string[] = [];
+  const restWritten: string[] = [];
   let length = 0;
   let next = literals.length;
   for (; next < names.length && length < CROSSING_LOOKAHEAD; next += 1) {
     const literal = maskedLiteral(names[next] as string, mask) ?? NAME_NOT_MASKED;
     rest.push(literal);
+    restWritten.push(JSON.stringify(names[next]));
     length += literal.length + 2;
   }
-  const crossed = new Set(crossedLiterals([...literals, rest.join(", ")], mask));
+  const crossed = crossedNames([...literals, rest.join(", ")], [...writtenListed, restWritten.join(", ")], mask);
   crossed.delete(literals.length);
   if (next < names.length) {
-    for (; next < names.length; next += 1) rest.push(maskedLiteral(names[next] as string, mask) ?? NAME_NOT_MASKED);
-    const listed = literals.map((literal) => literal ?? NAME_NOT_MASKED).join(", ");
-    const tail = rest.join(", ");
+    for (; next < names.length; next += 1) restWritten.push(JSON.stringify(names[next]));
+    const listed = writtenListed.join(", ");
+    const tail = restWritten.join(", ");
     const both = mask(`${listed}, ${tail}`);
     const left = mask(listed);
     const right = mask(tail);
     if (both === null || left === null || right === null || both !== `${left}, ${right}`) {
       let first = 0;
       for (let at = 0; first < literals.length; first += 1) {
-        const literal = literals[first] ?? NAME_NOT_MASKED;
-        if (both === null || !both.startsWith(`${literal}, `, at)) break;
-        at += literal.length + 2;
+        const alone = mask(writtenListed[first] as string);
+        if (both === null || alone === null || !both.startsWith(`${alone}, `, at)) break;
+        at += alone.length + 2;
       }
       for (let index = first; index < literals.length; index += 1) crossed.add(index);
     }

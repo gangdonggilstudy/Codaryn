@@ -90,6 +90,13 @@ describe("verify-cross XV-1: every crossing from a name, to the farthest", () =>
     assert.equal(label.split(NOT_MASKED).length - 1, 3, label);
   });
 
+  test("RED: a name holding the first part whole, the long value running on into the next names: all three the fixed text", async () => {
+    // The first name's own masking makes it a token, and a token stops every later match of the long value.
+    const { label, texts } = await shapeTexts([PART, LONG.slice(16, 20), LONG.slice(20)], [PART, LONG]);
+    assert.deepEqual(pieces(LONG, texts), [], JSON.stringify(texts));
+    assert.equal(label.split(NOT_MASKED).length - 1, 3, label);
+  });
+
   test("stays: only the first part registered marks its two names; a name between two crossings stays shown", async () => {
     const part = await shapeTexts([LONG.slice(0, 8), LONG.slice(8, 16), LONG.slice(16)], [PART]);
     assert.equal(part.label.split(NOT_MASKED).length - 1, 2, part.label);

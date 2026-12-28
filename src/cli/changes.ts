@@ -40,7 +40,8 @@ import { argumentsError, cliError } from "../app/prepare.js";
 import { knownKeyValues } from "../app/input/settings.js";
 import type { SettingsEnvironment } from "../app/input/settings.js";
 import { inputFileTooLarge } from "../app/input/security/index.js";
-import { cleanText, hideKeys, hideKeysInStrings } from "../app/input/text-safety.js";
+import { cleanText, hideKeys } from "../app/input/text-safety.js";
+import { shownRecordStrings, shownRecordText } from "../presentation/report-core.js";
 import { finalLine, hideKeysKeepingLines } from "../app/input/format.js";
 import type { KnownKeys } from "../app/input/security/index.js";
 
@@ -363,6 +364,8 @@ export async function runChanges(io: ChangesEnvironment): Promise<CommandOutcome
   // N-19: one ASCII JSON line. N-27 (c): keys are hidden in the strings before the JSON is written
   // (in JSON text a control character becomes a six-character escape the key check cannot see through).
   const planRun = parsed.args.json || outcome.output.files.length > 0 || outcome.output.applyRun !== undefined ? null : await planRunOf(io, parsed.args.settings, outcome.output.runId);
-  const text = parsed.args.json ? jsonLine(hideKeysInStrings(outcome.output, currentKey)) : hideKeys(renderChanges(outcome.output, io.messages, planRun, currentKey), currentKey);
+  // fix-cli-held-key (XO-1): a current key the record's token runs through is found too (shownRecordStrings,
+  // shownRecordText: the record's tokens and the key values set now in one pass); hideKeys's otherwise.
+  const text = parsed.args.json ? jsonLine(shownRecordStrings(outcome.output, currentKey)) : shownRecordText(renderChanges(outcome.output, io.messages, planRun, currentKey), currentKey);
   return { text, exitCode: outcome.output.exitCode };
 }

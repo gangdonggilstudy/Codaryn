@@ -43,6 +43,36 @@ function nestingLeft(read: string): boolean {
   return REMASKED_ONE.test(read) || MARKER_FRAGMENT.test(read.replace(WHOLE_TOKENS, ""));
 }
 
+/** The tokens taken as tokens: a whole remasked token first (so its inner run token is no unit of its own), else a run token. */
+const TOKEN_UNITS = new RegExp(`${REMASKED_TOKEN.source}|${PRIVACY_TOKEN_PATTERN_SOURCE}`, "g");
+/** A remasking's tail right after a token, whatever its letter case or length: `:`, letters and digits, `]]`. */
+const WRAPPER_TAIL = /:[0-9a-z]*\]\]/iy;
+
+/**
+ * plan-view-held-key-04 (re-review P3-1): whether the text as written holds a wrapper around a token that is a
+ * remasking only in part (its tail in upper case or of another length, or only its `[[`): a token taken as a
+ * token (TOKEN_UNITS) with `[[` right before it or a remasking's tail right after it, or a marker fragment left
+ * outside those tokens (letter case aside). Seen before any token is taken out, as taking out the inner token
+ * took the marker with it and left only the wrapper's brackets, colon and tail. Such a wrapper is not taken as
+ * a token and is not read back: the text is closed (NESTED_TOKEN). Run tokens and one-layer remasked tokens
+ * with no wrapper, and text with no marker, are as before.
+ */
+function wrapperLeft(text: string): boolean {
+  const rest: string[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(TOKEN_UNITS)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (start >= 2 && text.slice(start - 2, start) === "[[") return true;
+    WRAPPER_TAIL.lastIndex = end;
+    if (WRAPPER_TAIL.test(text)) return true;
+    rest.push(text.slice(cursor, start));
+    cursor = end;
+  }
+  rest.push(text.slice(cursor));
+  return MARKER_FRAGMENT.test(rest.join(""));
+}
+
 /** A remasked token's place in the text read for recordPlaces (`read*`) and in the text as written (`written*`). */
 interface ReadToken {
   readonly readStart: number;
@@ -91,10 +121,12 @@ function writtenAt(tokens: readonly ReadToken[], at: number, side: "start" | "en
  * - maskAndHide joins those places with the key values and key shapes found on the text as written.
  * A text without a remasked token is maskAndHide's with recordPlaces (shownRecordText's). Null when maskAndHide
  * cannot mask the text (recordPlaces never fails, so it does not happen today). NESTED_TOKEN when the reading
- * still holds a nesting (nestingLeft: re-review P2-1); one remasking, the run's token as written and text
- * without a remasked token are as before, byte for byte.
+ * still holds a nesting (nestingLeft: re-review P2-1), or when the text as written holds a wrapper that is a
+ * remasking only in part (wrapperLeft: re-review P3-1, with or without a whole remasked token); one remasking,
+ * the run's token as written and text without a remasked token are as before, byte for byte.
  */
 export function viewText(text: string, currentKey: KnownKeys): string | null | typeof NESTED_TOKEN {
+  if (wrapperLeft(text)) return NESTED_TOKEN;
   const remasked = [...text.matchAll(REMASKED_TOKEN)];
   const recordPlacesNow = recordPlaces(currentKey);
   if (remasked.length === 0) return maskAndHide(text, recordPlacesNow, currentKey);

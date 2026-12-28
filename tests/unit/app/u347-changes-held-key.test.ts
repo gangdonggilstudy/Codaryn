@@ -16,9 +16,10 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { Worker } from "node:worker_threads";
 
 import type { ChangedFileView, ChangesOutput } from "../../../src/app/index.js";
-import { hideKeysKeepingLines } from "../../../src/app/input/format.js";
+import { hideKeysKeepingLines, keyAroundToken } from "../../../src/app/input/format.js";
 import { runChanges } from "../../../src/cli/changes.js";
 import type { MaskedText } from "../../../src/contracts/index.js";
 import { shownRecordStrings, shownRecordText } from "../../../src/presentation/report-core.js";
@@ -126,5 +127,137 @@ describe("changes-held-key: texts outside HK-3 are shown as before", () => {
     assert.equal(hideKeysKeepingLines(`see ${head}\n${token}`, key), `see ${head}\n${token}`, "the public head alone is not taken");
     assert.equal(shownRecordText(`see ${head}\n${token}`, key), `see ${head}\n${token}`);
     assert.equal(hideKeysKeepingLines(`ab\n${token} words`, `ab${INNER}${TAIL}`), `ab\n${token} words`, "two characters are too few");
+  });
+});
+
+// changes-held-key review (review-changes-held-key-codex06-16): CH-1, CH-2.
+/** Made-up current keys holding INNER with a character the kept lines leave out inside them: a TAB in the front, a zero-width space at the end. */
+const KEY_TAB = ["Hq", "\t", "3v", INNER, TAIL].join("");
+const KEY_FORMAT = [HEAD, INNER, "Kd", "​", "5n"].join("");
+
+describe("changes-held-key CH-1: a current key holding a left-out character, split again by a line break beside its token", () => {
+  for (const [label, key] of [["a TAB in its front", KEY_TAB], ["a zero-width space in its end", KEY_FORMAT]] as const) {
+    const value = key.indexOf(INNER);
+    // Every break place outside the registered value: in the front, right before and after the value, in the end.
+    const places = [...Array.from({ length: value }, (_, i) => i + 1), ...Array.from({ length: key.length - value - INNER.length }, (_, i) => value + INNER.length + i)];
+    for (const [name, separator] of BREAKS) {
+      test(`RED: ${label}, ${name}: the record helpers hide the key whole as the kept lines do, at every break place`, () => {
+        for (const at of places) {
+          const text = mask(`a\nnote ${key.slice(0, at)}${separator}${key.slice(at)} end\nb\n`);
+          assert.match(text, TOKEN, `the gateway made the value a token (break after ${at})`);
+          assert.equal(hideKeysKeepingLines(text, key), `a\nnote ${K}${separator}${K} end\nb\n`, `kept lines, break after ${at}`);
+          assert.equal(shownRecordText(text, key), `a\nnote ${K} end\nb\n`, `shownRecordText, break after ${at}`);
+          assert.equal(shownRecordStrings({ after: text }, key).after, `a\nnote ${K} end\nb\n`, `shownRecordStrings, break after ${at}`);
+        }
+      });
+    }
+  }
+
+  test("stays: such a key whole on one line beside its token, and a key of left-out characters only around a token", () => {
+    for (const key of [KEY_TAB, KEY_FORMAT]) {
+      const text = mask(`a\nnote ${key} end\nb\n`);
+      assert.equal(hideKeysKeepingLines(text, key), `a\nnote ${K} end\nb\n`);
+      assert.equal(shownRecordText(text, key), `a\nnote ${K} end\nb\n`);
+    }
+    const blank = "\t​­‌".repeat(4);
+    const token = mask(`x ${INNER} y`);
+    assert.equal(shownRecordText(`a\t${token}\nb`, blank), `a\t${token}\nb`, "empty without its left-out characters: not looked for");
+    assert.equal(hideKeysKeepingLines(`a\t${token}\nb`, blank), `a\t${token}\nb`);
+  });
+});
+
+/** The earlier keyAroundToken (0a19c7b8), as the reference its replacement must answer like. */
+function earlierKeyAroundToken(view: string, start: number, end: number, key: string): { before: number; after: number } | null {
+  const head = /^sk-(?:ant-(?:[a-z]{2,8}[0-9]{2}-)?|proj-|svcacct-|admin-)?/.exec(key)?.[0].length ?? 0;
+  let before = 0;
+  for (let length = Math.min(key.length - 1, start); length > 0; length -= 1) {
+    if (view.startsWith(key.slice(0, length), start - length)) {
+      before = length > head ? length : 0;
+      break;
+    }
+  }
+  let after = 0;
+  for (let length = Math.min(key.length - 1 - before, view.length - end); length > 0; length -= 1) {
+    if (view.startsWith(key.slice(key.length - length), end)) {
+      after = length;
+      break;
+    }
+  }
+  const piece = key.slice(Math.min(head, before), before) + key.slice(key.length - after);
+  const sides = piece.length >= 3 && (piece.length >= 6 || [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length >= 2);
+  return sides ? { before, after } : null;
+}
+
+/** Runs `keyAroundToken` and `recordPlaces` on a long adversarial input in a worker, so the earlier quadratic loop cannot stop the run. */
+const COST_RUN = `
+const { parentPort, workerData } = require("node:worker_threads");
+(async () => {
+  const format = await import(workerData.format);
+  const core = await import(workerData.core);
+  const { key, text, starts, tokenLength } = workerData;
+  let started = performance.now();
+  let found = 0;
+  for (const at of starts) if (format.keyAroundToken(text, at, at + tokenLength, key) !== null) found += 1;
+  const measureMs = performance.now() - started;
+  started = performance.now();
+  const places = core.recordPlaces(key)(text).length;
+  parentPort.postMessage({ measureMs, recordPlacesMs: performance.now() - started, found, places });
+})();
+`;
+
+describe("changes-held-key CH-2: the key-around-token measure in time near linear in the key's length, same answers", () => {
+  test("same answers as the earlier loop, on random and repetitive keys and views", () => {
+    let seed = 347002;
+    const rnd = (): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const from = (set: string, n: number): string => Array.from({ length: n }, () => set[Math.floor(rnd() * set.length)]).join("");
+    const token = "[[CODARYN_SECRET:00000000000000ab]]";
+    let cases = 0;
+    for (let i = 0; i < 4000; i += 1) {
+      const set = ["ab", "aB1", "abc", "Ab3xY9", "a"][i % 5] as string;
+      const key = (i % 7 === 0 ? ["sk", "proj", ""].join("-") : "") + from(set, 3 + Math.floor(rnd() * 30));
+      const view = `${from(set, Math.floor(rnd() * 40))}${token}${from(set, Math.floor(rnd() * 40))}`;
+      const start = view.indexOf(token);
+      assert.deepEqual(keyAroundToken(view, start, start + token.length, key), earlierKeyAroundToken(view, start, start + token.length, key), JSON.stringify({ key, view }));
+      cases += 1;
+    }
+    assert.equal(cases, 4000);
+  });
+
+  test("RED: 600 tokens with a 3,000-character key that matches long before failing: well inside a loose bound", async () => {
+    const tokenText = "[[CODARYN_SECRET:0123456789abcdef]]";
+    const length = 3000;
+    const key = `${"a".repeat(length / 2)}b${"a".repeat(length / 2 - 1)}`;
+    const count = 600;
+    const text = `${"a".repeat(length - 1)}${tokenText}`.repeat(count);
+    const starts = Array.from({ length: count }, (_, i) => length - 1 + i * (length - 1 + tokenText.length));
+    const data = {
+      format: new URL("../../../src/app/input/format.js", import.meta.url).href,
+      core: new URL("../../../src/presentation/report-core.js", import.meta.url).href,
+      key, text, starts, tokenLength: tokenText.length,
+    };
+    const answer = await new Promise<{ measureMs: number; recordPlacesMs: number; found: number; places: number }>((resolve, reject) => {
+      const worker = new Worker(COST_RUN, { eval: true, workerData: data, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+      const timer = setTimeout(() => {
+        void worker.terminate();
+        reject(new Error("no answer within 20,000 ms"));
+      }, 20_000);
+      worker.once("message", (value) => {
+        clearTimeout(timer);
+        void worker.terminate();
+        resolve(value);
+      });
+      worker.once("error", (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
+    assert.deepEqual([answer.found, answer.places], [count, 2 * count], "each token taken with the key's first half before it");
+    assert.ok(answer.measureMs < 1500, `keyAroundToken ${answer.measureMs.toFixed(0)} ms`);
+    assert.ok(answer.recordPlacesMs < 1500, `recordPlaces ${answer.recordPlacesMs.toFixed(0)} ms`);
   });
 });

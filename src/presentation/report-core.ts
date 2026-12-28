@@ -10,10 +10,10 @@ import type {
 } from "../contracts/index.js";
 import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "../app/input/security/index.js";
 import type { KnownKeys } from "../app/input/security/index.js";
-import { PUBLIC_KEY_HEAD, cleanText, hideKeys, hideKeysInStrings, maskAndHide, maskAndHideInStrings } from "../app/input/text-safety.js";
+import { cleanText, hideKeys, hideKeysInStrings, maskAndHide, maskAndHideInStrings } from "../app/input/text-safety.js";
 import type { KeyCutMarks, RegisteredPlace, RegisteredPlaces } from "../app/input/text-safety.js";
 import { FINAL_MESSAGE_MAX_LINES } from "../app/model-text.js";
-import { quoteModelText } from "../app/input/format.js";
+import { keptLinesView, keyAroundToken, quoteModelText } from "../app/input/format.js";
 
 // ---------------------------------------------------------------------------------------------
 // Markdown
@@ -42,19 +42,6 @@ let renderingKey: KnownKeys = null;
 /** report-runs-spans: a run's token as its records hold it (the run's gateway wrote it). */
 const RECORD_TOKEN = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
 const KEY_SHAPES = new RegExp(KEY_MASK_SHAPE_SOURCE, "g");
-/**
- * report-runs-spans: the fewest characters of a current key beside a token (before and after it
- * together) taken as the key running through it; fewer than SHORT_KEY_SIDES must mix two kinds of
- * characters. hideKeys's measures for a key's piece beside a cut (output-key-pieces): ordinary text
- * beside a token is often a short word or number that a key may also begin or end with.
- */
-const MIN_KEY_SIDES = 3;
-const SHORT_KEY_SIDES = 6;
-
-function keySides(piece: string): boolean {
-  if (piece.length < MIN_KEY_SIDES) return false;
-  return piece.length >= SHORT_KEY_SIDES || [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length >= 2;
-}
 
 /**
  * report-runs-spans (shared-spans review, the outputs past its four): the registered places of a run's
@@ -89,25 +76,11 @@ export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
       // the key in a token's form) is the key's: shown as it is, the key would show whole inside it.
       places.push({ start, end, mark: hideKeys(token[0], currentKey) === token[0] ? token[0] : HIDDEN_KEY_MARKER });
       for (const key of keys) {
-        const head = PUBLIC_KEY_HEAD.exec(key)?.[0].length ?? 0;
-        let before = 0;
-        for (let length = Math.min(key.length - 1, start); length > 0; length -= 1) {
-          if (text.startsWith(key.slice(0, length), start - length)) {
-            // report-runs-fix (review L-1): only what stands past the key's public head (text-safety's
-            // PUBLIC_KEY_HEAD, as keyPieceSpans counts a piece before a mark) counts. Many keys begin so,
-            // and ordinary text ends so (`task-`): the head alone before a token is not taken.
-            before = length > head ? length : 0;
-            break;
-          }
-        }
-        let after = 0;
-        for (let length = Math.min(key.length - 1 - before, text.length - end); length > 0; length -= 1) {
-          if (text.startsWith(key.slice(key.length - length), end)) {
-            after = length;
-            break;
-          }
-        }
-        if (keySides(key.slice(Math.min(head, before), before) + key.slice(key.length - after))) places.push({ start: start - before, end: end + after, mark: HIDDEN_KEY_MARKER });
+        // report-runs-fix (review L-1): only what stands past the key's public head (text-safety's
+        // PUBLIC_KEY_HEAD, as keyPieceSpans counts a piece before a mark) counts. Many keys begin so,
+        // and ordinary text ends so (`task-`): the head alone before a token is not taken (keyAroundToken).
+        const around = keyAroundToken(text, start, end, key);
+        if (around !== null) places.push({ start: start - around.before, end: end + around.after, mark: HIDDEN_KEY_MARKER });
       }
       view += text.slice(cursor, start);
       for (; cursor < start; cursor += 1) at.push(cursor);
@@ -116,6 +89,26 @@ export function recordPlaces(currentKey: KnownKeys): RegisteredPlaces {
     }
     view += text.slice(cursor);
     for (; cursor < text.length; cursor += 1) at.push(cursor);
+    // changes-held-key (HK-3): the same key search on the text as the kept lines look at it (keptLinesView: line
+    // feeds, CR, TAB and format characters left out), so a key split by one of them beside its token is one
+    // place too, the left-out characters inside it included; the places above stay, and maskAndHide unites
+    // them. A text without such a character looks the same both ways and is skipped.
+    const kept = keys.length > 0 ? keptLinesView(text) : null;
+    if (kept !== null && kept.joined.length !== text.length) {
+      let unit = 0;
+      for (const token of tokens) {
+        // A token holds no left-out character, so it stands whole in the view.
+        while ((kept.origin[unit] as number) < token.index) unit += 1;
+        const end = unit + token[0].length;
+        for (const key of keys) {
+          const around = keyAroundToken(kept.joined, unit, end, key);
+          if (around === null) continue;
+          const from = around.before > 0 ? (kept.origin[unit - around.before] as number) : token.index;
+          const to = around.after > 0 ? (kept.origin[end + around.after - 1] as number) + 1 : token.index + token[0].length;
+          places.push({ start: from, end: to, mark: HIDDEN_KEY_MARKER });
+        }
+      }
+    }
     // xmodel-mask-lows XM-4: the shapes are found in order and the cuts are in order, so a cursor that only
     // moves forward finds the first cut past each shape's start; checking every cut for every shape took
     // time growing with tokens times shapes. Same answers: a shape reaches across a cut when that one does.

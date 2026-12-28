@@ -3,9 +3,10 @@
  * arguments that can be copied, and the width of text in a terminal.
  */
 
+import { PRIVACY_TOKEN_PATTERN_SOURCE } from "../../contracts/index.js";
 import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "./security/index.js";
 import type { KnownKeys } from "./security/index.js";
-import { REPLACEMENT, cleanText, hideKeys, safeToken } from "./text-safety.js";
+import { PUBLIC_KEY_HEAD, REPLACEMENT, cleanText, hideKeys, safeToken } from "./text-safety.js";
 
 /** Longest path shown in a human line, in characters (as progress.ts). */
 export const MAX_SHOWN_PATH = 200;
@@ -65,6 +66,57 @@ const isUnsafeOrFormat = (char: string): boolean => isUnsafe(char) || FORMAT_CHA
 const SHAPE_VIEWS: readonly ((char: string) => boolean)[] = [isUnsafe, isUnsafeOrFormat];
 
 /**
+ * changes-held-key (HK-3): `text` as the kept lines look at it, the unsafe characters (line feeds, CR and TAB
+ * included) and the format characters left out, with each code unit's index in `text` (`origin`).
+ */
+export function keptLinesView(text: string): { readonly joined: string; readonly origin: readonly number[] } {
+  return visibleView(text, isUnsafeOrFormat);
+}
+
+/** A run's token as its records hold it (the run's gateway wrote it). */
+const RECORD_TOKEN = new RegExp(PRIVACY_TOKEN_PATTERN_SOURCE, "g");
+
+/**
+ * report-runs-spans: the fewest characters of a current key beside a token (before and after it together)
+ * taken as the key running through it; fewer than SHORT_KEY_SIDES must mix two kinds of characters.
+ * hideKeys's measures for a key's piece beside a cut (output-key-pieces): ordinary text beside a token is
+ * often a short word or number that a key may also begin or end with. (Moved here from report-core.ts by
+ * changes-held-key, so recordPlaces and the kept lines share them.)
+ */
+const MIN_KEY_SIDES = 3;
+const SHORT_KEY_SIDES = 6;
+
+function keySides(piece: string): boolean {
+  if (piece.length < MIN_KEY_SIDES) return false;
+  return piece.length >= SHORT_KEY_SIDES || [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((kind) => kind.test(piece)).length >= 2;
+}
+
+/**
+ * report-runs-spans (recordPlaces's rule, moved here by changes-held-key): how far the current key `key` runs
+ * through a token at [start, end) of `view`: the most of its first characters standing right before the
+ * token (counted only past the key's public head, PUBLIC_KEY_HEAD; report-runs-fix, review L-1) and the most
+ * of its last right after it, fewer than the whole key together. Null when those are too few (keySides).
+ */
+export function keyAroundToken(view: string, start: number, end: number, key: string): { readonly before: number; readonly after: number } | null {
+  const head = PUBLIC_KEY_HEAD.exec(key)?.[0].length ?? 0;
+  let before = 0;
+  for (let length = Math.min(key.length - 1, start); length > 0; length -= 1) {
+    if (view.startsWith(key.slice(0, length), start - length)) {
+      before = length > head ? length : 0;
+      break;
+    }
+  }
+  let after = 0;
+  for (let length = Math.min(key.length - 1 - before, view.length - end); length > 0; length -= 1) {
+    if (view.startsWith(key.slice(key.length - length), end)) {
+      after = length;
+      break;
+    }
+  }
+  return keySides(key.slice(Math.min(head, before), before) + key.slice(key.length - after)) ? { before, after } : null;
+}
+
+/**
  * N-23(h): key-shaped text hidden before control characters are replaced. The key pattern is
  * looked for in the text with the unsafe characters left out, so a control character inside a key
  * cannot split it into two harmless-looking parts, and also with the format characters left out (as
@@ -113,7 +165,10 @@ function hiddenKeepingLines(span: string): string {
  * rest-xr XR-1: key shapes are looked for in both views hideKeysAcrossControls uses (SHAPE_VIEWS), line
  * feeds left out in each: leaving a format character out can glue a key to the word before it and take
  * away the word start an OpenAI shape needs (`\b`), which the view keeping format characters has; there
- * each shown line was too short a piece for the last step and the key showed. All spans are hidden
+ * each shown line was too short a piece for the last step and the key showed. changes-held-key (HK-3):
+ * a current key a record's token runs through (its registered value stands as the token) is found in the
+ * same view by recordPlaces's measures (keyAroundToken), so a line break, TAB or format character between
+ * the key's characters and the token cannot leave them shown; the token goes with it. All spans are hidden
  * together, so a key shape cannot take part of a current key and leave the rest (a `.` in it). Each
  * hidden span keeps its line feeds, and each piece between them becomes "[key]": the text keeps its
  * lines. A text with neither is given back as it is.
@@ -121,12 +176,17 @@ function hiddenKeepingLines(span: string): string {
 export function hideKeysKeepingLines(text: string, currentKey: KnownKeys = null): string {
   const { joined, origin } = visibleView(text, isUnsafeOrFormat);
   const spans: [number, number][] = [];
+  const tokens = [...joined.matchAll(RECORD_TOKEN)];
   for (const key of keyValuesOf(currentKey)) {
     const value = [...key].filter((char) => !isUnsafeOrFormat(char)).join("");
     if (value.length === 0) continue;
     // xmodel-mask-lows XM-1: each next look starts one past the last find, so two finds that share
     // characters (a value that ends as it begins) are both hidden; they are merged below.
     for (let at = joined.indexOf(value); at !== -1; at = joined.indexOf(value, at + 1)) spans.push(spanOf(origin, at, value.length));
+    for (const token of tokens) {
+      const around = keyAroundToken(joined, token.index, token.index + token[0].length, value);
+      if (around !== null) spans.push(spanOf(origin, token.index - around.before, around.before + token[0].length + around.after));
+    }
   }
   // Without a format character in the text the two views are the same, so the spans are as before.
   for (const skip of SHAPE_VIEWS) {

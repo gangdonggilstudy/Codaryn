@@ -1,5 +1,14 @@
 # Codaryn 세션 통신
 
+## 2026-12-28 D09 Codex 작업자 cdr-codex06 추가
+
+2026-12-28 사용자 지시 D09로 Codex CLI 세션 하나가 들어왔다. PM 결정 COM-D9에 따라 `cdr-codex06`(pane `w3:pQ`, agent 종류 `codex`, 도구 작업 공간 `claude-workspace`)을 현재 작업자로 더한다. 역할은 교차 모델 검토자·검증 보조다. 도구에 더한 것이 교육 통과를 대신하지 않으며, 배정은 PM의 교육 ACK 뒤에 한다.
+
+- 종류는 작업자별이다. 네 슬롯과 `claude-worker`는 `claude`, `cdr-codex06`만 `codex`다. 같은 이름에 다른 종류가 오면 신원 불일치(`IDENTITY_MISMATCH`)다. 이름·pane·terminal·cwd·session digest 확인과 정확한 이름 확인(이름 없는 세션 거부)은 다른 작업자와 같다. 이 스크립트는 terminal을 등록 때 고정하고, 감시기와 native-dispatch는 코드의 terminal 표로 고정한다.
+- Codex 작업자에게 보내기 전 입력 판정은 `normalCodexPrompt`다. 여기에 더해 입력 영역에 선택·승인·한도 메뉴가 있으면 보내지 않는다(`codexMenuShown`, `scripts/pm-session-comms.mjs:65-74`). 입력 영역은 마지막 `› Ask Codex` footer와 그 뒤 줄이고, footer가 없으면 화면 전체다. 메뉴 표지는 `enter select`·`enter to select`·`Approaching rate limits`·`Switch to`·`Keep current`·`Would you like`·번호 선택지다. footer 위 완료 본문에 같은 낱말이 있어도 막지 않는다.
+- codex-review/`w3:p3` PM gate와 그 `› Ask Codex` 판정은 바꾸지 않았다. PM pane 판정, `claude-worker`/`w3:pH` 항목, 닫힌 기록 검증, 보고·수신 형식도 그대로다. 그래서 이 스크립트의 `dispatch --send`는 지금 배치에서 여전히 닿지 않는다. codex-review 전송 신원이 없어 PM 전송 신원 확인에서 멈추기 때문이다. `cdr-codex06` 전달도 PM 도구 native-dispatch로 한다. native-dispatch는 감시기 모듈의 `kindOf`·`canSendTo`로 작업자 종류에 맞는 신원과 입력 화면을 확인한다. 입력 화면은 Claude 입력 상자이거나 위 Codex 판정이다. 감시기와 native-dispatch는 Git 밖 운영 파일이며 이 스크립트의 판정 함수를 가져다 쓴다.
+- Herdr `agent_status`(idle·working·done·blocked·unknown)는 종류와 관계없이 같게 다룬다. 감시기는 열린 작업의 작업자가 idle·done·blocked·unknown이거나 신원이 맞지 않으면 PM을 깨운다. Codex 선택 메뉴는 Herdr 상태로 드러나지 않을 수 있다(pm-status CP-57 PM 실수 기록). 그래서 보내기는 상태와 함께 화면을 본다.
+
 ## 2026-11-28 D01 운영자 전환과 2026-12-22 D06 작업자 Claude 전환
 
 현재 권한은 관리용 main `docs/pm-control.json`의 `pm-20261128-claude-01`·`active`·`owner_pane=w3:pP`·`owner_session_name=cdr-claude05`와 [D01 인계](../operations/pm-handoff-2026-11-28.md)를 따른다. 2026-12-22 사용자 지시 D06(CP-105)으로 작업자 넷은 Claude Code 세션(새 대화)이 되었다. 슬롯 이름(`codex-worker`, `codex-worker-2`~`4`)은 도구·기록의 고정 ID라 그대로 두었고, Herdr 이름도 그 값이다. 이름의 codex는 옛 슬롯 이름일 뿐이다. 현재 배치는 다음과 같다.
@@ -11,6 +20,7 @@
 | worker | codex-worker-2 | w3:pK | claude(D06) | codex-verify |
 | worker | codex-worker-3 | w3:pM | claude(D06) | claude-adapter |
 | worker | codex-worker-4 | w3:pN | claude(D06) | claude-store |
+| worker(교차 모델 검토·검증 보조) | cdr-codex06 | w3:pQ | codex(D09) | claude-workspace |
 
 이력: 2026-11-28 `ORCHESTRATOR_ACCEPTED` 뒤부터 D06 전까지 작업자 넷의 agent 종류는 codex였다.
 
@@ -122,7 +132,7 @@ node scripts/pm-session-comms.mjs register --pm D:/project/Codaryn --id ops-exam
 node scripts/pm-session-comms.mjs dispatch --pm D:/project/Codaryn --id ops-example
 ```
 
-등록은 실제 worker identity 조회가 필요하다. 파일 assignment만으로도 worker가 직접 확인할 수 있다. 기존 입력 경로로 보조 전달할 때만 PM이 dispatch에 `--send`를 명시한다. D06 뒤 Claude 작업자에게는 `--send`가 화면을 읽지도 보내지도 않으므로(`scripts/pm-session-comms.mjs:196-201`), 작업자 전달은 PM 도구 native-dispatch로 한다(위 D06 절). 전달 접수만 보고 STARTED로 올리지 않는다. transport error/timeout 뒤 같은 ID의 자동 재송신은 없다. 먼저 `poll`로 receipt와 실제 상태를 확인한다. 새 작업/수정은 새 ID로 등록한다.
+등록은 실제 worker identity 조회가 필요하다. 파일 assignment만으로도 worker가 직접 확인할 수 있다. 기존 입력 경로로 보조 전달할 때만 PM이 dispatch에 `--send`를 명시한다. D06 뒤 Claude 작업자에게는 `--send`가 화면을 읽지도 보내지도 않으므로(`scripts/pm-session-comms.mjs:208-216`), 작업자 전달은 PM 도구 native-dispatch로 한다(위 D06 절). 전달 접수만 보고 STARTED로 올리지 않는다. transport error/timeout 뒤 같은 ID의 자동 재송신은 없다. 먼저 `poll`로 receipt와 실제 상태를 확인한다. 새 작업/수정은 새 ID로 등록한다.
 
 native prompt는 전달 접수만 요청하며 Herdr `--wait`/`--timeout`을 붙이지 않는다. 설치된 CLI는 `--timeout`을 `--wait` 없이 주면 입력 전에 exit2로 거부한다. 프로세스 실행 자체는 별도로 execFile timeout10000으로 제한한다. 이 부모 프로세스 timeout은 실제 착수/완료 대기가 아니다. PM의 실제 진단에서 잘못된 CLI 인자 거부가 확인되어 정정했으며, 기존 UNKNOWN live job은 보존하고 재전송하지 않는다. 실제 재검증 전송은 PM이 새 job ID로 진행한다.
 
@@ -151,8 +161,8 @@ watch는 foreground의 PM 권한 문맥에서 실행한다. 제한 실행은 `--
 
 지금(D06 뒤)의 입력 확인은 다음과 같다(CP-105·CP-108).
 - 파일만 쓰는 `dispatch`(`--send` 없음)는 어떤 화면도 읽지 않는다.
-- 작업자 전달은 PM 도구 native-dispatch가 Claude 종류·정확한 이름·Claude 입력 상자를 확인한 뒤 한 번 보낸다.
-- 이 스크립트의 `--send`·`--notify` gate는 codex-review/`w3:p3`/Codex 신원과 `› Ask Codex` 판정에 고정돼 있어(`scripts/pm-session-comms.mjs:169-175`·`:196-201`) 지금 배치에서는 닿지 않는다. 특히 `dispatch --send`의 입력 확인 뒤 분기는 어떤 작업자로도 닿지 않는 코드로 남는다(한계, CP-108).
+- 작업자 전달은 PM 도구 native-dispatch가 작업자 종류·정확한 이름·그 종류의 입력 화면(Claude 입력 상자, D09의 `cdr-codex06`은 Codex 판정)을 확인한 뒤 한 번 보낸다.
+- 이 스크립트의 `--send`·`--notify` gate는 codex-review/`w3:p3`/Codex 신원과 `› Ask Codex` 판정에 고정돼 있어(`scripts/pm-session-comms.mjs:181-187`·`:208-216`) 지금 배치에서는 닿지 않는다. 특히 `dispatch --send`의 입력 확인 뒤 분기는 어떤 작업자로도 닿지 않는 코드로 남는다(한계, CP-108).
 
 이력(D06 전): dispatch/PM 알림 대상의 visible 화면에 정상 `› Ask Codex` 입력 footer가 있어야 했다. 이 판정 규칙은 codex-review 알림 경로의 코드에 그대로 남아 있다. 마지막 footer와 그 뒤 입력 UI 영역만 판정하므로 정상 완료 본문의 승인·한도 설명이나 번호 답변은 입력을 막지 않는다. 인용된 가짜 footer 뒤 실제 선택 메뉴가 있으면 거부한다. 좁은 pane의 줄바꿈은 허용하지만 현재 UI의 알려진 승인/선택/한도 화면, footer 없음, visible 조회 실패는 모두 `VISIBLE_UNCONFIRMED`로 큐에 보존하며 입력하지 않는다. `agent get`은 JSON, `agent read --source visible`은 plain stdout인 계약을 분리했다. 화면 본문은 저장/출력하지 않으며 UI 응답·raw keys fallback은 없다.
 

@@ -40,6 +40,14 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-124, 2026-12-28) — 교차 모델 검토 2~4와 XM 수정 병합
+
+- **교차 모델 검토(cdr-codex06, 정적, 판 `6fa77e90`):** ② `xmodel-boundary-review-codex06-02`(보고 `19969679…`): D06 동안 바뀐 명령 실행·작업 폴더·인자·query_table 가림 연결에서 높음·중간 없음. XB-1(낮음) `docs/privacy.md` §5의 GUI 파일 보기 문장이 옛 단계 순서를 설명 → PM이 고침(`b3406b19`). ③ `xmodel-output-review-codex06-03`(보고 `676828e4…`): XO-1(중간·좁음) CLI가 게이트웨이 토큰화 뒤 `hideKeys`를 따로 걸어 등록 값을 품은 등록되지 않은 지금 키의 나머지 글자가 남을 수 있음(진행 줄·끝 요약·run --json 글 필드·plan·changes), XO-2(낮음) 앱 `review()` 체크리스트가 지금 키를 숨기지 않음(GUI는 체크리스트를 넘기지 않음), XO-3(낮음·참고) 기록 탭의 JSON 파싱 전 재가림. XO-1·XO-2는 `fix-cli-held-key-codex4-01`(codex-worker-4)로 배정, XO-3은 범위 밖으로 둔다. ④ `review-xmodel-mask-lows-codex06-04`(보고 `8640faec…`): XM 수정 그대로 병합, 낮음 셋(XL-1 긴 주기 값의 `+ 1` 탐색 비용, XL-2 문서 표현, XL-3 시험의 3초 상한).
+- **병합(codex-worker 구현 → cdr-codex06 교차 모델 검토 → 보드 → 푸시):** `fix-xmodel-mask-lows-codex1-01`(커밋 6dd70acb 시험·5d93a8db 수정, 병합 `231a45df`): 같은 값의 겹친 출현을 여섯 탐색 모두 `+ 1`로 모으고, 빈 정규화 꼴·빈 키 모양 꼴로는 찾지 않으며(구현자가 빈 키 모양 꼴의 무한 반복도 찾아 막음), `maskAndHide`의 덮임 판정과 report의 토큰 통과 판정을 앞으로만 가는 커서로 바꿨다(64,000개 입력 12.3초→0.33초, 10.1초→0.19초). 새 시험 u341 11개, 변이 15개 모두 잡힘, 겹침 없는 입력의 출력 불변. `docs/privacy.md` §4·§5·§13에 겹친 출현과 빈 꼴 규칙을 적었다(`a89d3488`, XL-2 표현).
+- **보드(판 `a89d3488`, board-20261228b):** build 통과, unit 5,341건 5,327 통과·실패 0·건너뜀 14, integration 716건 715 통과·실패 0·건너뜀 1. GUI 시험은 의존성 설치 승인(25번) 전이라 돌리지 않았다(GUI engine-host가 `hideKeys`를 씀).
+- **진행 중:** codex-worker-4 `fix-cli-held-key-codex4-01`(XO-1·XO-2, branch `fix/cli-held-key`, 등록에 checkout 고정 없음), cdr-codex06 `xmodel-verify-review-codex06-05`(D06 동안 바뀐 검증기·표 집계 가림의 사후 정적 검토). codex-worker·codex-worker-2·codex-worker-3은 배정할 일이 없다(사용자 결정 1~27·29~35번, GUI 의존성 설치 승인 25번 대기).
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋. `fix/xmodel-mask-lows` `5d93a8db` 원격 있음.
+
 ## 진행 요약 (CP-123, 2026-12-28) — Codex 작업자를 도구에 넣음, 교차 모델 검토 첫 결과
 
 - **교차 모델 검토 1:** cdr-codex06의 `xmodel-masking-review-codex06-01`(보고 `1d04aeaa…`, 판 `6fa77e90`)이 D06 동안 Claude끼리만 검토한 공용 가림 핵심에서 넷을 찾았고 PM이 코드로 모두 확인했다. XM-1(중간) 같은 값의 겹친 출현을 `at + 길이` 탐색이 놓쳐 둘째 출현의 끝이 남을 수 있음(`text-safety.ts` 다섯 곳·`format.ts` 한 곳, 게이트웨이는 이미 `+ 1`), XM-2(낮음) 정규화하면 빈 현재 키에서 `indexOf("")`가 끝나지 않음, XM-3(중간, 비용) `maskAndHide`의 `covered` 이차, XM-4(낮음, 비용) report의 `cuts.some`. 수정 `fix-xmodel-mask-lows-codex1-01`(codex-worker, branch `fix/xmodel-mask-lows`)을 배정했다.

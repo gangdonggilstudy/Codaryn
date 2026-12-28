@@ -91,7 +91,7 @@ describe("a current key holding a registered value, cut in two by the plan run (
     const key = ["Zq8wAb3d", VALUE, "s"].join("");
     const shape = ["sk", "ant", "Lm4nQw7eRt9yUi2oPa5sDf8g"].join("-");
     const shown = summaryOf(["Keep Zq8wAb3d", `${shape} out`], key);
-    assert.equal(shown, "Keep [key][key] out");
+    assert.equal(shown, "Keep [key] out");
     assert.equal(shown.includes("ant-"), false, shown);
   });
 
@@ -117,6 +117,39 @@ describe("a current key holding a registered value, cut in two by the plan run (
     const question = await applyQuestion(base, KEY);
     assert.ok(question.includes("Keep [key] out of it"), question);
     assert.equal(showsPiece(question, KEY), false, question);
+  });
+});
+
+describe("everything found in the joined text at once (cross-model review SG-1, SG-2)", () => {
+  /** A made-up value registered only when the plan was made, and one registered only now. */
+  const OLD = ["Rg", "5t"].join("");
+  const NEW = ["Qx", "7w"].join("");
+
+  test("SG-1: a value registered now inside the key's part before the gap: the key, the value and the gap are one [key]", () => {
+    const key = ["Ab", NEW, "3d", OLD, "Ef6hJ9"].join("");
+    const parts = storedParts(`Keep ${key} out`, [OLD]);
+    assert.deepEqual(parts, [`Keep Ab${NEW}3d`, "Ef6hJ9 out"]);
+    assert.equal(summaryOf(parts, key, createPrivacyGateway({ secrets: [NEW] })), "Keep [key] out");
+    assert.equal(summaryOf(parts, key, createPrivacyGateway({ secrets: [NEW, OLD] })), "Keep [key] out");
+  });
+
+  test("SG-2: a value registered now holding the letters [masked] across the gap and past the key: none of it shows", () => {
+    const key = ["Zq8ab", OLD, "cdEf6hJ"].join("");
+    const parts = storedParts(`Keep ${key}XYZW more`, [OLD]);
+    assert.deepEqual(parts, ["Keep Zq8ab", "cdEf6hJXYZW more"]);
+    const across = ["ab", "[masked]", "cdEf6hJXYZW"].join("");
+    const shown = summaryOf(parts, key, createPrivacyGateway({ secrets: [across] }));
+    assert.equal(shown, "Keep [key] more");
+  });
+
+  test("SG-2: a key-like current key whose letters and digits run through the gap's `masked`, beside another key's gap: one [key]", () => {
+    const first = ["Kt5rPz8Q", OLD, "Yx4V"].join("");
+    const second = ["Pz8Q", "masked", "Yx4V7Lm2"].join("-");
+    // The second key's letters and digits match "Pz8Q" + the gap's "masked" + "Yx4V7Lm2" (the hyphen is skipped),
+    // while its sides as written do not stand at the gap: only the first key's gap measure meets the gap.
+    const parts = storedParts(`see ${first}-7Lm2 end`, [OLD]);
+    assert.deepEqual(parts, ["see Kt5rPz8Q", "Yx4V-7Lm2 end"]);
+    assert.equal(summaryOf(parts, [first, second], createPrivacyGateway({ secrets: [OLD] })), "see [key] end");
   });
 });
 

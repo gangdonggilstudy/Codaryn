@@ -86,6 +86,13 @@ describe("plan-view-held-key: a current key holding a registered value is one [k
     assert.equal(shown.cli, "sort [key] first", JSON.stringify(shown));
   });
 
+  test("RED (PV-1): the value registered at the plan run only, gone at the view (the run's token remasked): app plan() and plan --json", async () => {
+    const { base, runId } = await planRunWith(`sort ${HELD} first`, { [SECRET_ENV]: VALUE, ANTHROPIC_API_KEY: HELD });
+    const shown = await shownSummaries(base, runId, { [SECRET_ENV]: "another-made-value-88", ANTHROPIC_API_KEY: HELD });
+    assert.equal(shown.app, "sort [key] first", JSON.stringify(shown));
+    assert.equal(shown.cli, "sort [key] first", JSON.stringify(shown));
+  });
+
   test("RED: the value registered only now, written in the stored summary: app plan() and plan --json", async () => {
     const { base, runId } = await planRunWith(`sort ${HELD} first`, { [SECRET_ENV]: "another-made-value-77", ANTHROPIC_API_KEY: HELD });
     const shown = await shownSummaries(base, runId, { [SECRET_ENV]: VALUE, ANTHROPIC_API_KEY: HELD });
@@ -106,6 +113,16 @@ function summaryOf(summary: string, env: Record<string, string>, privacy: Return
   const io = { env, readJournal: async () => records.map((record) => JSON.stringify(record)).join("\n") } as unknown as PlanViewEnvironment;
   return planSummary(io, "/unused", RUN, DIGEST, privacy);
 }
+
+describe("plan-view-held-key-02 (review PV-1): a stored token the view's gateway does not know, a current key around it", () => {
+  test("RED: the run's token with the key's ends around it, the value not registered now (no secret, another secret)", async () => {
+    const stored = `sort R4t[[CODARYN_SECRET:0123456789abcdef]]y8uRq first`;
+    for (const secrets of [[], ["another-made-value-88"]]) {
+      const shown = await summaryOf(stored, { ANTHROPIC_API_KEY: HELD }, createPrivacyGateway({ secrets }));
+      assert.equal(shown, "sort [key] first", JSON.stringify(secrets));
+    }
+  });
+});
 
 describe("plan-view-held-key: cleaning, and summaries where nothing meets", () => {
   test("RED: a control character the cleaning makes `?` completes a registered value: it is masked, not shown", async () => {

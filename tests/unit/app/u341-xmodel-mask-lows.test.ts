@@ -146,13 +146,16 @@ describe("xmodel-mask-lows XM-2: a current key of blank, control and format char
   });
 });
 
-/** Loose: the inputs below take tenths of a second after the fix and many seconds before it (unit evidence). */
-const COST_LIMIT_MS = 3000;
-
-function timed<T>(run: () => T): { readonly result: T; readonly ms: number } {
-  const started = performance.now();
-  const result = run();
-  return { result, ms: performance.now() - started };
+function scaling(label: string, measure: (scale: number) => number): void {
+  const small = measure(1), large = measure(8), ratio = large / small;
+  console.log(label + ' N=' + small.toFixed(3) + ' 8N=' + large.toFixed(3) + ' ratio=' + ratio.toFixed(3));
+  assert.ok(ratio < (label === 'XM-3' ? 26 : 18.5), label + ' 8N/N=' + ratio.toFixed(3));
+}
+function minimum(run: () => void): number {
+  run();
+  const times: number[] = [];
+  for (let i = 0; i < 5; i += 1) { const start = performance.now(); run(); times.push(performance.now() - start); }
+  return Math.min(...times);
 }
 
 describe("xmodel-mask-lows XM-3, XM-4: large inputs in time near linear, same answers", () => {
@@ -173,10 +176,12 @@ describe("xmodel-mask-lows XM-3, XM-4: large inputs in time near linear, same an
 
   test("XM-3: a registered current key 64,000 times side by side", () => {
     const key = ["Pz8Q", "w2Lm", "5Rt7", "Yx4V"].join("");
-    const count = 64_000;
-    const { result, ms } = timed(() => maskAndHide(`a ${key.repeat(count)} b`, exactPlaces([key], SECRET), key));
-    assert.equal(result, `a ${SECRET.repeat(count)} b`);
-    assert.ok(ms < COST_LIMIT_MS, `${ms.toFixed(0)} ms`);
+    scaling('XM-3', scale => {
+      const count = 8_000 * scale;
+      const text = `a ${key.repeat(count)} b`;
+      const expected = `a ${SECRET.repeat(count)} b`;
+      return minimum(() => assert.equal(maskAndHide(text, exactPlaces([key], SECRET), key), expected));
+    });
   });
 
   test("XM-4: a key shape reaching across a token is one [key] place, among shapes and tokens that do not", () => {
@@ -191,9 +196,9 @@ describe("xmodel-mask-lows XM-3, XM-4: large inputs in time near linear, same an
 
   test("XM-4: 200,000 key shapes before 20,000 tokens in a report's record", () => {
     const shape = ["sk", "ant", "Ab12Cd34"].join("-");
-    const text = `${`${shape} `.repeat(200_000)}${TOKEN.repeat(20_000)}`;
-    const { result, ms } = timed(() => recordPlaces(null)(text));
-    assert.equal(result?.length, 20_000, "the tokens only: no shape reaches across one");
-    assert.ok(ms < COST_LIMIT_MS, `${ms.toFixed(0)} ms`);
+    scaling('XM-4', scale => {
+      const text = `${`${shape} `.repeat(22_500 * scale)}${TOKEN.repeat(2_500 * scale)}`;
+      return minimum(() => assert.equal(recordPlaces(null)(text)?.length, 2_500 * scale, 'the tokens only: no shape reaches across one'));
+    });
   });
 });

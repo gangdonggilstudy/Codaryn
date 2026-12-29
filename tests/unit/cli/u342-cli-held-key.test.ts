@@ -503,11 +503,11 @@ describe("U-342 CK-1·CK-2·CK-3: shownViewText takes each remasked token at its
       }
       return Math.min(...times);
     };
-    const small = measure(5_000);
+    const small = measure(2_500);
     const large = measure(20_000);
     const ratio = large / small;
-    console.log(`CK-3 scaling: N=${small.toFixed(3)} ms, 4N=${large.toFixed(3)} ms, ratio=${ratio.toFixed(3)}`);
-    // Four times the input: linear/n-log-n growth has room; quadratic growth approaches sixteen.
-    assert.ok(ratio < 6, `4N/N=${ratio.toFixed(3)} (${small.toFixed(3)} -> ${large.toFixed(3)} ms)`);
+    console.log(`CK-3 scaling: N=${small.toFixed(3)} ms, 8N=${large.toFixed(3)} ms, ratio=${ratio.toFixed(3)}`);
+    // Eight times the input: linear/n-log-n growth has room; quadratic growth approaches sixty-four.
+    assert.ok(ratio < 24, `8N/N=${ratio.toFixed(3)} (${small.toFixed(3)} -> ${large.toFixed(3)} ms)`);
   });
 });

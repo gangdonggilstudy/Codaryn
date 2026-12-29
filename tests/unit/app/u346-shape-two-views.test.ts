@@ -163,7 +163,18 @@ function bodyWithStarts(first: string, inner: readonly string[], glue = "​"): 
 }
 /** The body's length with the left-out characters left out. */
 const bodyLength = (key: string): number => key.replace(/[​­\u001b]/g, "").length - "sk-proj-".length;
-const COST_LIMIT_MS = 3000;
+function scaling(label: string, measure: (scale: number) => number): void {
+  const small = measure(1), large = measure(8), ratio = large / small;
+  console.log(label + ' N=' + small.toFixed(3) + ' 8N=' + large.toFixed(3) + ' ratio=' + ratio.toFixed(3));
+  assert.ok(ratio < 24, label + ' 8N/N=' + ratio.toFixed(3));
+}
+function minimum(run: () => void): number {
+  run();
+  const times: number[] = [];
+  for (let i = 0; i < 5; i += 1) { const start = performance.now(); run(); times.push(performance.now() - start); }
+  return Math.min(...times);
+}
+
 
 describe("SV-1: a body holding a word character, a left-out character and `sk-` is not split", () => {
   test("glued to a word so at its start too, and not a current key: all of it is hidden", () => {
@@ -200,17 +211,17 @@ describe("SV-1: a body holding a word character, a left-out character and `sk-` 
   });
 
   test("cost: many glue places in a long text stay within a loose bound", () => {
-    // One shape over a long run of glue places; then places that fail at once; then ones that fail late.
-    const run = "a​sk-".repeat(20_000);
-    const quick = "ab​sk-x ".repeat(20_000);
-    const late = `a​sk-${"b".repeat(30)} `.repeat(8_000);
-    const text = `${run} ${quick}${late}`;
-    const started = performance.now();
-    const shown = hideKeys(text, null);
-    const masked = maskAndHide(text, none, null);
-    const ms = performance.now() - started;
-    assert.equal(shown, `a​[key] ${quick}${late}`);
-    assert.equal(masked, shown);
-    assert.ok(ms < COST_LIMIT_MS, `${ms.toFixed(0)} ms`);
+    scaling('SV', scale => {
+      const run = 'a​sk-'.repeat(2_500 * scale);
+      const quick = 'ab​sk-x '.repeat(2_500 * scale);
+      const late = `a​sk-${'b'.repeat(30)} `.repeat(1_000 * scale);
+      const text = `${run} ${quick}${late}`;
+      return minimum(() => {
+        const shown = hideKeys(text, null);
+        const masked = maskAndHide(text, none, null);
+        assert.equal(shown, `a​[key] ${quick}${late}`);
+        assert.equal(masked, shown);
+      });
+    });
   });
 });

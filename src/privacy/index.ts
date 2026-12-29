@@ -43,7 +43,7 @@ import type {
   RebuildDocumentRequest,
   ResolveArgsOutcome,
   ResolveArgsRequest,
-} from "../contracts/privacy.js";
+} from "../contracts/index.js";
 import {
   asRawText,
   PRIVACY_TOKEN_FRAGMENT_PATTERN_SOURCE,
@@ -51,9 +51,9 @@ import {
   PRIVACY_TOKEN_PATTERN_SOURCE,
   PRIVACY_TOKEN_PREFIX,
   PRIVACY_TOKEN_SUFFIX,
-} from "../contracts/text.js";
-import type { JsonObject, JsonValue, MaskedText } from "../contracts/text.js";
-import { compactKeyText, KEY_SEPARATOR_PATTERN_SOURCE, keyLettersAndDigits, keyLikeSkeleton } from "../contracts/keys.js";
+} from "../contracts/index.js";
+import type { JsonObject, JsonValue, MaskedText } from "../contracts/index.js";
+import { compactKeyText, KEY_SEPARATOR_PATTERN_SOURCE, keyLettersAndDigits, keyLikeSkeleton } from "../contracts/index.js";
 
 /**
  * DR-40 (a): the shortest registered value (or listed variant), in code points without separators,

@@ -4,7 +4,7 @@
 
 ## 1. import 규칙과 공개 진입점
 
-모든 모듈은 `../contracts/index.js` 하나에서만 가져온다(ESM, NodeNext, 타입은 `import type`). `src/contracts/**`는 읽기 전용이다.
+모든 모듈은 `../contracts/index.js` 하나에서만 가져온다(ESM, NodeNext, 타입은 `import type`). `src/contracts/**`는 읽기 전용이다. 예외로 `src/contracts/app.ts`는 이름 둘이 `index.js`의 다른 형과 겹쳐 그 진입점에서 내보내지 않으므로(해당 파일 머리말), 앱 계층과 CLI 계획 명령은 이 모듈을 경로로 가져온다.
 
 | 경로(후속 작업이 만든다) | export | 계약 타입 |
 | --- | --- | --- |

@@ -50,13 +50,27 @@ export function herdrTransport({ nativeExec = execute, inHerdr = () => process.e
   };
 }
 
+/** RC-1: remove one structurally recognized footer metadata row, never arbitrary title-like lines. */
+function codexInputWithoutMetadata(inputUI) {
+  const lines = inputUI.replace(/^\n/, '').split('\n');
+  let at = 1;
+  if (/^[ \t]*[›❯>][ \t]*Ask[ \t]*$/i.test(lines[0]) && /^[ \t]*Codex\b/i.test(lines[at] ?? '')) at++;
+  while (at < lines.length && /^[ \t]*$/.test(lines[at])) at++;
+  // Model and absolute Windows cwd must occupy their own middle-dot-separated fields.
+  const status = /^[ \t]*(?:GPT|gpt|o[1-9])[-0-9A-Za-z.]*[ \t]+[^·\n]+·[ \t]*[A-Za-z]:[\\/][^·\n]*[ \t]+·[^\n]*$/;
+  if (!status.test(lines[at] ?? '')) return inputUI;
+  lines[at] = '';
+  if (/^[ \t]*← for agents(?:[ \t]|$)/.test(lines[at + 1] ?? '')) lines[at + 1] = '';
+  return lines.join('\n');
+}
+
 /** Conservative normal input footer, including a narrow-pane line wrap; never a dialog answer. */
 export function normalCodexPrompt(visible) {
   if (typeof visible !== 'string') return false;
   const text = visible.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\r/g, '');
   const footer = [...text.matchAll(/(?:^|\n)[ \t]*[›❯>][ \t]*Ask\s+Codex\b/gi)].at(-1);
   if (!footer) return false;
-  const inputUI = text.slice(footer.index);
+  const inputUI = codexInputWithoutMetadata(text.slice(footer.index));
   if (/(?:would you like|do you want|allow once|yes, proceed|approval required|requires approval|press enter|usage limit|limit reached|승인|한도)/i.test(inputUI)) return false;
   if (/(?:^|\n)\s*(?:[›❯>]\s*)?(?:[0-9]+[.)]|[●○□■])\s/.test(inputUI)) return false;
   return true;
@@ -68,7 +82,7 @@ export function codexMenuShown(visible) {
   if (typeof visible !== 'string') return true;
   const text = visible.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\r/g, '');
   const footer = [...text.matchAll(/(?:^|\n)[ \t]*[›❯>][ \t]*Ask\s+Codex\b/gi)].at(-1);
-  const inputUI = footer ? text.slice(footer.index) : text;
+  const inputUI = footer ? codexInputWithoutMetadata(text.slice(footer.index)) : text;
   return /(?:enter\s+(?:to\s+)?select|approaching\s+rate\s+limits?|switch\s+to\b|keep\s+current|would\s+you\s+like)/i.test(inputUI)
     || /(?:^|\n)\s*(?:[›❯>]\s*)?[0-9]+[.)]\s/.test(inputUI);
 }

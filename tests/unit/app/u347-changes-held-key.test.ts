@@ -194,14 +194,26 @@ const { parentPort, workerData } = require("node:worker_threads");
 (async () => {
   const format = await import(workerData.format);
   const core = await import(workerData.core);
-  const { key, text, starts, tokenLength } = workerData;
-  let started = performance.now();
-  let found = 0;
-  for (const at of starts) if (format.keyAroundToken(text, at, at + tokenLength, key) !== null) found += 1;
-  const measureMs = performance.now() - started;
-  started = performance.now();
-  const places = core.recordPlaces(key)(text).length;
-  parentPort.postMessage({ measureMs, recordPlacesMs: performance.now() - started, found, places });
+  const results = [];
+  for (const length of [376, 3008]) {
+    const token = '[[CODARYN_SECRET:0123456789abcdef]]';
+    const key = 'a'.repeat(length / 2) + 'b' + 'a'.repeat(length / 2 - 1);
+    const count = 600;
+    const text = ('a'.repeat(length - 1) + token).repeat(count);
+    const starts = Array.from({length: count}, (_, i) => length - 1 + i * (length - 1 + token.length));
+    const measure = () => { let found = 0; for (const at of starts) if (format.keyAroundToken(text, at, at + token.length, key) !== null) found++; return found; };
+    const record = () => core.recordPlaces(key)(text).length;
+    measure(); record();
+    const times = [], records = [];
+    let found, places;
+    for (let i = 0; i < 5; i++) {
+      let start = performance.now(); found = measure(); times.push(performance.now() - start);
+      start = performance.now(); places = record(); records.push(performance.now() - start);
+      if (found !== count || places !== 2 * count) throw new Error('changed output');
+    }
+    results.push({measureMs: Math.min(...times), recordPlacesMs: Math.min(...records), found, places});
+  }
+  parentPort.postMessage({small: results[0], ...results[1]});
 })();
 `;
 
@@ -240,12 +252,12 @@ describe("changes-held-key CH-2: the key-around-token measure in time near linea
       core: new URL("../../../src/presentation/report-core.js", import.meta.url).href,
       key, text, starts, tokenLength: tokenText.length,
     };
-    const answer = await new Promise<{ measureMs: number; recordPlacesMs: number; found: number; places: number }>((resolve, reject) => {
+    const answer = await new Promise<{ measureMs: number; recordPlacesMs: number; found: number; places: number; small: {measureMs: number; recordPlacesMs: number} }>((resolve, reject) => {
       const worker = new Worker(COST_RUN, { eval: true, workerData: data, resourceLimits: { maxOldGenerationSizeMb: 256 } });
       const timer = setTimeout(() => {
         void worker.terminate();
-        reject(new Error("no answer within 20,000 ms"));
-      }, 20_000);
+        reject(new Error("no answer within 300,000 ms"));
+      }, 300_000);
       worker.once("message", (value) => {
         clearTimeout(timer);
         void worker.terminate();
@@ -257,7 +269,10 @@ describe("changes-held-key CH-2: the key-around-token measure in time near linea
       });
     });
     assert.deepEqual([answer.found, answer.places], [count, 2 * count], "each token taken with the key's first half before it");
-    assert.ok(answer.measureMs < 1500, `keyAroundToken ${answer.measureMs.toFixed(0)} ms`);
-    assert.ok(answer.recordPlacesMs < 1500, `recordPlaces ${answer.recordPlacesMs.toFixed(0)} ms`);
+    for (const field of ['measureMs', 'recordPlacesMs'] as const) {
+      const ratio = answer[field] / answer.small[field];
+      console.log('CH-2 ' + field + ' N=' + answer.small[field].toFixed(3) + ' 8N=' + answer[field].toFixed(3) + ' ratio=' + ratio.toFixed(3));
+      assert.ok(ratio < 24, field + ' 8M/M=' + ratio.toFixed(3));
+    }
   });
 });

@@ -40,6 +40,14 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-129, 2026-12-29) — 옛 낮음 대기열 정리, PM 범위 일 끝
+
+- **대기열 확인** `backlog-status-codex06-38`(cdr-codex06, 읽기 전용, 보고 `0b7f61a9…`): 11~12월 낮음 대기열 12항목 중 10개는 이미 병합으로 닫힘(N1·N2·M-4.6·문서 단위 B·C·decision-wording-candidates·문서 정보 둘·u213/u176 흔들림·T-2/T-4, 커밋 근거는 그 보고). 열린 둘은 사용자 결정: 끝 요약 "Checks: none configured"(예산 소진·모델 실패, 결정 15번), "display language" 낱말(결정 16번).
+- **계약 가져오기 규칙**: 첫 단위 `docs-contract-imports-codex06-39`(규칙 문장을 넓힘)는 **받지 않음** — PM이 준 수치(154)가 `index.js`까지 센 틀린 셈이었고 Codex 재측정으로 149/154가 `index.js`만 씀이 드러남. `fix-privacy-contract-imports-codex06-40`: `docs/cli-contract.md` §1 규칙을 그대로 두고 `src/contracts/app.ts`의 의도된 예외(머리말: 이름 둘이 index의 다른 형과 겹침)를 한 문장으로 적고, 이유 없이 하위 모듈을 바로 가져오던 `src/privacy/index.ts`를 `index.js`로 바꿈(privacy 관련 832/832, 두 로드 순서, typecheck). 커밋 `06e74775`, 병합 `e356173a`, board-20261229f unit 5,502/5,488·integration 716/715.
+- **진행 중:** 없음. cdr-codex06 쉼, Claude 작업자 넷 보류(D10). 사용자 결정 없이 PM 범위에서 줄 일이 없다.
+- **남은 일:** GUI 의존성 설치 승인(25번) 뒤 GUI 후속(GM-1·GM-2·진행 줄 경로·host.ts NUL), 사용자 결정 1~27·29~35번(15·16번 포함).
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋. 작업 브랜치 `docs/contract-imports` `06e74775` 원격 있음.
+
 ## 진행 요약 (CP-128, 2026-12-29) — D10 Codex 단위: GUI 확인, 낮음 후속 셋, 기록 탭 빈틈
 
 - **운영(D10):** 모든 단위를 cdr-codex06이 구현·조사했고 PM이 보고·diff·증거를 읽어 판정했다(자기 검토 없음, CP-127의 D10 예외). Codex는 Git에 쓸 수 없어(.git index.lock 거부) PM이 판정 뒤 idle worktree에서 커밋했다. Codex 샌드박스에서 `npm`은 PowerShell 실행 정책으로 막혀 `npm.cmd`를 쓴다. Claude 작업자 넷은 계속 보류.

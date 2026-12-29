@@ -9,6 +9,7 @@ import { PRIVACY_TOKEN_PATTERN_SOURCE } from "../../contracts/index.js";
 import type { MaskedText, PrivacyGateway } from "../../contracts/index.js";
 import { KEY_MASK_SHAPE_SOURCE, keyValuesOf } from "./security/index.js";
 import type { KnownKeys } from "./security/index.js";
+import { keptLinesView } from "./format.js";
 
 /** Shown in place of a replaced character. */
 export const REPLACEMENT = "?";
@@ -526,13 +527,15 @@ export function maskAndHide(text: string, registered: RegisteredPlaces, currentK
   const viewPlaces = [...places, ...[...text.matchAll(HELD_TOKENS)].map((match) => ({ start: match.index, end: match.index + match[0].length, mark: "" }))];
   if (viewPlaces.length > 0) {
     const { view, starts, ends } = placesView(text, viewPlaces);
+    // Held keys use the same skipped characters as record token-side matching.
+    const kept = keptLinesView(view);
     for (const { key, inner } of held) {
       if (inner === null || inner.length === 0) continue;
-      const form = placesView(key, inner).view;
+      const form = keptLinesView(placesView(key, inner).view).joined;
       if (form.split(PLACE_MARK).join("").length === 0) continue;
       // xmodel-mask-lows XM-1: finds that share characters are all taken (the groups below unite them).
-      for (let at = view.indexOf(form); at !== -1; at = view.indexOf(form, at + 1)) {
-        keyPlaces.push([starts[at] as number, ends[at + form.length - 1] as number]);
+      for (let at = kept.joined.indexOf(form); at !== -1; at = kept.joined.indexOf(form, at + 1)) {
+        keyPlaces.push([starts[kept.origin[at] as number] as number, ends[kept.origin[at + form.length - 1] as number] as number]);
       }
     }
   }

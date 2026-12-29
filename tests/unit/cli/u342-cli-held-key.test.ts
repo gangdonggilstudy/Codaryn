@@ -487,16 +487,27 @@ describe("U-342 CK-1·CK-2·CK-3: shownViewText takes each remasked token at its
   });
 
   test("CK-3: many remasked tokens and no key beside them: as written, in one pass", () => {
-    const tokens = 20_000;
-    const hex = (n: number): string => n.toString(16).padStart(16, "0");
-    const parts: string[] = [];
-    for (let i = 0; i < tokens; i += 1) parts.push(`item ${remaskedToken(hex(i + 1), hex(tokens + i + 1))}`);
-    const text = parts.join(" ");
-    const started = performance.now();
-    const shown = shownViewText(text, KEY);
-    const took = performance.now() - started;
-    assert.equal(shown, text);
-    // Generous: one pass takes a fraction of this; a search and a rewrite of the whole text per token took far longer.
-    assert.ok(took < 3_000, `took ${Math.round(took)} ms for ${tokens} tokens (${text.length} characters)`);
+    const measure = (tokens: number): number => {
+      const hex = (n: number): string => n.toString(16).padStart(16, "0");
+      const parts: string[] = [];
+      for (let i = 0; i < tokens; i += 1) parts.push(`item ${remaskedToken(hex(i + 1), hex(tokens + i + 1))}`);
+      const text = parts.join(" ");
+      // Warm the same path before taking five samples; assertions are outside the timed region.
+      assert.equal(shownViewText(text, KEY), text);
+      const times: number[] = [];
+      for (let repeat = 0; repeat < 5; repeat += 1) {
+        const started = performance.now();
+        const shown = shownViewText(text, KEY);
+        times.push(performance.now() - started);
+        assert.equal(shown, text);
+      }
+      return Math.min(...times);
+    };
+    const small = measure(5_000);
+    const large = measure(20_000);
+    const ratio = large / small;
+    console.log(`CK-3 scaling: N=${small.toFixed(3)} ms, 4N=${large.toFixed(3)} ms, ratio=${ratio.toFixed(3)}`);
+    // Four times the input: linear/n-log-n growth has room; quadratic growth approaches sixteen.
+    assert.ok(ratio < 6, `4N/N=${ratio.toFixed(3)} (${small.toFixed(3)} -> ${large.toFixed(3)} ms)`);
   });
 });

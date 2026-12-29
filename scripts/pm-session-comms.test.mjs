@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { createComms, cli, PANES, normalCodexPrompt, herdrTransport } from './pm-session-comms.mjs';
+import { createComms, cli, PANES, normalCodexPrompt, codexMenuShown, herdrTransport } from './pm-session-comms.mjs';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const scratch = path.join(workspace, '.codaryn/session-comms');
@@ -1049,4 +1049,38 @@ test('native transport: parent timeout rejects once without waiting, fallback or
   } });
   await assert.rejects(transport.prompt('codex-worker', 'synthetic metadata only'), failure('ETIMEDOUT'));
   assert.equal(calls, 1);
+});
+
+// RC-1: captured real footer fixtures (2026-12-28/29, plain and ANSI); independent of local PM files.
+const RC_REFERENCE_SCREENS = ["\n\n\n\n\n\n\n\n› Ask Codex to do anything\n\n  GPT-6.1 Sol default · D:\\project\\Codaryn · 읽고 SHA256 확인 후 대기\n  ← for agents · ? for shortcuts\n","\n▸ Worked for 2m 16s • 4:45 PM\n\n• 보고서 (.worktrees/claude-workspace/.codaryn/session-comms/tests-cost-bounds-codex06-31/report.md)\n\n  SHA256: 692a4e9309bc2f2ada92a390df3e5a89317165c7cf2f304542439dea245c8822\n\n\n› Ask Codex to do anything\n\n  GPT-6.1 Sol default · D:\\project\\Codaryn · 읽고 SHA256 확인 후 대기\n  ← for agents · ? for shortcuts                                                                                               ⚠ 2 warnings · f2 to view\n"," \r\n\u001b[0m\u001b[2m▸ Worked for 2m 16s • 4:45 PM                                                                                                                            \u001b[0m\r\n \r\n\u001b[0m\u001b[2m• \u001b[0m보고서 (\u001b[0m\u001b[38;2;166;227;161m.worktrees/claude-workspace/.codaryn/session-comms/tests-cost-bounds-codex06-31/report.md\u001b[0m)\r\n \r\n  SHA256: \u001b[0m\u001b[38;2;166;227;161m692a4e9309bc2f2ada92a390df3e5a89317165c7cf2f304542439dea245c8822\u001b[0m\r\n \r\n\u001b[0m\u001b[38;2;204;204;204m\u001b[48;2;41;41;41m                                                                                                                                                         \u001b[0m\r\n\u001b[0m\u001b[1m\u001b[38;2;204;204;204m\u001b[48;2;41;41;41m›\u001b[0m\u001b[38;2;204;204;204m\u001b[48;2;41;41;41m \u001b[0m\u001b[2m\u001b[38;2;204;204;204m\u001b[48;2;41;41;41mAsk Codex to do anything\u001b[0m\u001b[38;2;204;204;204m\u001b[48;2;41;41;41m                                                                                                                               \u001b[0m\r\n\u001b[0m\u001b[38;2;204;204;204m\u001b[48;2;41;41;41m                                                                                                                                                         \u001b[0m\r\n  \u001b[0m\u001b[38;2;246;226;183mGPT-6.1 Sol default\u001b[0m\u001b[38;2;127;127;127m · \u001b[0m\u001b[38;2;171;223;167mD:\\project\\Codaryn\u001b[0m\u001b[38;2;127;127;127m · \u001b[0m\u001b[38;2;180;190;254m읽고 SHA256 확인 후 대기\u001b[0m\r\n  \u001b[0m\u001b[1m\u001b[38;2;204;204;204m←\u001b[0m\u001b[38;2;127;127;127m for agents · \u001b[0m\u001b[1m\u001b[38;2;204;204;204m?\u001b[0m\u001b[38;2;127;127;127m for shortcuts\u001b[0m                                                                                               \u001b[0m\u001b[38;2;127;127;127m⚠ \u001b[0m\u001b[38;2;196;167;103m2 warnings\u001b[0m\u001b[38;2;127;127;127m · \u001b[0m\u001b[1m\u001b[38;2;204;204;204mf2\u001b[0m\u001b[38;2;127;127;127m to view\u001b[0m"];
+for (const title of ['한도', '승인', 'Switch to', 'Would you like', '1. 선택']) {
+  test('RC-1 reference title ' + title, async () => {
+    for (const raw of RC_REFERENCE_SCREENS) {
+      const screen = raw.replace(/읽고 SHA256 확인 후 대기/g, title);
+      assert(normalCodexPrompt(screen)); assert(!codexMenuShown(screen));
+    }
+  });
+}
+const rcStatus = '  GPT-6.1 Sol default · D:\\project\\Codaryn · Would you like 한도';
+for (const body of [
+  '1. Yes, proceed\n' + rcStatus,
+  rcStatus + '\n1. Yes, proceed',
+  'other line\n' + rcStatus,
+  'GPT-6.1 Sol default · relative/path · Would you like',
+  'GPT-6.1 Sol default · D:\\project · Would you like\n' + rcStatus,
+]) test('RC-1 real menu or misplaced metadata: ' + body, () => {
+  const screen = '› Ask Codex to do anything\n\n' + body;
+  assert(!normalCodexPrompt(screen)); assert(codexMenuShown(screen));
+});
+test('RC-1 hint is ignored only after a recognized status', () => {
+  assert(!normalCodexPrompt('› Ask Codex to do anything\n← for agents · 한도'));
+  assert(normalCodexPrompt('› Ask Codex to do anything\n\n' + rcStatus + '\n← for agents · 한도'));
+});
+test('RC-1 codex-review notification accepts title but refuses actual approval', async t => {
+  const f = await fixture(t); await f.completed();
+  f.config.visibleText = '› Ask Codex to do anything\n\n' + rcStatus + '\n← for agents · ? for shortcuts';
+  assert.equal((await f.api.poll(f.pm, {notify:true}))[0].notification, 'accepted');
+  const g = await fixture(t); await g.completed();
+  g.config.visibleText = '› Ask Codex to do anything\n\n' + rcStatus + '\n1. Yes, proceed';
+  assert.equal((await g.api.poll(g.pm, {notify:true}))[0].notification, 'queued');
 });

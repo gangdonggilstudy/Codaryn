@@ -289,6 +289,26 @@ function withShownJsonTexts(record: StoredRunRecord, source: RunEventsSource): S
   return failed ? null : value;
 }
 
+/** XO-3: a valid JSON text must remain parseable after the current gateway masks it.
+ * Invalid original JSON follows the existing ordinary-text path; no masking exemption. */
+function jsonSyntaxKept(record: StoredRunRecord, source: RunEventsSource): boolean {
+  const kept = (text: string): boolean => {
+    try { JSON.parse(text); } catch { return true; }
+    const masked = source.privacy.mask(text);
+    if (!masked.ok) return false;
+    try { JSON.parse(masked.text); return true; } catch { return false; }
+  };
+  const walk = (item: unknown): boolean => {
+    if (Array.isArray(item)) return item.every(walk);
+    if (typeof item !== 'object' || item === null) return true;
+    const fields = item as Record<string, unknown>;
+    if (typeof fields['argsJson'] === 'string' && !kept(fields['argsJson'])) return false;
+    if (typeof fields['callId'] === 'string' && typeof fields['ok'] === 'boolean' && typeof fields['content'] === 'string' && !kept(fields['content'])) return false;
+    return Object.values(fields).every(walk);
+  };
+  return walk(record);
+}
+
 /** A line of this run (a JSON object with this run's id and a whole number from 1), or what else it is. */
 function ownLine(line: string, runId: string): { readonly record: Record<string, unknown>; readonly seq: number } | "other" {
   let value: unknown;
@@ -316,6 +336,7 @@ function readRecord(record: Record<string, unknown>, runKind: "run" | "apply", s
   try {
     if (!plainFields(record, source.privacy, source.keys)) return { kind: "skipped" };
     if (taken) return { kind: "taken" };
+    if (!jsonSyntaxKept(record as unknown as StoredRunRecord, source)) return {kind: "skipped"};
     const masked = runKind === "run" ? sanitizeRecord(record as unknown as JournalRecord, source.privacy) : maskStrings(record, source.privacy);
     if (masked === null) return { kind: "skipped" };
     // U-121: the JSON texts inside, parsed, masked and cleaned through first; only then the key shapes

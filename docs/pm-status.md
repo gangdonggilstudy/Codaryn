@@ -40,6 +40,19 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-128, 2026-12-29) — D10 Codex 단위: GUI 확인, 낮음 후속 셋, 기록 탭 빈틈
+
+- **운영(D10):** 모든 단위를 cdr-codex06이 구현·조사했고 PM이 보고·diff·증거를 읽어 판정했다(자기 검토 없음, CP-127의 D10 예외). Codex는 Git에 쓸 수 없어(.git index.lock 거부) PM이 판정 뒤 idle worktree에서 커밋했다. Codex 샌드박스에서 `npm`은 PowerShell 실행 정책으로 막혀 `npm.cmd`를 쓴다. Claude 작업자 넷은 계속 보류.
+- **GUI 확인** `gui-mask-compat-codex06-25`(보고 `749f9237…`): 호환 깨짐 없음(정적 확인). GM-1(engine-host가 키를 단계로 가림, `gui/` main.ts:186~193)·GM-2(GUI 시험이 같은 단계)·진행 줄 경로(main.ts:90~93)는 GUI 설치 승인(25번) 뒤 GUI 후속. host.ts 문자열 안 NUL 한 바이트(낮음).
+- **XL-3 시간 상한 시험**(`tests-cost-bounds-codex06-26`~`-31`): u341·u346·u347·u342를 N 대 8N 비율로 바꿔 부하에 덜 흔들리게 함(상한 XM-3 <26, XM-4 <18.5(PM 결정), 나머지 <24, 변이 모두 실패). 첫 둘은 미완·npm 정책 멈춤, 29는 여유가 좁아 다시. 병합 `b7440b79`·`fb2b6a3c`, board-20261229a·b unit 5,484/5,470·integration 716/715.
+- **RC-1 Codex 제목 메뉴 낱말 오탐**(`fix-codex-title-menu-codex06-32`·`-33`): `scripts/pm-session-comms.mjs`가 `› Ask Codex` 바로 아래 상태 줄(모델·경로·제목) 한 줄과 그 밑 힌트를 메뉴 검사에서 뺌(모든 호출자, PM 결정). 통신 시험 231/231, 실제 w3:pQ 화면 확인. 커밋 `7188d5b4`, 병합 `c175182c`, board-20261229c unit 5,484/5,470.
+- **XO-3 기록 탭 JSON 재가림**(`fix-records-json-order-codex06-34`·`-35`): 34(다시 만든 JSON을 다시 가리지 않는 면제)는 **받지 않음** — JSON 구문을 건너는 등록 값이 그대로 보이는 누출. 35: 원래 유효한 JSON 글을 지금 게이트웨이로 가리면 깨질 때 그 기록 줄을 보이지 않음(면제 없음). 커밋 `08b91ad4`, 병합 `73958231`, board-20261229d unit 5,491/5,477, privacy `35883fb1`.
+- **기록 탭 잔존 조사**(`records-fragment-leftover-codex06-36`): 같음 비교의 남은 키 위치 820 = 실제 700(중간: JSON 문자열 안 줄바꿈으로 갈린, 등록 값을 품은 지금 키의 앞뒤가 보임) + 기록 사이 4자 창 우연 일치 120(지표 문제).
+- **수정**(`fix-held-key-kept-lines-codex06-37`): `maskAndHide`의 등록 값을 품은 지금 키 찾기가 `keptLinesView`로 줄바꿈·CR·탭·서식 문자를 건너 맞추고 원래 좌표로 되돌림. RED 9/11, 관련 180/180, 변이 9 실패, 기록별 비교 남은 키 글자 3000→0, 보통 글 바이트 같음 200/200·1000/1000. PM 확인: 새 `format.ts`↔`text-safety.ts` 가져오기 고리는 두 순서 모두 읽힘, PLACE_MARK는 빠지지 않음. 커밋 `bc0c7284`, 병합 `1b974311`, board-20261229e unit 5,502/5,488·integration 716/715, privacy 반영.
+- **진행 중:** cdr-codex06 `backlog-status-codex06-38`(읽기 전용: 11~12월 낮음 대기열 12항목이 지금 main에서 열린지·PM 범위인지, 단위 후보).
+- **남은 일:** GUI 후속(25번 뒤), 사용자 결정 1~27·29~35번.
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋. 작업 브랜치 `fix/codex-title-menu` `7188d5b4`, `fix/records-json-order` `08b91ad4`, `fix/held-key-kept-lines` `bc0c7284` 원격 있음.
+
 ## 진행 요약 (CP-127, 2026-12-29) — D10: Claude는 지휘만, 작업은 Codex만
 
 - **지시 D10:** 총괄 지휘관이 사용자 지시 "claude 오케스트레이터는 지휘만 하고 codex만 작업하는 걸로 진행해줘"를 전했다(기록 `D:/project/Maestryn/directives/D10-2026-12-29-claude-direct-codex-work.md`, 배경: Claude 주간 한도). D04와 같은 운영으로 돌아간다. D06의 작업 배정 부분과 D09의 Codex 역할(교차 모델 검토 위주)을 고치고, D07은 Codex 작업자에, D08은 그대로 적용한다.

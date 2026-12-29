@@ -40,6 +40,16 @@ PM 인계와 작업 묶음의 체크포인트다. 2026-11-14 사용자 지시로
 - 추가 지시(같은 날): 편의성을 확보하게 설계한다. 설계 전문가를 다시 붙여 사용성 개선을 협의하고 추가 설계한다. UX 설계도 진행하고 모두 문서화한다. 문서화 없이 진행된 부분은 다 문서화한다. 모델명을 외워 치지 않도록 모델 목록을 불러와 고를 수 있게 한다(결정 Y-1~Y-5, `work-orders/phase-3-self-development.md`).
 - 적용: p6이 사용성 검토와 UX 설계 문서(`docs/design/usability-review.md`, `docs/design/ux-design.md`)를, p8이 문서화 누락 점검과 설계 문서 보완(`architecture.md`, `decisions.md`, `privacy.md`, `testing.md`, `unit-test-plan.md`, `development-workflow.md`, `personas.md`, `docs/design/implementation-map.md`)을 맡았다. 선택지는 각 문서의 "결정 필요"에 권고안과 함께 올라오고 PM이 정해 작업 지시서에 기록한다.
 
+## 진행 요약 (CP-127, 2026-12-29) — D10: Claude는 지휘만, 작업은 Codex만
+
+- **지시 D10:** 총괄 지휘관이 사용자 지시 "claude 오케스트레이터는 지휘만 하고 codex만 작업하는 걸로 진행해줘"를 전했다(기록 `D:/project/Maestryn/directives/D10-2026-12-29-claude-direct-codex-work.md`, 배경: Claude 주간 한도). D04와 같은 운영으로 돌아간다. D06의 작업 배정 부분과 D09의 Codex 역할(교차 모델 검토 위주)을 고치고, D07은 Codex 작업자에, D08은 그대로 적용한다.
+- **적용:** PM은 배정·판정·통합(merge·push)·기록·교육만 한다. 직접 구현·문서 작성·리뷰 실행·Claude 하위 에이전트는 쓰지 않는다. 구현·리뷰·검증·문서 초안은 cdr-codex06(w3:pQ)만 한다(역할 코드 `rev-06`→`dev-06`을 지휘관에게 알림). Claude 작업자 넷(codex-worker·-2·-3·-4)에는 새 일을 주지 않는다(진행 중 단위 없음, D10 공지 4/4 SENT `.codaryn/pm-tools/notice-d10-20261229.txt`; 역할 `hold`로 알림; 세션 닫기는 사용자 몫). `docs/pm-control.json`의 작업자 목록·운영 지시에 반영했다.
+- **D10 예외(자기 검토 금지 유지):** Codex가 하나뿐이라 작성자가 아닌 다른 Codex의 검토를 할 수 없다. cdr-codex06은 자기가 쓴 변경을 검토하지 않는다. Codex 변경의 독립 검토는 PM의 병합 판정으로 대신한다: 보고 전체·diff·지시서가 요구한 RED/GREEN·변이·같음 비교 증거·보드를 읽고 단위마다 기록한다. Claude 쪽 교차 모델 확인은 PM 자신의 판정이다. Codex가 읽기 전용으로 남의 변경(이전 Claude 작업자 변경 포함)을 보는 검토는 계속 Codex가 한다.
+- **Codex 상시 규칙:** 사용자 질문 창을 쓰지 않고 보고 폴더 question.md(또는 보고서 끝)에 질문을 적고 멈춘다(12-28 지휘관 권고, 상시 공지 보냄). Codex 한도·질문 창·승인 화면에는 PM이 응답하지 않고 사용자에게 알린다.
+- **첫 D10 배정:** cdr-codex06 `gui-mask-compat-codex06-25` — D09 동안 바뀐 가림 helper(삭제·이동·반환형 변경)에 대해 GUI(`gui/`)가 깨지거나 예전 두 단계 가림이 남는 곳이 없는지 정적 확인(GUI 빌드·시험은 의존성 설치 승인 25번 전이라 돌지 않음). branch `ops/codex06-d10`(main `cc8803d6`).
+- **우선순위(Codex 하나):** ① 위 GUI 호환 확인과 그 결과의 수정 ② 낮음 후속(XL-3 시간 상한 시험 안정, RC-1 스레드 제목 메뉴 낱말 오탐, XO-3 기록 탭 JSON 파싱 전 재가림) ③ 사용자 결정·GUI 설치 승인 뒤 일.
+- **HEAD·원격:** 관리용 main HEAD = origin main(`ls-remote`) = 이 체크포인트 커밋.
+
 ## 진행 요약 (CP-126, 2026-12-28) — 교차 모델 검토 15~24, 남은 가림 수정 다섯 병합
 
 - **병합(Claude 작업자 구현 → cdr-codex06 교차 모델 검토·재검토 → 보드 → 푸시, 각 `docs/privacy.md` 반영):**
